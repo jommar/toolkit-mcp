@@ -148,14 +148,14 @@ afterAll(() => {
 // ---------------------------------------------------------------------------
 
 describe('tools/list contents', () => {
-  it('lists 80 uniquely named tools: mcp_get_health first, then registry order, identical across two factory builds', async () => {
+  it('lists 81 uniquely named tools: mcp_get_health first, then registry order, identical across two factory builds', async () => {
     const runtime = assembleRuntime(clientsOf(allMockClients()), fakeLog());
     const first = (await (await connect(runtime)).listTools()).tools;
     const second = (await (await connect(runtime)).listTools()).tools;
 
     const names = first.map((t) => t.name);
-    expect(names).toHaveLength(80);
-    expect(new Set(names).size).toBe(80);
+    expect(names).toHaveLength(81);
+    expect(new Set(names).size).toBe(81);
     expect(names).toEqual(['mcp_get_health', ...modules.flatMap((m) => m.getToolDescriptors().map((d) => d.name))]);
     expect(modules.map((m) => m.id)).toEqual(['jira', 'github', 'figma', 'confluence', 'jenkins', 'slack']);
     expect(second).toEqual(first);
@@ -241,7 +241,7 @@ describe('tools/list size', () => {
   it('keeps the tools array JSON at or under 85000 bytes with all six modules registered', async () => {
     const runtime = assembleRuntime(clientsOf(allMockClients()), fakeLog());
     const { tools } = await (await connect(runtime)).listTools();
-    expect(tools).toHaveLength(80);
+    expect(tools).toHaveLength(81);
     expect(Buffer.byteLength(JSON.stringify(tools), 'utf8')).toBeLessThanOrEqual(85_000);
   });
 });
@@ -545,7 +545,7 @@ describe('factory', () => {
     const runtime = await buildRuntime(fakeLog());
     for (let i = 0; i < 3; i++) {
       const client = await connect(runtime);
-      expect((await client.listTools()).tools).toHaveLength(80);
+      expect((await client.listTools()).tools).toHaveLength(81);
     }
 
     for (const [id, count] of Object.entries(constructed.counts)) expect(count, `${id} constructor`).toBeLessThanOrEqual(1);

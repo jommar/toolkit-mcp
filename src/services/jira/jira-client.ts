@@ -16,7 +16,22 @@ import { installRetry } from '../http-retry.js';
 import { markdownToAdf, splitMentions } from './markdown-to-adf.js';
 import type { AdfDocument } from './markdown-to-adf.js';
 
-export type CommentFormat = 'text' | 'markdown' | 'adf';
+export type CommentFormat = 'text' | 'markdown' | 'adf' | 'wiki';
+
+/** One local file to upload with `addAttachments`. */
+export interface AttachmentUpload {
+  filename: string;
+  mimeType: string;
+  content: Buffer<ArrayBuffer>;
+}
+
+/** A created attachment, as `addAttachments` returns it. */
+export interface AddedAttachment {
+  id: string;
+  filename: string;
+  size: number;
+  mimeType: string;
+}
 
 export interface JiraUser {
   accountId: string;
@@ -137,7 +152,7 @@ export class JiraClient {
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       timeout: 30_000,
     });
-    installRetry(this.http);
+    installRetry(this.http, { skipOnCondition: isAttachmentUpload });
   }
 
   /** Current authenticated user (`accountId` and `displayName` only) — the simplest way to verify credentials. */
@@ -351,32 +366,45 @@ export class JiraClient {
     await this.http.put(`/issue/${encodeURIComponent(key)}`, { fields });
   }
 
-  /** Add a comment, returning a CommentAck (Atlassian Document Format built from `body` per `format`, see `toCommentBody`). Pass `parentId` to reply in that comment's thread. */
+  /** Add a comment, returning a CommentAck (Atlassian Document Format built from `body` per `format`, see `toCommentBody`; `wiki` sends the string as written to REST v2). Pass `parentId` to reply in that comment's thread (not with `wiki`). */
   async addComment(
     key: string,
     body: string,
     parentId?: string,
     format: CommentFormat = 'text',
   ): Promise<CommentAck> {
+    const path = `/issue/${encodeURIComponent(key)}/comment`;
+    if (format === 'wiki') {
+      if (parentId) {
+        throw new Error('format "wiki" cannot be combined with parentId: wiki comments are top-level only.');
+      }
+      const { data } = await this.http.post(path, { body }, this.wikiConfig());
+      return toCommentAck(data, key, this.baseUrl);
+    }
     const { data } = await this.http.post(
-      `/issue/${encodeURIComponent(key)}/comment`,
+      path,
       { body: toCommentBody(body, format), ...(parentId ? { parentId } : {}) },
     );
     return toCommentAck(data, key, this.baseUrl);
   }
 
-  /** Replace an existing comment's body, returning a CommentAck (Atlassian Document Format built from `body` per `format`, see `toCommentBody`). */
+  /** Replace an existing comment's body, returning a CommentAck (Atlassian Document Format built from `body` per `format`, see `toCommentBody`; `wiki` sends the string as written to REST v2). */
   async updateComment(
     key: string,
     commentId: string,
     body: string,
     format: CommentFormat = 'text',
   ): Promise<CommentAck> {
-    const { data } = await this.http.put(
-      `/issue/${encodeURIComponent(key)}/comment/${encodeURIComponent(commentId)}`,
-      { body: toCommentBody(body, format) },
-    );
+    const path = `/issue/${encodeURIComponent(key)}/comment/${encodeURIComponent(commentId)}`;
+    const { data } = format === 'wiki'
+      ? await this.http.put(path, { body }, this.wikiConfig())
+      : await this.http.put(path, { body: toCommentBody(body, format) });
     return toCommentAck(data, key, this.baseUrl);
+  }
+
+  /** Per-request config that sends a wiki-markup comment to REST v2, which takes `body` as a string; auth, headers, timeout and retry stay the instance's. */
+  private wikiConfig() {
+    return { baseURL: `${this.baseUrl}/rest/api/2` };
   }
 
   /** Delete a comment by issue key and comment id. Returns nothing on success (204). */
@@ -490,6 +518,26 @@ export class JiraClient {
     if (raw.length > MAX_INLINE_ATTACHMENT_BYTES) return base;
     return { ...base, contentBase64: raw.toString('base64') };
   }
+
+  /**
+   * Upload files to an issue in one multipart request. The multipart and `no-check` headers are set
+   * per request: the instance default would make axios send the FormData as JSON.
+   */
+  async addAttachments(key: string, files: AttachmentUpload[]): Promise<AddedAttachment[]> {
+    const form = new FormData();
+    for (const file of files) {
+      form.append('file', new Blob([file.content], { type: file.mimeType }), file.filename);
+    }
+    const { data } = await this.http.post<AddedAttachment[]>(`/issue/${encodeURIComponent(key)}/attachments`, form, {
+      headers: { 'Content-Type': 'multipart/form-data', 'X-Atlassian-Token': 'no-check' },
+    });
+    return data.map(({ id, filename, size, mimeType }) => ({ id, filename, size, mimeType }));
+  }
+}
+
+/** An attachment upload is never retried: a dropped connection may already have created it. */
+function isAttachmentUpload(config: { method?: string; url?: string }): boolean {
+  return config.method?.toLowerCase() === 'post' && !!config.url?.endsWith('/attachments');
 }
 
 /** Wrap a plain string as a minimal Atlassian Document Format (ADF) doc. */
@@ -525,7 +573,7 @@ function parseAdfDocument(body: string): AdfDocument {
 }
 
 /** Build a comment's ADF body: `text` wraps the string (mention tokens only), `markdown` converts it, `adf` passes a validated document through. */
-function toCommentBody(body: string, format: CommentFormat) {
+function toCommentBody(body: string, format: Exclude<CommentFormat, 'wiki'>) {
   if (format === 'markdown') return markdownToAdf(body);
   if (format === 'adf') return parseAdfDocument(body);
   return toCommentAdf(body);

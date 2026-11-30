@@ -110,9 +110,9 @@ describe('JiraModule', () => {
       mockJira = makeMockJira();
     });
 
-    it('returns all 18 handlers', () => {
+    it('returns all 19 handlers', () => {
       const handlers = rawToolHandlers(mod, { jira: mockJira as any });
-      expect(Object.keys(handlers)).toHaveLength(18);
+      expect(Object.keys(handlers)).toHaveLength(19);
       expect(handlers).toHaveProperty('jira_whoami');
       expect(handlers).toHaveProperty('jira_get_issues');
       expect(handlers).toHaveProperty('jira_create_issue');
@@ -123,6 +123,7 @@ describe('JiraModule', () => {
       expect(handlers).toHaveProperty('jira_update_comment');
       expect(handlers).toHaveProperty('jira_link_issues');
       expect(handlers).toHaveProperty('jira_get_attachment');
+      expect(handlers).toHaveProperty('jira_add_attachment');
       expect(handlers).toHaveProperty('jira_get_comments');
       expect(handlers).toHaveProperty('jira_get_changelogs');
       expect(handlers).toHaveProperty('jira_list_transitions');
@@ -341,9 +342,9 @@ describe('JiraModule', () => {
   });
 
   describe('getToolDescriptors', () => {
-    it('returns 18 tool descriptors', () => {
+    it('returns 19 tool descriptors', () => {
       const descriptors = mod.getToolDescriptors();
-      expect(descriptors).toHaveLength(18);
+      expect(descriptors).toHaveLength(19);
     });
 
     it('registers jira_get_changelogs with a keys array string schema', () => {

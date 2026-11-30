@@ -195,7 +195,7 @@ Exactly one sentence. Concise. No filler.
 | `jira_create_issue` | "Create a new Jira issue in a project." |
 | `jira_update_issue` | "Update fields on an existing Jira issue." |
 | `jira_transition_issue` | "Transition a Jira issue to a new status." |
-| `jira_add_comment` | "Add a comment to a Jira issue; `format` is "text" (default, plain text), "markdown" (rich text: headings, bold, lists, code, links and tables, e.g. "\| A \| B \|\n\|---\|---\|\n\| 1 \| 2 \|") or "adf" (a complete ADF JSON document, sent unchanged)." |
+| `jira_add_comment` | "Add a comment to a Jira issue; `format` is "text" (default, plain text) which makes the whole body ONE paragraph, "markdown" (use it for headings, bullet/ordered lists with one option per bullet, bold, code, links and tables, e.g. "\| A \| B \|\n\|---\|---\|\n\| 1 \| 2 \|"), "adf" (a complete ADF JSON document, sent unchanged) or "wiki" (Jira wiki markup, sent as written, e.g. "!shot.png\|thumbnail!" for an attached image)." |
 | `github_get_prs` | "Find pull requests for one or more issue keys." |
 | `github_create_pr` | "Create a pull request from a branch." |
 | `github_add_pr_comment` | "Add an issue-level comment to a pull request." |
@@ -310,7 +310,7 @@ This avoids needing real credentials or network calls.
 | `src/integrations/github/module.test.ts` | GitHub module — tool handlers with mock GitHubClient |
 | `src/integrations/jira/index.test.ts` | JiraModule — needsEnv, resources, prompts |
 | `src/integrations/github/index.test.ts` | GitHubModule — needsEnv, resources |
-| `src/integrations/index.test.ts` | Module registry; the reviewed title and annotation table for all 80 tools |
+| `src/integrations/index.test.ts` | Module registry; the reviewed title and annotation table for all 81 tools |
 | `src/integrations/register.test.ts` | Adapter: `describeToolError` branches, debug log line per call |
 | `src/integrations/annotation-presets.test.ts` | Every module takes its hints from the shared presets |
 | `src/mcp-server.test.ts` | In-memory client on `createServer`: tools/list contents, schemas and size, tool errors, input validation, resources, prompts, conditional registration, factory, process hooks |

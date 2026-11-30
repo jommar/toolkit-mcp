@@ -97,7 +97,7 @@ const DESTRUCTIVE: ToolAnnotations = { ...DESTRUCTIVE_IDEMPOTENT, idempotentHint
 const EXPECTED_ANNOTATIONS: Record<string, ToolAnnotations> = {
   mcp_get_health: READ_ONLY_LOCAL,
 
-  // Jira (18)
+  // Jira (19)
   jira_whoami: READ_ONLY,
   jira_get_issues: READ_ONLY,
   jira_get_attachment: READ_ONLY,
@@ -109,6 +109,7 @@ const EXPECTED_ANNOTATIONS: Record<string, ToolAnnotations> = {
   jira_list_fields: READ_ONLY,
   jira_list_components: READ_ONLY,
   jira_create_issue: WRITE,
+  jira_add_attachment: WRITE,
   jira_add_comment: WRITE,
   jira_link_issues: WRITE,
   jira_transition_issue: WRITE,
@@ -205,11 +206,11 @@ describe('tool annotations', () => {
     ...modules.flatMap((m) => m.getToolDescriptors()),
   ];
 
-  it('the table covers 80 tools: 49 read-only, 17 non-destructive writes, 14 destructive', () => {
+  it('the table covers 81 tools: 49 read-only, 18 non-destructive writes, 14 destructive', () => {
     const values = Object.values(EXPECTED_ANNOTATIONS);
-    expect(values).toHaveLength(80);
+    expect(values).toHaveLength(81);
     expect(values.filter((a) => a.readOnlyHint)).toHaveLength(49);
-    expect(values.filter((a) => !a.readOnlyHint && !a.destructiveHint)).toHaveLength(17);
+    expect(values.filter((a) => !a.readOnlyHint && !a.destructiveHint)).toHaveLength(18);
     expect(values.filter((a) => a.destructiveHint)).toHaveLength(14);
   });
 

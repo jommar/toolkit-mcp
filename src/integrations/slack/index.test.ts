@@ -197,7 +197,7 @@ describe('SlackModule', () => {
   });
 
   describe('tool titles and hints', () => {
-    // Hint values are owned by the 80-tool table in src/integrations/index.test.ts.
+    // Hint values are owned by the 81-tool table in src/integrations/index.test.ts.
     it('gives every tool a title and all four hints', () => {
       for (const descriptor of slackModule.getToolDescriptors()) {
         expect(typeof descriptor.title, `${descriptor.name} title`).toBe('string');

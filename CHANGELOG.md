@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`jira_get_issues` `fieldsOnly`** — With `fieldsOnly: true`, the tool asks Jira for only the fields named in `fields` and returns each issue as `key` plus those fields (custom field ids under `custom`). Names follow the output shape (`type`, `comments`, `attachments`); the Jira ids `issuetype`, `comment` and `attachment` are accepted too. With `adf: true` as well, the description is fetched and returned only as `descriptionAdf`. Without it, `fields` still adds to the slim default, which always carries description and comments: a 17-issue search with PRs came back at about 200K characters, 91% of it comments and descriptions.
 
+- **`jira_add_attachment`** — Attaches 1 to 10 local PNG, JPEG or GIF images (absolute paths, at most 10 MiB each) to a Jira issue in one multipart request and returns `{ key, attachments: [{ id, filename, size, mimeType }] }`. The type comes from the file's first bytes, the size is checked before the file is read, and one refused path means nothing is sent. The upload is never retried after a dropped connection, so a network error cannot create duplicates; other Jira calls keep their retry.
+
+- **`format: "wiki"` on `jira_add_comment` and `jira_update_comment`** — The body is Jira wiki markup, sent as written (no Markdown or mention conversion) as a string through REST v2, so `!shot.png|thumbnail!` shows an image already attached to the issue inside the comment. The request uses the same credentials, headers, timeout and retry as other Jira calls. A wiki comment is top-level only: `parentId` with `wiki` is refused before any request. `text`, `markdown` and `adf` are unchanged on REST v3.
+
 ### Changed
 
 - **`resources` and the Skills extension are always advertised** — The skill files are resources, so even with no integration active, legacy and 2026-07-28 clients alike see the `resources` capability, the `io.modelcontextprotocol/skills` extension, `skill://toolkit-mcp/SKILL.md` in `resources/list` and the `skill://{+path}` template in `resources/templates/list`.

@@ -236,7 +236,7 @@ describe('ConfluenceModule handlers behind their descriptor schemas', () => {
 });
 
 describe('confluenceToolDescriptors titles and annotations', () => {
-  // Hint values are owned by the 80-tool table in src/integrations/index.test.ts.
+  // Hint values are owned by the 81-tool table in src/integrations/index.test.ts.
   it.each(confluenceToolDescriptors.map((d) => [d.name, d] as const))('%s has a title and four boolean hints', (_name, d) => {
     expect(typeof d.title).toBe('string');
     expect(d.title.trim()).not.toBe('');

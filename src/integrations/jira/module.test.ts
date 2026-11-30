@@ -1,7 +1,10 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
 import { AxiosError } from 'axios';
-import { contentText, inputJsonSchema } from '../../__fixtures__/mcp.js';
+import { axiosError, contentText, inputJsonSchema } from '../../__fixtures__/mcp.js';
 
 // Mock jira-cli so toSlimIssue is available (JiraClient constructor unused by these tests)
 vi.mock('../../services/index.js', async () => {
@@ -32,6 +35,8 @@ import {
   jiraUpdateCommentHandler,
   jiraLinkIssuesHandler,
   jiraGetAttachmentHandler,
+  jiraAddAttachmentHandler,
+  jiraAddAttachmentSchema,
   jiraGetCommentsHandler,
   jiraGetCommentsSchema,
   jiraGetChangelogsHandler,
@@ -51,6 +56,7 @@ import {
 } from './module.js';
 import { toSlimIssue, DEV_FIELDS } from '../../services/index.js';
 import { MAX_INLINE_ATTACHMENT_BYTES } from '../../services/jira/jira-client.js';
+import { PNG_BYTES } from '../../services/jira/__fixtures__/images.js';
 import {
   MESSAGE_TEXT_MARKER,
   OTHER_CHANNEL_ID,
@@ -83,6 +89,7 @@ function makeMockJira() {
     listIssueLinkTypes: vi.fn(),
     linkIssues: vi.fn(),
     getAttachmentContent: vi.fn(),
+    addAttachments: vi.fn(),
   };
 }
 
@@ -1456,8 +1463,8 @@ describe('comment format', () => {
     expect(schema.parse(base).format).toBe('text');
   });
 
-  it.each(commentSchemas)('%s accepts text, markdown and adf', (_name, schema, base) => {
-    for (const format of ['text', 'markdown', 'adf']) {
+  it.each(commentSchemas)('%s accepts text, markdown, adf and wiki', (_name, schema, base) => {
+    for (const format of ['text', 'markdown', 'adf', 'wiki']) {
       expect(schema.parse({ ...base, format }).format).toBe(format);
     }
   });
@@ -1479,17 +1486,18 @@ describe('comment format', () => {
       required?: string[];
     };
 
-    expect(schema.properties.format.enum).toEqual(['text', 'markdown', 'adf']);
+    expect(schema.properties.format.enum).toEqual(['text', 'markdown', 'adf', 'wiki']);
     expect(schema.properties.format.default).toBe('text');
     expect(schema.required).not.toContain('format');
   });
 
-  it.each(commentTools)('%s description states the three formats, the plain text default and a table example', (name) => {
+  it.each(commentTools)('%s description states the four formats, the plain text default and a table example', (name) => {
     const { description } = jiraToolDescriptors.find((d) => d.name === name)!;
 
     expect(description).toContain('"text" (default, plain text)');
     expect(description).toContain('"markdown"');
     expect(description).toContain('"adf"');
+    expect(description).toContain('"wiki"');
     expect(description).toContain(tableExample);
   });
 
@@ -1552,6 +1560,36 @@ describe('comment format', () => {
     });
 
     expect(mockJira.updateComment).toHaveBeenCalledWith('TAP-1', '38560', '- a', 'markdown');
+  });
+
+  it('jira_add_comment forwards a wiki body and any parentId to the client unchanged', async () => {
+    const mockJira = makeMockJira();
+    mockJira.addComment.mockResolvedValue({ id: '1' });
+
+    await jiraAddCommentHandler({ jira: mockJira as any })({ key: 'TAP-1', body: '!shot.png|thumbnail!', format: 'wiki' });
+    await jiraAddCommentHandler({ jira: mockJira as any })({
+      key: 'TAP-1',
+      body: '!shot.png|thumbnail!',
+      format: 'wiki',
+      parentId: '48106',
+    });
+
+    expect(mockJira.addComment).toHaveBeenNthCalledWith(1, 'TAP-1', '!shot.png|thumbnail!', undefined, 'wiki');
+    expect(mockJira.addComment).toHaveBeenNthCalledWith(2, 'TAP-1', '!shot.png|thumbnail!', '48106', 'wiki');
+  });
+
+  it('jira_update_comment forwards a wiki body to the client unchanged', async () => {
+    const mockJira = makeMockJira();
+    mockJira.updateComment.mockResolvedValue({ id: '38560' });
+
+    await jiraUpdateCommentHandler({ jira: mockJira as any })({
+      key: 'TAP-1',
+      commentId: '38560',
+      body: 'h2. Result',
+      format: 'wiki',
+    });
+
+    expect(mockJira.updateComment).toHaveBeenCalledWith('TAP-1', '38560', 'h2. Result', 'wiki');
   });
 });
 
@@ -2017,6 +2055,98 @@ describe('jiraGetAttachmentHandler', () => {
   });
 });
 
+describe('jiraAddAttachmentHandler', () => {
+  let mockJira: MockJira;
+  let workDir: string;
+
+  const writeFixture = (name: string, contents: Buffer | string): string => {
+    const target = path.join(workDir, name);
+    fs.writeFileSync(target, contents);
+    return target;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockJira = makeMockJira();
+    workDir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'jira-add-attachment-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  });
+
+  it("uploads one image and returns the client's attachments unchanged", async () => {
+    const file = writeFixture('shot.png', PNG_BYTES);
+    // The client's documented shape: addAttachments already keeps only these four fields.
+    const added = [{ id: '10001', filename: 'shot.png', size: PNG_BYTES.length, mimeType: 'image/png' }];
+    mockJira.addAttachments.mockResolvedValue(added);
+
+    const result = await jiraAddAttachmentHandler({ jira: mockJira as any })({ key: 'PROJ-123', paths: [file] });
+
+    expect(mockJira.addAttachments).toHaveBeenCalledTimes(1);
+    const [key, files] = mockJira.addAttachments.mock.calls[0];
+    expect(key).toBe('PROJ-123');
+    expect(files).toHaveLength(1);
+    expect(files[0].filename).toBe('shot.png');
+    expect(files[0].mimeType).toBe('image/png');
+    expect(Buffer.from(files[0].content).equals(PNG_BYTES)).toBe(true);
+
+    expect(result.content).toHaveLength(1);
+    const text = contentText(result);
+    expect(text).not.toContain('\n');
+    expect(JSON.parse(text)).toStrictEqual({ key: 'PROJ-123', attachments: added });
+  });
+
+  it('refuses the whole call with not_an_image naming the text file, and uploads nothing, when one of three files is not an image', async () => {
+    const first = writeFixture('one.png', PNG_BYTES);
+    const notes = writeFixture('notes.txt', 'plain text\n');
+    const last = writeFixture('two.png', PNG_BYTES);
+
+    await expect(
+      jiraAddAttachmentHandler({ jira: mockJira as any })({ key: 'PROJ-123', paths: [first, notes, last] }),
+    ).rejects.toMatchObject({ code: 'not_an_image', message: expect.stringContaining(notes) });
+
+    expect(mockJira.addAttachments).not.toHaveBeenCalled();
+  });
+
+  it('lets a Jira error response from the client propagate unchanged', async () => {
+    const file = writeFixture('shot.png', PNG_BYTES);
+    const notFound = axiosError(404, { errorMessages: ['Issue does not exist'] });
+    mockJira.addAttachments.mockRejectedValue(notFound);
+
+    await expect(jiraAddAttachmentHandler({ jira: mockJira as any })({ key: 'PROJ-404', paths: [file] })).rejects.toBe(notFound);
+  });
+});
+
+describe('jiraAddAttachmentSchema', () => {
+  const paths = (n: number) => Array.from({ length: n }, (_, i) => `/tmp/example-${i}.png`);
+
+  it.each([
+    ['no paths', { key: 'PROJ-123' }],
+    ['an empty paths array', { key: 'PROJ-123', paths: [] }],
+    ['11 paths', { key: 'PROJ-123', paths: paths(11) }],
+    ['an empty-string path', { key: 'PROJ-123', paths: [''] }],
+    ['no key', { paths: paths(1) }],
+  ])('rejects %s', (_label, input) => {
+    expect(jiraAddAttachmentSchema.safeParse(input).success).toBe(false);
+  });
+
+  it.each([1, 10])('accepts a key with %i paths', (n) => {
+    expect(jiraAddAttachmentSchema.safeParse({ key: 'PROJ-123', paths: paths(n) }).success).toBe(true);
+  });
+
+  it('is published as jira_add_attachment with key first and paths bounded to 1..10 items', () => {
+    const descriptor = jiraToolDescriptors.find((d) => d.name === 'jira_add_attachment');
+    expect(descriptor).toBeDefined();
+    expect(descriptor!.title).toBe('Add Jira attachment');
+
+    const schema = inputJsonSchema(descriptor!) as { properties: Record<string, any>; required?: string[] };
+    expect(Object.keys(schema.properties)).toEqual(['key', 'paths']);
+    expect(schema.required).toEqual(['key', 'paths']);
+    expect(schema.properties.paths).toMatchObject({ type: 'array', minItems: 1, maxItems: 10 });
+  });
+});
+
 describe('jiraGetChangelogsHandler', () => {
   let mockJira: MockJira;
 
@@ -2336,7 +2466,7 @@ describe('limit bounds', () => {
 });
 
 describe('jiraToolDescriptors titles and annotations', () => {
-  // Hint values are owned by the 80-tool table in src/integrations/index.test.ts.
+  // Hint values are owned by the 81-tool table in src/integrations/index.test.ts.
   it.each(jiraToolDescriptors.map((d) => [d.name, d] as const))('%s has a title and four boolean hints', (_name, d) => {
     expect(typeof d.title).toBe('string');
     expect(d.title.trim()).not.toBe('');

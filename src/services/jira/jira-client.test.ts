@@ -972,6 +972,56 @@ describe('JiraClient', () => {
     });
   });
 
+  describe('addAttachments', () => {
+    const files = [
+      { filename: 'shot.png', mimeType: 'image/png', content: Buffer.from('png-bytes') },
+      { filename: 'photo.jpg', mimeType: 'image/jpeg', content: Buffer.from('jpeg-bytes!') },
+    ];
+    const created = (id: string, filename: string, mimeType: string, size: number) => ({
+      self: `https://test.atlassian.net/rest/api/3/attachment/${id}`,
+      id,
+      filename,
+      author: RAW_USER,
+      created: '2026-11-30T10:00:00.000+0000',
+      size,
+      mimeType,
+      content: `https://test.atlassian.net/rest/api/3/attachment/content/${id}`,
+      thumbnail: `https://test.atlassian.net/rest/api/3/attachment/thumbnail/${id}`,
+    });
+
+    it('POSTs one FormData with a file entry per input to the encoded key, with only the two per-request headers', async () => {
+      http.post.mockResolvedValueOnce({ data: [] });
+
+      await new JiraClient().addAttachments('PROJ/1', files);
+
+      expect(http.post).toHaveBeenCalledTimes(1);
+      const [url, body, config] = http.post.mock.calls[0];
+      expect(url).toBe('/issue/PROJ%2F1/attachments');
+      expect(body).toBeInstanceOf(FormData);
+      const entries = (body as FormData).getAll('file') as File[];
+      expect(entries.map((f) => [f.name, f.type, f.size])).toEqual([
+        ['shot.png', 'image/png', 9],
+        ['photo.jpg', 'image/jpeg', 11],
+      ]);
+      expect([...(body as FormData).keys()]).toEqual(['file', 'file']);
+      expect(config.headers).toEqual({ 'Content-Type': 'multipart/form-data', 'X-Atlassian-Token': 'no-check' });
+    });
+
+    it('returns only id, filename, size and mimeType for each created attachment, in response order', async () => {
+      http.post.mockResolvedValueOnce({
+        data: [created('10002', 'photo.jpg', 'image/jpeg', 11), created('10001', 'shot.png', 'image/png', 9)],
+      });
+
+      const result = await new JiraClient().addAttachments('PROJ-123', files);
+
+      expect(result).toEqual([
+        { id: '10002', filename: 'photo.jpg', size: 11, mimeType: 'image/jpeg' },
+        { id: '10001', filename: 'shot.png', size: 9, mimeType: 'image/png' },
+      ]);
+      expectNoBoilerplate(result);
+    });
+  });
+
   describe('retry interceptor', () => {
     it('is installed on the axios instance', () => {
       new JiraClient();
@@ -1294,6 +1344,62 @@ describe('JiraClient', () => {
         await expect(new JiraClient().addComment('TAP-1', '[]', undefined, 'adf')).rejects.toThrow(
           '{"type":"doc","version":1,"content":[...]}',
         );
+      });
+    });
+
+    describe('wiki', () => {
+      const v2 = { baseURL: 'https://test.atlassian.net/rest/api/2' };
+
+      it('addComment posts the string to the v2 base', async () => {
+        http.post.mockResolvedValueOnce({ data: { id: '12345' } });
+
+        const result = await new JiraClient().addComment('TAP-1', '!AC10.png|thumbnail!', undefined, 'wiki');
+
+        expect(http.post).toHaveBeenCalledTimes(1);
+        expect(http.post).toHaveBeenCalledWith('/issue/TAP-1/comment', { body: '!AC10.png|thumbnail!' }, expect.objectContaining(v2));
+        expect(Object.keys(http.post.mock.calls[0][1])).toEqual(['body']);
+        expect(result).toMatchObject({ id: '12345', key: 'TAP-1', url: 'https://test.atlassian.net/browse/TAP-1?focusedCommentId=12345' });
+      });
+
+      it('updateComment puts the string to the v2 base', async () => {
+        http.put.mockResolvedValueOnce({ data: { id: '2' } });
+
+        const result = await new JiraClient().updateComment('TAP-1', '2', 'h2. Result', 'wiki');
+
+        expect(http.put).toHaveBeenCalledTimes(1);
+        expect(http.put).toHaveBeenCalledWith('/issue/TAP-1/comment/2', { body: 'h2. Result' }, expect.objectContaining(v2));
+        expect(result).toMatchObject({ id: '2', key: 'TAP-1', url: 'https://test.atlassian.net/browse/TAP-1?focusedCommentId=2' });
+      });
+
+      describe('sends the body as written', () => {
+        const bodies: Array<[string, string]> = [
+          ['a mention token', `Hi [~accountid:${accountId}]`],
+          ['markdown-looking text', markdownBody],
+          ['an ADF document string', JSON.stringify(adfDoc)],
+        ];
+
+        it.each(bodies)('addComment with %s', async (_label, body) => {
+          http.post.mockResolvedValueOnce({ data: { id: '1' } });
+
+          await new JiraClient().addComment('TAP-1', body, undefined, 'wiki');
+
+          expect(http.post.mock.calls[0][1].body).toBe(body);
+        });
+
+        it.each(bodies)('updateComment with %s', async (_label, body) => {
+          http.put.mockResolvedValueOnce({ data: { id: '2' } });
+
+          await new JiraClient().updateComment('TAP-1', '2', body, 'wiki');
+
+          expect(http.put.mock.calls[0][1].body).toBe(body);
+        });
+      });
+
+      it('rejects parentId before any request', async () => {
+        await expect(new JiraClient().addComment('TAP-1', '!AC10.png|thumbnail!', '48106', 'wiki')).rejects.toThrow(
+          /(?=.*wiki)(?=.*parentId)/s,
+        );
+        expect(http.post).not.toHaveBeenCalled();
       });
     });
   });

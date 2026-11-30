@@ -90,6 +90,7 @@ Tools are grouped by integration; all are conditional except the built-in `mcp_g
 | `jira_add_comment` | Add a comment to a Jira issue — plain text by default, or rich text through `format` (see [Jira comment formats](#jira-comment-formats)). | `key`, `body`, `format`, `parentId` |
 | `jira_update_comment` | Update an existing comment on a Jira issue — plain text by default, or rich text through `format` (see [Jira comment formats](#jira-comment-formats)). | `key`, `commentId`, `body`, `format` |
 | `jira_link_issues` | Link two Jira issues together. | `inwardKey`, `outwardKey`, `type`, `comment` |
+| `jira_add_attachment` | Attach 1 to 10 local PNG, JPEG or GIF images (absolute paths, each at most 10 MiB) to a Jira issue in one upload. | `key`, `paths` |
 
 #### Linked pull requests and Slack threads
 
@@ -130,6 +131,7 @@ An empty array means the lookup ran and found nothing; a missing key means it di
 | `text` (default) | Plain text | One ADF paragraph, exactly as before; only `[~accountid:<id>]` tokens become mentions. Markdown syntax is not interpreted. |
 | `markdown` | Markdown (GFM) | Converted to ADF: paragraphs, headings, **bold**, *italic*, ~~strikethrough~~, `inline code`, links, bullet and ordered lists (nestable), fenced code blocks (with language), blockquotes, horizontal rules and pipe tables (header row becomes header cells). A single newline inside a paragraph is a line break, and `[~accountid:<id>]` tokens still become mentions in paragraphs, headings, list items and table cells. |
 | `adf` | A JSON string of a complete ADF document | Sent unchanged, with no mention conversion; the escape hatch for colours, status lozenges and panels. Only the outer shape is checked (`type: "doc"`, `version: 1`, `content` an array) and a bad document is rejected before any API call. |
+| `wiki` | Jira wiki markup | Sent unchanged as a string through REST v2 (`/rest/api/2`), with no Markdown or mention conversion; `!shot.png\|thumbnail!` shows an image already attached to the issue (for example with `jira_add_attachment`) inline. Top-level only: `parentId` with `wiki` is refused before any API call. |
 
 ```json
 {"key":"TAP-1","format":"markdown","body":"**Result:** 2 pass\n\n| AC | Result |\n|---|---|\n| AC1 | PASS |\n| AC2 | NOT VERIFIED |"}
@@ -259,7 +261,7 @@ All list-style tools return a uniform envelope:
 
 ### Tool metadata, schemas and errors
 
-- **Titles and annotations.** Every tool in `tools/list` has a short `title` and all four hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). 49 tools are read-only, 17 write without destroying anything, and 14 are destructive (overwrite, delete, merge, revoke). `openWorldHint` is `true` for every tool except `mcp_get_health`. `slack_prepare_write` is read-only, since it only previews; `slack_confirm_write` is the write.
+- **Titles and annotations.** Every tool in `tools/list` has a short `title` and all four hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). 49 tools are read-only, 18 write without destroying anything, and 14 are destructive (overwrite, delete, merge, revoke). `openWorldHint` is `true` for every tool except `mcp_get_health`. `slack_prepare_write` is read-only, since it only previews; `slack_confirm_write` is the write.
 - **Input schemas.** Schemas are zod 4, and `tools/list` publishes their JSON Schema with the real bounds: integer or number, minimum and maximum, defaults, string lengths, enums, array bounds (including the Slack batch caps), nested object properties and unions. `slack_prepare_write` shows its items as three variants keyed by `action` (`post`, `react`, `upload`). Cross-field rules (such as "provide either `transitionId` or `transitionName`") are not expressible in JSON Schema; the field descriptions state them and validation still enforces them.
 - **Validation.** Arguments are validated against the schema before the handler runs; defaults are applied and unknown keys dropped. A refused call returns an `isError` result whose text is the SDK's `Input validation error: …` naming the field.
 - **Tool failures are results, not protocol errors.** A tool that fails returns `isError: true` with one text item: `API error (<status>): <detail>` for an upstream HTTP failure, or the handler's own message for a business rule (including Slack's `slack.<code>: …`).

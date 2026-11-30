@@ -3,11 +3,16 @@ import { JiraClient, describeError, toSlimIssue, toSlimChangelog, DEV_FIELDS } f
 import type { SlimIssue, SlimChangelogEntry, SearchResult, JiraIssue, GitHubClient, SlackClient } from '../../services/index.js';
 import { ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
 import { toListedComment } from '../../services/slim.js';
-import { MAX_INLINE_ATTACHMENT_BYTES } from '../../services/jira/attachment-limit.js';
+import {
+  MAX_INLINE_ATTACHMENT_BYTES,
+  MAX_UPLOAD_ATTACHMENT_BYTES,
+  MAX_UPLOAD_ATTACHMENT_FILES,
+} from '../../services/jira/attachment-limit.js';
 import { paginated } from '../helpers.js';
 import type { PromptDescriptor, ResourceDescriptor, ToolDescriptor } from '../index.js';
 import { ADDITIVE_HINTS, DESTRUCTIVE_HINTS, IDEMPOTENT_HINTS, READ_ONLY_HINTS } from '../register.js';
 import { attachIssueLinks } from './issue-links.js';
+import { readAttachmentImage } from './attachment-upload.js';
 
 // ---------------------------------------------------------------------------
 // Zod Schemas
@@ -131,7 +136,7 @@ export const jiraAssignIssueSchema = z.object({
 });
 
 const jiraCommentFormatSchema = z
-  .enum(['text', 'markdown', 'adf'])
+  .enum(['text', 'markdown', 'adf', 'wiki'])
   .optional()
   .default('text')
   .describe(
@@ -142,7 +147,9 @@ const jiraCommentFormatSchema = z
       'bullet/ordered lists (nestable), fenced code blocks, blockquotes, rules and GFM pipe tables, with ' +
       'single newlines kept as line breaks and mentions still converted; ' +
       '"adf" is a JSON string of a complete ADF document ({"type":"doc","version":1,"content":[...]}), ' +
-      'sent unchanged with no mention conversion — use it for colours, status lozenges and panels.',
+      'sent unchanged with no mention conversion — use it for colours, status lozenges and panels; ' +
+      '"wiki" is Jira wiki markup sent as written through REST v2 (no Markdown or mention conversion), ' +
+      'shows an image already attached to the issue with `!name.png|thumbnail!`, and cannot be combined with `parentId`.',
   );
 
 export const jiraAddCommentSchema = z.object({
@@ -151,7 +158,7 @@ export const jiraAddCommentSchema = z.object({
     .string()
     .max(65536)
     .describe(
-      'Comment body — see `format`. Structured content (headings, one option per bullet, tables) needs `format: "markdown"`; the default "text" is one paragraph. Mention a user with `[~accountid:<accountId>]` (find the ID with `jira_search_users`); not converted for "adf".',
+      'Comment body — see `format`. Structured content (headings, one option per bullet, tables) needs `format: "markdown"`; the default "text" is one paragraph. Mention a user with `[~accountid:<accountId>]` (find the ID with `jira_search_users`); not converted for "adf" or "wiki".',
     ),
   format: jiraCommentFormatSchema,
   parentId: z
@@ -159,7 +166,7 @@ export const jiraAddCommentSchema = z.object({
     .max(30)
     .regex(/^\d+$/, 'Must be a numeric comment ID')
     .optional()
-    .describe('ID of the top-level comment to reply to; omit to post a top-level comment.'),
+    .describe('ID of the top-level comment to reply to; omit to post a top-level comment. Not with `format: "wiki"`.'),
 });
 
 export const jiraUpdateCommentSchema = z.object({
@@ -169,7 +176,7 @@ export const jiraUpdateCommentSchema = z.object({
     .string()
     .max(65536)
     .describe(
-      'New comment body, replacing the existing content — see `format`. Structured content (headings, one option per bullet, tables) needs `format: "markdown"`; the default "text" is one paragraph. Mention a user with `[~accountid:<accountId>]` (find the ID with `jira_search_users`); not converted for "adf".',
+      'New comment body, replacing the existing content — see `format`. Structured content (headings, one option per bullet, tables) needs `format: "markdown"`; the default "text" is one paragraph. Mention a user with `[~accountid:<accountId>]` (find the ID with `jira_search_users`); not converted for "adf" or "wiki".',
     ),
   format: jiraCommentFormatSchema,
 });
@@ -191,6 +198,15 @@ export const jiraGetAttachmentSchema = z.object({
     .max(20)
     .optional()
     .describe('Issue key for context (e.g., "TAP-1260").'),
+});
+
+export const jiraAddAttachmentSchema = z.object({
+  key: z.string().max(20).describe('Issue key to attach the files to (e.g., "PROJ-123").'),
+  paths: z
+    .array(z.string().min(1))
+    .min(1)
+    .max(MAX_UPLOAD_ATTACHMENT_FILES)
+    .describe(`Absolute paths of 1 to ${MAX_UPLOAD_ATTACHMENT_FILES} local PNG, JPEG or GIF files, each at most 10 MiB.`),
 });
 
 export const jiraGetCommentsSchema = z.object({
@@ -576,6 +592,15 @@ export const jiraGetAttachmentHandler: ToolHandler<z.infer<typeof jiraGetAttachm
     };
   };
 
+export const jiraAddAttachmentHandler: ToolHandler<z.infer<typeof jiraAddAttachmentSchema>> =
+  (_clients) => async (args) => {
+    // Check every file before sending any, so one bad path uploads nothing.
+    const files = [];
+    for (const file of args.paths) files.push(await readAttachmentImage(file));
+    const attachments = await _clients.jira.addAttachments(args.key, files);
+    return { content: [{ type: 'text', text: JSON.stringify({ key: args.key, attachments }) }] };
+  };
+
 export const jiraGetCommentsHandler: ToolHandler<z.infer<typeof jiraGetCommentsSchema>> =
   (_clients) => async (args) => {
     const all = await _clients.jira.getComments(args.key);
@@ -780,8 +805,9 @@ export const jiraLinkIssuesHandler: ToolHandler<z.infer<typeof jiraLinkIssuesSch
 
 const COMMENT_FORMAT_HINT =
   '`format` is "text" (default, plain text) which makes the whole body ONE paragraph, ' +
-  '"markdown" (use it for headings, bullet/ordered lists with one option per bullet, bold, code, links and tables, e.g. "| A | B |\\n|---|---|\\n| 1 | 2 |") ' +
-  'or "adf" (a complete ADF JSON document, sent unchanged)';
+  '"markdown" (use it for headings, bullet/ordered lists with one option per bullet, bold, code, links and tables, e.g. "| A | B |\\n|---|---|\\n| 1 | 2 |"), ' +
+  '"adf" (a complete ADF JSON document, sent unchanged) ' +
+  'or "wiki" (Jira wiki markup, sent as written, e.g. "!shot.png|thumbnail!" for an attached image)';
 
 /** All tool descriptors; register.ts registers them with the server. */
 export const jiraToolDescriptors: ToolDescriptor[] = [
@@ -854,6 +880,13 @@ export const jiraToolDescriptors: ToolDescriptor[] = [
     description: `Download a Jira attachment by ID: images come back as native image content, other files as base64. Files over ${MAX_INLINE_ATTACHMENT_BYTES} bytes return metadata only (id, filename, mimeType, size, message).`,
     inputSchema: jiraGetAttachmentSchema,
     annotations: READ_ONLY_HINTS,
+  },
+  {
+    name: 'jira_add_attachment',
+    title: 'Add Jira attachment',
+    description: `Attach 1 to ${MAX_UPLOAD_ATTACHMENT_FILES} local PNG, JPEG or GIF images (absolute paths, each at most 10 MiB) to a Jira issue in one upload.`,
+    inputSchema: jiraAddAttachmentSchema,
+    annotations: ADDITIVE_HINTS,
   },
   {
     name: 'jira_get_comments',
