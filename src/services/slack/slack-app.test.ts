@@ -12,8 +12,14 @@ const GENERIC_SLACK_HOSTS = ['slack.com', 'api.slack.com', 'app.slack.com'];
 const sorted = (values: readonly string[]) => [...values].sort();
 const unionOfToolScopes = () => [...new Set(Object.values(TOOL_SCOPES).flat())];
 
-function readManifest(): any {
-  return JSON.parse(fs.readFileSync(MANIFEST_URL, 'utf8'));
+interface SlackManifest {
+  oauth_config: { scopes: { user: string[]; bot?: string[] }; redirect_urls: string[]; pkce_enabled: boolean };
+  settings: { token_rotation_enabled: boolean };
+  features?: { bot_user?: unknown };
+}
+
+function readManifest(): SlackManifest {
+  return JSON.parse(fs.readFileSync(MANIFEST_URL, 'utf8')) as SlackManifest;
 }
 
 function* walkManifest(node: unknown, keyPath: string[] = []): Generator<{ keyPath: string[]; value: unknown }> {

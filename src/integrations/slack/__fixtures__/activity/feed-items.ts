@@ -139,7 +139,8 @@ export function activityRepliesRoute(
       const kept = inRange.slice(0, Number(params.limit ?? 100));
       return { messages: options.rootLast ? [...kept, root] : [root, ...kept], has_more: false };
     }
-    const single = singles[`${params.channel}:${params.ts}`] ?? replyOf(threads, params.channel, params.ts);
+    const single =
+      singles[`${params.channel}:${params.ts}`] ?? replyOf(threads, params.channel as string, params.ts as string);
     if (single) return { messages: [single], has_more: false };
     throw slackFailure('slack_error', { slack_code: 'thread_not_found' });
   };

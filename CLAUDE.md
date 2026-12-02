@@ -243,6 +243,14 @@ After pulling a change to dependencies, run `npm ci` before restarting the MCP c
 | `npm run test`            | Run all tests (vitest)                                              |
 | `npm run test:watch`      | Vitest watch mode                                                   |
 
+### Lint and formatting
+
+Run `npm ci` with Node 24+ (`.nvmrc` targets 26.13.1). For selected files use `npm run lint -- <files>` or `npm run format:check -- <files>`; use `npm run lint:fix -- <files>` or `npm run format -- <files>` to write. Each requires at least one target and fails with a message when none is supplied. For the whole maintained tree, `npm run lint:all` and `npm run format:check:all` are the nonwriting gates; `npm run lint:fix:all` and `npm run format:all` write. Extra filenames do not narrow an `:all` command. The full-tree cleanup is the baseline; scoped checks are useful during edits.
+
+ESLint uses non-type-aware recommended JS/TS rules, with explicit `any`, unused variables and `prefer-const` as errors and zero warnings allowed. Node globals apply to JS/TS; Vitest globals only to `src/**/*.test.ts`. Leading `_` exempts intentionally unused arguments and caught errors, not locals. Tests and compiled fixtures remain in scope. Exactly three approved narrow suppressions remain: two `preserve-caught-error` directives in `src/services/github/github-client.ts` avoid exposing Axios error causes for translated 405/409 responses, and one `no-explicit-any` directive in `src/integrations/slack/__fixtures__/tools/context.ts` retains a loosely typed heterogeneous test-double boundary. No blanket exemptions.
+
+Prettier covers maintained JS/TS, JSON, Markdown and YAML, including docs and skills; it preserves prose wrapping and leaves embedded code formatting alone. Both tools ignore `node_modules/`, `dist/`, `coverage/`, `reports/`, `.git/`, `.orchestrator/`, `.env` / `.env.*`, `*.log` and `package-lock.json`, even for explicit targets. Prettier also respects `.gitignore`; the full-tree formatter does not target shell files or binary assets. Maintain `eslint.config.mjs`, `.prettierrc.json` and `.prettierignore` together with the command contract tests in `src/tooling-contract.test.ts`; run those tests and both full-tree checks after tooling changes. Preserve text-sensitive examples and restart the server after served skill changes, as described above. See the [README](README.md#lint-and-formatting) for the full command table and style.
+
 ### Configuration
 
 All optional — tools only register if their env vars are present:

@@ -10,7 +10,8 @@ describe('describeGitHubError', () => {
       data: { message: 'Not Found' },
       headers: {},
       statusText: 'Not Found',
-    } as any);
+      config: { headers: new axios.AxiosHeaders() },
+    });
     const msg = describeGitHubError(err);
     expect(msg).toBe('GitHub API error (404): Not Found');
   });
@@ -53,7 +54,8 @@ describe('describeGitHubError', () => {
       },
       headers: {},
       statusText: 'Unprocessable Entity',
-    } as any);
+      config: { headers: new axios.AxiosHeaders() },
+    });
     // describeGitHubError now includes errors array details
     const msg = describeGitHubError(err);
     expect(msg).toBe('GitHub API error (422): Validation Failed: The listed repos cannot be searched');
@@ -69,7 +71,8 @@ describe('describeError (Jira)', () => {
       },
       headers: {},
       statusText: 'Unprocessable Entity',
-    } as any);
+      config: { headers: new axios.AxiosHeaders() },
+    });
     const msg = describeError(err);
     expect(msg).toBe('Jira API error (422): Issue does not exist');
   });
@@ -82,7 +85,8 @@ describe('describeError (Jira)', () => {
       },
       headers: {},
       statusText: 'Bad Request',
-    } as any);
+      config: { headers: new axios.AxiosHeaders() },
+    });
     const msg = describeError(err);
     expect(msg).toBe('Jira API error (400): summary: Summary is required');
   });

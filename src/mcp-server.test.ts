@@ -46,7 +46,7 @@ import { axiosError, closeTrackedClients, contentText, inputJsonSchema, trackedC
 // Helpers
 // ---------------------------------------------------------------------------
 
-type MockClient = { client: any; calledMethods: () => string[] };
+type MockClient = { client: Record<string, Mock>; calledMethods: () => string[] };
 
 /** A service client whose named methods are given; any other method is a spy that rejects if called. */
 function mockClient(methods: Record<string, Mock> = {}): MockClient {
@@ -107,7 +107,7 @@ const MOCK_ISSUE = { key: 'TAP-1', summary: 'Example issue', status: 'Open', com
 
 let tempHome: string;
 
-const connect = (runtime: unknown): Promise<Client> => trackedConnect(createServer(runtime as any));
+const connect = (runtime: ReturnType<typeof assembleRuntime>): Promise<Client> => trackedConnect(createServer(runtime));
 
 function allMockClients() {
   return {
@@ -186,10 +186,21 @@ describe('tools/list contents', () => {
 });
 
 describe('tools/list schemas', () => {
+  type Schema = {
+    type?: string;
+    properties?: Record<string, Schema>;
+    items?: Schema;
+    anyOf?: Schema[];
+    oneOf?: Schema[];
+    const?: unknown;
+    enum?: unknown[];
+    required?: string[];
+    minItems?: number;
+  };
   let tools: Awaited<ReturnType<Client['listTools']>>['tools'];
   const tool = (name: string) => tools.find((t) => t.name === name)!;
-  const variants = (schema: any): any[] => schema.anyOf ?? schema.oneOf ?? [];
-  const constOf = (prop: any) => prop?.const ?? (prop?.enum?.length === 1 ? prop.enum[0] : undefined);
+  const variants = (schema: Schema): Schema[] => schema.anyOf ?? schema.oneOf ?? [];
+  const constOf = (prop: Schema | undefined) => prop?.const ?? (prop?.enum?.length === 1 ? prop.enum[0] : undefined);
 
   beforeEach(async () => {
     const runtime = assembleRuntime(clientsOf(allMockClients()), fakeLog());
@@ -197,17 +208,17 @@ describe('tools/list schemas', () => {
   });
 
   it('shows github_get_prs limit bounds and default, and does not require it', () => {
-    const schema = tool('github_get_prs').inputSchema as any;
-    expect(schema.properties.limit).toMatchObject({ minimum: 1, maximum: 100, default: 20 });
+    const schema = tool('github_get_prs').inputSchema as Schema;
+    expect(schema.properties!.limit).toMatchObject({ minimum: 1, maximum: 100, default: 20 });
     expect(schema.required ?? []).not.toContain('limit');
   });
 
   it('shows slack_get_messages batch items with minItems and the link-or-{channel, ts} message union', () => {
-    const messages = (tool('slack_get_messages').inputSchema as any).properties.messages;
+    const messages = (tool('slack_get_messages').inputSchema as Schema).properties!.messages;
     expect(messages.type).toBe('array');
     expect(messages.minItems).toBe(1);
 
-    const message = messages.items.properties.message;
+    const message = messages.items!.properties!.message;
     const shapes = variants(message);
     expect(shapes.some((s) => s.type === 'string')).toBe(true);
     const ref = shapes.find((s) => s.type === 'object');
@@ -216,9 +227,9 @@ describe('tools/list schemas', () => {
   });
 
   it('shows slack_prepare_write items as four variants keyed by action post, react, upload, mark_read', () => {
-    const items = (tool('slack_prepare_write').inputSchema as any).properties.items;
+    const items = (tool('slack_prepare_write').inputSchema as Schema).properties!.items;
     expect(items.type).toBe('array');
-    const actions = variants(items.items).map((v) => constOf(v.properties?.action));
+    const actions = variants(items.items!).map((v) => constOf(v.properties?.action));
     expect(actions.sort()).toEqual(['mark_read', 'post', 'react', 'upload']);
   });
 
@@ -236,7 +247,9 @@ describe('tools/list schemas', () => {
   it('has no property with an empty description', () => {
     const empty: string[] = [];
     for (const t of tools) {
-      for (const [prop, spec] of Object.entries(((t.inputSchema as any).properties ?? {}) as Record<string, any>)) {
+      for (const [prop, spec] of Object.entries(
+        (t.inputSchema.properties ?? {}) as Record<string, { description?: unknown }>,
+      )) {
         if ('description' in spec && !String(spec.description).trim()) empty.push(`${t.name}.${prop}`);
       }
     }
@@ -506,8 +519,9 @@ describe('conditional registration', () => {
     const [dropped] = figma.getToolDescriptors();
     const original = figma.createToolHandlers.bind(figma);
     const spy = vi.spyOn(figma, 'createToolHandlers').mockImplementation((clients) => {
-      const { [dropped.name]: _missing, ...rest } = original(clients);
-      return rest;
+      const handlers = original(clients);
+      delete handlers[dropped.name];
+      return handlers;
     });
     const log = fakeLog();
 
@@ -584,7 +598,7 @@ describe('process hooks', () => {
     const stdin = new EventEmitter();
     const log = fakeLog();
     const shutdown = vi.fn(async (_code: number) => {});
-    installProcessHooks(target as any, stdin as any, log as any, shutdown);
+    installProcessHooks(target, stdin, log, shutdown);
     return { target, stdin, log, shutdown };
   }
   type Hooks = ReturnType<typeof install>;

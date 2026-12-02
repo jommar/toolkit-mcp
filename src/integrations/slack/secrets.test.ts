@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { vi, describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest';
+import { z } from 'zod';
 
 vi.mock('axios', async () => {
   const actual = await vi.importActual<typeof import('axios')>('axios');
@@ -85,6 +86,30 @@ const VERIFICATION_CACHE_MS = 60 * 1000;
 const TOKEN_LITERAL = /xox[a-z]-[0-9A-Za-z]{8}/;
 const SOURCE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
+const stateResultSchema = z.looseObject({ state: z.string() });
+const statusResultSchema = stateResultSchema.extend({
+  app_configured: z.boolean().optional(),
+  scopes_missing: z.array(z.string()).optional(),
+});
+const pendingLoginSchema = z.looseObject({ state: z.string(), authorize_url: z.string(), completion: z.string() });
+const loginResultSchema = z.looseObject({ team_id: z.string() });
+const logoutResultSchema = z.looseObject({ revoked: z.boolean() });
+const prepareResultSchema = z.looseObject({ confirmation_token: z.string() });
+const messageReadResultSchema = z.looseObject({
+  results: z.array(
+    z.looseObject({
+      items: z.array(
+        z.looseObject({
+          ts: z.string(),
+          hasAttachments: z.boolean(),
+          attachments: z.unknown().optional(),
+          text: z.string().optional(),
+        }),
+      ),
+    }),
+  ),
+});
+
 let handlers: ToolHandlers;
 let logs: ConsoleCapture;
 let observations: string[];
@@ -164,7 +189,7 @@ function expectCleanRun(label: string): void {
 
 async function startLogin(args: Record<string, unknown> = {}) {
   const outcome = await call('slack_login', args);
-  const pending = resultJson(outcome);
+  const pending = resultJson(pendingLoginSchema, outcome);
   expect(pending.state).toBe('pending');
   const authorizeUrl = new URL(pending.authorize_url);
   return {
@@ -230,9 +255,9 @@ describe('login by link', () => {
     expect(page.status).toBe(200);
     const status = await eventually(
       () => call('slack_get_status', { verify: false }),
-      (outcome) => !outcome.thrown && resultJson(outcome).state === 'connected',
+      (outcome) => !outcome.thrown && resultJson(stateResultSchema, outcome).state === 'connected',
     );
-    expect(resultJson(status).state).toBe('connected');
+    expect(resultJson(stateResultSchema, status).state).toBe('connected');
     expectAbsent([...observations, ...logs.lines()], [['code verifier', exchangeVerifier()]], 'callback login');
     expectCleanRun('callback login');
   });
@@ -254,9 +279,9 @@ describe('login by link', () => {
       expect(page.status).toBe(200);
       const status = await eventually(
         () => call('slack_get_status', { verify: false }),
-        (outcome) => !outcome.thrown && resultJson(outcome).state === 'connected',
+        (outcome) => !outcome.thrown && resultJson(stateResultSchema, outcome).state === 'connected',
       );
-      expect(resultJson(status).state).toBe('connected');
+      expect(resultJson(stateResultSchema, status).state).toBe('connected');
       const exchanges = fakeSlackApi.requestsFor('oauth.v2.access');
       expect(exchanges).toHaveLength(1);
       expect(fakeSlackApi.fieldsOf(exchanges[0]).redirect_uri).toBe(redirect.href);
@@ -290,7 +315,7 @@ describe('login by link', () => {
       redirected_url: redirectedAddress(redirect, { code: AUTH_CODE_SENTINEL, state }),
     });
 
-    expect(resultJson(completed).team_id).toBe(EXAMPLE.teamId);
+    expect(resultJson(loginResultSchema, completed).team_id).toBe(EXAMPLE.teamId);
     expect(tokenFileExists()).toBe(true);
     expectAbsent([...observations, ...logs.lines()], [['code verifier', exchangeVerifier()]], 'paste login');
     expectCleanRun('paste login');
@@ -301,7 +326,7 @@ describe('login by link', () => {
 
     const completed = await call('slack_login', { redirected_url: AUTH_CODE_SENTINEL });
 
-    expect(resultJson(completed).team_id).toBe(EXAMPLE.teamId);
+    expect(resultJson(loginResultSchema, completed).team_id).toBe(EXAMPLE.teamId);
     expectCleanRun('bare code login');
   });
 
@@ -346,8 +371,8 @@ describe('login by link', () => {
     const status = await call('slack_get_status');
 
     expect(login.thrown?.message).toContain('app_not_configured');
-    expect(resultJson(status).state).toBe('not_connected');
-    expect(resultJson(status).app_configured).toBe(false);
+    expect(resultJson(statusResultSchema, status).state).toBe('not_connected');
+    expect(resultJson(statusResultSchema, status).app_configured).toBe(false);
     expectCleanRun('unsafe app config');
   });
 });
@@ -361,9 +386,9 @@ describe('login from the dev-dashboard session', () => {
     const status = await call('slack_get_status');
     const read = await call('slack_get_messages', { messages: [{ channel: EXAMPLE.channelId }] });
 
-    expect(resultJson(login).state).toBe('connected');
-    expect(resultJson(status).state).toBe('connected');
-    expect(resultJson(status).scopes_missing).toBeUndefined();
+    expect(resultJson(stateResultSchema, login).state).toBe('connected');
+    expect(resultJson(statusResultSchema, status).state).toBe('connected');
+    expect(resultJson(statusResultSchema, status).scopes_missing).toBeUndefined();
     expect(read.thrown).toBeUndefined();
     expect(readCapturedSessionText()).toBe(before);
     expectCleanRun('adopted session');
@@ -376,7 +401,7 @@ describe('login from the dev-dashboard session', () => {
     }
 
     const logout = await call('slack_logout');
-    expect(resultJson(logout).revoked).toBe(false);
+    expect(resultJson(logoutResultSchema, logout).revoked).toBe(false);
     expect(tokenFileExists()).toBe(false);
     expect(readCapturedSessionText()).toBe(before);
     expectCleanRun('adopted logout');
@@ -398,11 +423,11 @@ describe('status', () => {
     const unverified = await call('slack_get_status');
     const offline = await call('slack_get_status', { verify: false });
 
-    expect(resultJson(notConnected).state).toBe('not_connected');
-    expect(resultJson(connected).state).toBe('connected');
-    expect(resultJson(expired).state).toBe('expired');
-    expect(resultJson(unverified).state).toBe('unverified');
-    expect(resultJson(offline).state).toBe('connected');
+    expect(resultJson(stateResultSchema, notConnected).state).toBe('not_connected');
+    expect(resultJson(stateResultSchema, connected).state).toBe('connected');
+    expect(resultJson(stateResultSchema, expired).state).toBe('expired');
+    expect(resultJson(stateResultSchema, unverified).state).toBe('unverified');
+    expect(resultJson(stateResultSchema, offline).state).toBe('connected');
     expectCleanRun('status states');
   });
 });
@@ -491,21 +516,21 @@ describe('reads', () => {
       for (const fields of [undefined, ['text']]) {
         const outcome = await call(tool, { ...args, ...(fields === undefined ? {} : { fields }) });
         expect(outcome.thrown, tool).toBeUndefined();
-        const body = resultJson(outcome);
-        const items = body.results.flatMap((result: { items: any[] }) => result.items);
+        const body = resultJson(messageReadResultSchema, outcome);
+        const items = body.results.flatMap((result) => result.items);
         expect(items).toHaveLength(2);
-        const fileMessage = items.find((item: { ts: string }) => item.ts === EXAMPLE.rootTs);
-        expect(fileMessage.hasAttachments, tool).toBe(true);
-        expect(fileMessage.attachments).toEqual([
+        const fileMessage = items.find((item) => item.ts === EXAMPLE.rootTs);
+        expect(fileMessage?.hasAttachments, tool).toBe(true);
+        expect(fileMessage?.attachments).toEqual([
           { file_id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, type: 'text/plain' },
         ]);
-        const noFileMessage = items.find((item: { ts: string }) => item.ts === EXAMPLE.replyTs);
-        expect(noFileMessage.hasAttachments, tool).toBe(false);
+        const noFileMessage = items.find((item) => item.ts === EXAMPLE.replyTs);
+        expect(noFileMessage?.hasAttachments, tool).toBe(false);
         expect(noFileMessage).not.toHaveProperty('attachments');
         const keys = collectKeys(body);
         for (const key of forbiddenKeys) expect(keys.has(key), `${tool}: key ${key}`).toBe(false);
         if (fields === undefined) expect(keys.has('text'), tool).toBe(false);
-        else expect(items.map((item: { text: string }) => item.text)).toEqual(['EXAMPLE-message', 'EXAMPLE-message']);
+        else expect(items.map((item) => item.text)).toEqual(['EXAMPLE-message', 'EXAMPLE-message']);
       }
     }
 
@@ -560,7 +585,9 @@ describe('writes', () => {
 
   async function prepareAndConfirm(items: Record<string, unknown>[]): Promise<ToolOutcome> {
     const prepared = await call('slack_prepare_write', { items });
-    return call('slack_confirm_write', { confirmation_token: resultJson(prepared).confirmation_token });
+    return call('slack_confirm_write', {
+      confirmation_token: resultJson(prepareResultSchema, prepared).confirmation_token,
+    });
   }
 
   it('sends file bytes only to the upload host and keeps every secret out of the results', async () => {
@@ -598,13 +625,13 @@ describe('writes', () => {
     const prepared = await call('slack_prepare_write', { items: [uploadItem(path)] });
     writeFileSync(path, `${FILE_BYTES_SENTINEL}-B\n`);
     const sameSize = await call('slack_confirm_write', {
-      confirmation_token: resultJson(prepared).confirmation_token,
+      confirmation_token: resultJson(prepareResultSchema, prepared).confirmation_token,
     });
 
     const preparedAgain = await call('slack_prepare_write', { items: [uploadItem(path)] });
     rmSync(path);
     const removed = await call('slack_confirm_write', {
-      confirmation_token: resultJson(preparedAgain).confirmation_token,
+      confirmation_token: resultJson(prepareResultSchema, preparedAgain).confirmation_token,
     });
 
     expect(observedText(sameSize)).toContain('file_changed');
@@ -717,7 +744,7 @@ describe('downloads', () => {
     writeAppConfig();
     writeCapturedSession();
     const login = await call('slack_login');
-    expect(resultJson(login).state).toBe('connected');
+    expect(resultJson(stateResultSchema, login).state).toBe('connected');
 
     fakeSlackApi.onFileHost((_fields, request): Reply =>
       request.host === 'files.slack.com'
@@ -768,13 +795,13 @@ describe('logout', () => {
 
   it('keeps secrets out of a revoking logout, a failed revoke and a local-only logout', async () => {
     const revoked = await call('slack_logout');
-    expect(resultJson(revoked).revoked).toBe(true);
+    expect(resultJson(logoutResultSchema, revoked).revoked).toBe(true);
     expect(tokenFileExists()).toBe(false);
 
     writeToken();
     fakeSlackApi.failNetwork('auth.revoke');
     const failedRevoke = await call('slack_logout');
-    expect(resultJson(failedRevoke).revoked).toBe(false);
+    expect(resultJson(logoutResultSchema, failedRevoke).revoked).toBe(false);
     expect(tokenFileExists()).toBe(false);
 
     writeToken();

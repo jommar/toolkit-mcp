@@ -237,13 +237,12 @@ export function installProcessHooks(
  */
 function flushStdout(): Promise<void> {
   return new Promise((resolve) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const settle = () => {
+    function settle() {
       clearTimeout(timer);
       process.stdout.off('error', settle);
       resolve();
-    };
-    timer = setTimeout(settle, STDOUT_FLUSH_TIMEOUT_MS);
+    }
+    const timer = setTimeout(settle, STDOUT_FLUSH_TIMEOUT_MS);
     process.stdout.once('error', settle);
     process.stdout.write('', settle);
   });
@@ -260,10 +259,10 @@ export async function main(): Promise<void> {
   const log = createLogger(loadMcpConfig().logLevel);
   log.info(`toolkit-mcp ${SERVER_INFO.version} starting`);
 
-  let handle: StdioServerHandle | undefined;
+  const transport: { handle?: StdioServerHandle } = {};
   const shutdown = async (code: number) => {
     try {
-      await handle?.close();
+      await transport.handle?.close();
     } catch (err) {
       log.error(`Shutdown error: ${messageOf(err)}`);
     }
@@ -273,7 +272,7 @@ export async function main(): Promise<void> {
   installProcessHooks(process, process.stdin, log, shutdown);
 
   const runtime = await buildRuntime(log);
-  handle = serveStdio(() => createServer(runtime), {
+  transport.handle = serveStdio(() => createServer(runtime), {
     onerror: (err) => log.error(`Transport error: ${err.message}`),
   });
 }

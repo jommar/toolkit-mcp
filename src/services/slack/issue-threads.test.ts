@@ -127,7 +127,8 @@ describe('findThreadsForIssueKey', () => {
   });
 
   it('falls back to the message itself when its match has no permalink to name a thread', async () => {
-    const { permalink: _permalink, ...withoutPermalink } = searchMatch({ ts: tsAt(30), threadTs: tsAt(10) });
+    const withoutPermalink = searchMatch({ ts: tsAt(30), threadTs: tsAt(10) });
+    delete withoutPermalink.permalink;
     foundMatches(withoutPermalink);
 
     const [thread] = await findThreadsForIssueKey(slack, TEAM_URL, ISSUE_KEY);
@@ -185,7 +186,8 @@ describe('findThreadsForIssueKey', () => {
   });
 
   it('skips a match that names no channel', async () => {
-    const { channel: _channel, ...withoutChannel } = searchMatch({ ts: tsAt(30) });
+    const withoutChannel = searchMatch({ ts: tsAt(30) });
+    delete withoutChannel.channel;
     foundMatches(withoutChannel);
 
     expect(await findThreadsForIssueKey(slack, TEAM_URL, ISSUE_KEY)).toEqual([]);

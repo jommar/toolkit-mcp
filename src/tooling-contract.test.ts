@@ -11,21 +11,47 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const scratch = existsSync('/tmp/opencode') ? '/tmp/opencode' : tmpdir();
 const temporaryRoots: string[] = [];
 const nodeModules = path.join(ROOT, 'node_modules');
+const stringRecord = z.record(z.string(), z.string());
+const manifestSchema = z.looseObject({
+  type: z.string(),
+  engines: z.looseObject({ node: z.string() }),
+  dependencies: stringRecord,
+  devDependencies: stringRecord,
+  scripts: stringRecord,
+  overrides: stringRecord,
+});
+const lockSchema = z.looseObject({ packages: z.record(z.string(), z.unknown()) });
+const lockRootSchema = z.looseObject({
+  dependencies: stringRecord,
+  devDependencies: stringRecord,
+  engines: z.looseObject({ node: z.string() }),
+});
+const lockEntrySchema = z.looseObject({
+  version: z.string(),
+  engines: z.looseObject({ node: z.string().optional() }).optional(),
+  peerDependencies: stringRecord.optional(),
+});
+
+function parse(file: string): unknown {
+  return JSON.parse(readFileSync(path.join(ROOT, file), 'utf8'));
+}
 
 function makeProject(): string {
   const parent = mkdtempSync(path.join(scratch, 'tooling-contract-'));
   temporaryRoots.push(parent);
   const project = path.join(parent, 'project');
   mkdirSync(project);
-  const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+  const pkg = manifestSchema.parse(parse('package.json'));
   writeFileSync(
     path.join(project, 'package.json'),
     JSON.stringify({ private: true, type: 'module', scripts: pkg.scripts }, null, 2) + '\n',
@@ -67,13 +93,14 @@ type LintConfig = {
     globals: Record<string, unknown>;
     parserOptions?: { project?: unknown; projectService?: unknown };
   };
+  rules: Record<string, [number, ...unknown[]]>;
 };
 type Linter = {
   calculateConfigForFile(file: string): Promise<LintConfig>;
   lintText(
     text: string,
     options: { filePath: string },
-  ): Promise<Array<{ messages: Array<{ ruleId: string | null; severity: number }> }>>;
+  ): Promise<Array<{ messages: Array<{ ruleId: string | null; severity: number; message: string }> }>>;
   isPathIgnored(file: string): Promise<boolean>;
 };
 
@@ -88,6 +115,173 @@ afterEach(() => {
 });
 
 describe('repository tooling contract', () => {
+  it('rejects malformed manifest and lock data before accessing fields', () => {
+    expect(
+      manifestSchema.safeParse({
+        type: 'module',
+        engines: { node: '>=24' },
+        dependencies: {},
+        devDependencies: {},
+        scripts: [],
+        overrides: {},
+      }).success,
+    ).toBe(false);
+    expect(lockSchema.safeParse({ packages: [] }).success).toBe(false);
+    expect(lockRootSchema.safeParse({ dependencies: {}, devDependencies: {}, engines: { node: 24 } }).success).toBe(
+      false,
+    );
+    expect(lockEntrySchema.safeParse({ version: '1.0.0', peerDependencies: { eslint: 10 } }).success).toBe(false);
+  });
+
+  it('dependency and cleanup boundaries preserve package contracts, compatible locks and selection', async () => {
+    const pkg = manifestSchema.parse(parse('package.json'));
+    const lock = lockSchema.parse(parse('package-lock.json'));
+    const lockRoot = lockRootSchema.parse(lock.packages['']);
+    const runtime = {
+      '@modelcontextprotocol/server': '2.4.0',
+      axios: '1.21.1',
+      dotenv: '^16.4.5',
+      he: '^1.2.0',
+      marked: '18.1.1',
+      zod: '4.6.7',
+    };
+    const originalDev = {
+      '@modelcontextprotocol/client': '2.4.0',
+      '@types/he': '^1.2.3',
+      '@types/node': '^26',
+      tsx: '^4.19.2',
+      typescript: '^5.6.3',
+      vitest: '^4.1.12',
+    };
+    const tooling = {
+      '@eslint/js': '10.0.1',
+      eslint: '10.16.0',
+      'eslint-config-prettier': '10.1.9',
+      globals: '17.15.0',
+      prettier: '3.10.1',
+      'typescript-eslint': '8.74.0',
+    };
+    const originalLocked = {
+      '@modelcontextprotocol/server': '2.4.0',
+      axios: '1.21.1',
+      dotenv: '16.6.1',
+      he: '1.2.0',
+      marked: '18.1.1',
+      zod: '4.6.7',
+      '@modelcontextprotocol/client': '2.4.0',
+      '@types/he': '1.2.3',
+      '@types/node': '26.6.10',
+      tsx: '4.22.4',
+      typescript: '5.9.3',
+      vitest: '4.1.12',
+    };
+    expect(pkg.type).toBe('module');
+    expect(pkg.engines).toEqual({ node: '>=24' });
+    expect(pkg.dependencies).toEqual(runtime);
+    expect(pkg.devDependencies).toEqual({ ...originalDev, ...tooling });
+    expect(pkg.overrides).toEqual({ vite: '^8.3.8' });
+    expect(pkg.scripts).toMatchObject({
+      mcp: 'node --import tsx src/mcp-server.ts',
+      'mcp:prod': 'node dist/mcp-server.js',
+      'mcp:inspect': 'npx @modelcontextprotocol/inspector node --import tsx src/mcp-server.ts',
+      build: 'tsc',
+      typecheck: 'tsc --noEmit',
+      'typecheck:tests': 'tsc -p tsconfig.test.json',
+      test: 'vitest run',
+      'test:watch': 'vitest',
+    });
+    expect(lockRoot.dependencies).toEqual(pkg.dependencies);
+    expect(lockRoot.devDependencies).toEqual(pkg.devDependencies);
+    expect(lockRoot.engines).toEqual(pkg.engines);
+    for (const [name, version] of Object.entries({ ...originalLocked, ...tooling })) {
+      expect(lockEntrySchema.parse(lock.packages[`node_modules/${name}`]).version, `locked ${name}`).toBe(version);
+      expect(lockEntrySchema.parse(parse(`node_modules/${name}/package.json`)).version, `installed ${name}`).toBe(
+        version,
+      );
+    }
+    expect(parse('tsconfig.json')).toEqual({
+      compilerOptions: {
+        target: 'ES2022',
+        module: 'ESNext',
+        moduleResolution: 'Bundler',
+        outDir: 'dist',
+        rootDir: 'src',
+        strict: true,
+        esModuleInterop: true,
+        skipLibCheck: true,
+        forceConsistentCasingInFileNames: true,
+        declaration: true,
+        sourceMap: true,
+      },
+      include: ['src'],
+      exclude: ['node_modules', 'dist', 'src/**/*.test.ts', 'vitest.config.ts'],
+    });
+    expect(parse('tsconfig.test.json')).toEqual({
+      extends: './tsconfig.json',
+      compilerOptions: { noEmit: true, types: ['vitest/globals', 'node'] },
+      include: ['src/**/*.ts'],
+      exclude: ['node_modules', 'dist'],
+    });
+    const require = createRequire(import.meta.url);
+    const estreeRequire = createRequire(require.resolve('@typescript-eslint/typescript-estree/package.json'));
+    const semver = estreeRequire('semver') as { satisfies(version: string, range: string): boolean };
+    const nodeVersions = ['24.0.0', readFileSync(path.join(ROOT, '.nvmrc'), 'utf8').trim()];
+    expect(nodeVersions[1]).toBe('26.13.1');
+    for (const [name, peers] of [
+      ['typescript-eslint', ['eslint', 'typescript']],
+      ['@eslint/js', ['eslint']],
+      ['eslint-config-prettier', ['eslint']],
+    ] as const) {
+      for (const peer of peers)
+        expect(lockEntrySchema.parse(lock.packages[`node_modules/${name}`]).peerDependencies).toHaveProperty(peer);
+    }
+    for (const name of Object.keys(tooling)) {
+      const entry = lockEntrySchema.parse(lock.packages[`node_modules/${name}`]);
+      if (entry.engines?.node) {
+        for (const nodeVersion of nodeVersions) {
+          expect(semver.satisfies(nodeVersion, entry.engines.node), `${name} Node ${nodeVersion}`).toBe(true);
+        }
+      }
+      for (const [peer, range] of Object.entries(entry.peerDependencies ?? {})) {
+        if (peer === 'eslint' || peer === 'typescript') {
+          expect(
+            semver.satisfies(lockEntrySchema.parse(lock.packages[`node_modules/${peer}`]).version, range),
+            `${name} peer ${peer}`,
+          ).toBe(true);
+        }
+      }
+    }
+    const ls = spawnSync('npm', ['ls', '--all', '--json'], { cwd: ROOT, encoding: 'utf8', timeout: 30000 });
+    expect(ls.error).toBeUndefined();
+    expect(ls.status, ls.stderr).toBe(0);
+
+    const lint = await linter();
+    const prettierName = 'prettier';
+    const prettier = (await import(prettierName)) as {
+      getFileInfo(file: string, options: { ignorePath: string; resolveConfig: boolean }): Promise<{ ignored: boolean }>;
+    };
+    for (const [file, ignored] of [
+      ['src/mcp-config.ts', false],
+      ['src/__fixtures__/mcp.ts', false],
+      ['dist/sentinel.ts', true],
+      ['.orchestrator/sentinel.ts', true],
+    ] as const) {
+      expect(await lint.isPathIgnored(file), `ESLint ${file}`).toBe(ignored);
+    }
+    for (const [file, ignored] of [
+      ['skills/toolkit-mcp/SKILL.md', false],
+      ['docs/example.md', false],
+      ['.env.secret', true],
+      ['package-lock.json', true],
+    ] as const) {
+      const info = await prettier.getFileInfo(path.join(ROOT, file), {
+        ignorePath: path.join(ROOT, '.prettierignore'),
+        resolveConfig: false,
+      });
+      expect(info.ignored, `Prettier ${file}`).toBe(ignored);
+    }
+  }, 60000);
+
   it('source TS configuration accepts Node and reports real TS violations without test globals', async () => {
     const lint = await linter();
     const config = await lint.calculateConfigForFile('src/mcp-config.ts');
@@ -122,6 +316,25 @@ describe('repository tooling contract', () => {
       );
       expect(result.messages.some((message) => message.ruleId === null)).toBe(false);
     }
+  });
+
+  it.each([
+    ['scripts/tooling.mjs', 'no-unused-vars', 2, 0, ['_after', 'unused', '_caught']],
+    ['src/mcp-config.ts', '@typescript-eslint/no-unused-vars', 0, 2, ['unused']],
+    ['src/mcp-config.test.ts', '@typescript-eslint/no-unused-vars', 0, 2, ['unused']],
+    ['src/__fixtures__/mcp.ts', '@typescript-eslint/no-unused-vars', 0, 2, ['unused']],
+    ['vitest.config.ts', '@typescript-eslint/no-unused-vars', 0, 2, ['unused']],
+  ])('uses the correct unused-variable rule for %s', async (file, rule, coreSeverity, tsSeverity, names) => {
+    const lint = await linter();
+    const config = await lint.calculateConfigForFile(file);
+    expect(config.rules['no-unused-vars']?.[0] ?? 0).toBe(coreSeverity);
+    expect(config.rules['@typescript-eslint/no-unused-vars']?.[0] ?? 0).toBe(tsSeverity);
+    const [result] = await lint.lintText(
+      'function inspect(_before, used, _after) { const unused = used; try { throw new Error(); } catch (_caught) { console.log(used); } return used; }\ninspect(1, 2, 3);\n',
+      { filePath: file },
+    );
+    expect(result.messages.map((message) => [message.ruleId, message.severity])).toEqual(names.map(() => [rule, 2]));
+    for (const [index, name] of names.entries()) expect(result.messages[index].message).toContain(`'${name}'`);
   });
 
   it('explicit file versus entire repository selects only named files and refuses missing targets', () => {

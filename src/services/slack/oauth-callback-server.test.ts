@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { startCallbackListener } from './oauth-callback-server.js';
+import { startCallbackListener, type CallbackListenerOptions } from './oauth-callback-server.js';
 import { OAUTH_CALLBACK_PATH } from './slack-app.js';
 import { canConnect, loopbackRequest, occupyPort } from './__fixtures__/loopback.js';
 import { rawLoopbackRequest } from './__fixtures__/fix1-raw-request.js';
@@ -13,11 +13,8 @@ type Listener = NonNullable<Awaited<ReturnType<typeof startCallbackListener>>>;
 const openListeners: Listener[] = [];
 
 async function startListener(options: Partial<Parameters<typeof startCallbackListener>[0]> = {}) {
-  const onCallback = vi.fn(async (_params: { code?: string; state?: string; error?: string }) => ({
-    ok: true as boolean,
-    code: undefined as string | undefined,
-  }));
-  const listener = await startCallbackListener({ port: 0, onCallback, ...options } as any);
+  const onCallback = vi.fn<CallbackListenerOptions['onCallback']>(async () => ({ ok: true }));
+  const listener = await startCallbackListener({ port: 0, onCallback, ...options });
   if (!listener) throw new Error('expected the listener to start on an ephemeral port');
   openListeners.push(listener);
   return { listener, onCallback };
@@ -152,7 +149,8 @@ describe('oauth callback listener', () => {
   it('resolves null when the port is already in use', async () => {
     const occupied = await occupyPort();
     try {
-      const listener = await startCallbackListener({ port: occupied.port, onCallback: vi.fn() } as any);
+      const onCallback = vi.fn<CallbackListenerOptions['onCallback']>(async () => ({ ok: true }));
+      const listener = await startCallbackListener({ port: occupied.port, onCallback });
 
       expect(listener).toBeNull();
     } finally {

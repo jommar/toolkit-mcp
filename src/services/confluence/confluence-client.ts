@@ -52,6 +52,45 @@ export interface Paged<T> {
   hasMore: boolean;
 }
 
+interface ConfluenceContentResponse {
+  id: string;
+  title: string;
+  type: string;
+  status?: string;
+  space?: { key?: string; name?: string };
+  version?: { number?: number };
+  body?: { storage?: { value?: string } };
+  _links?: { webui?: string };
+}
+
+interface ConfluenceSearchEntry {
+  id: string;
+  title: string;
+  entityType?: string;
+  content?: Partial<ConfluenceContentResponse>;
+  resultGlobalContainer?: { displayUrl?: string; title?: string };
+  excerpt?: string;
+  url?: string;
+  lastModified?: string;
+}
+
+interface ConfluenceSpaceResponse {
+  id: string | number;
+  key: string;
+  name: string;
+  type: string;
+  _links?: { webui?: string };
+}
+
+interface ConfluenceListResponse<T> {
+  results?: T[];
+  start?: number;
+  limit?: number;
+  size?: number;
+  totalSize?: number;
+  _links?: { next?: string };
+}
+
 /**
  * Minimal typed client over the Confluence Cloud REST API (v1, under /wiki/rest/api).
  * Auth is HTTP Basic with <email>:<api-token> — the same Atlassian Cloud credentials
@@ -81,7 +120,7 @@ export class ConfluenceClient {
 
   /** Current authenticated user — the simplest way to verify credentials. */
   async whoami(): Promise<ConfluenceUser> {
-    const { data } = await this.http.get<any>('/user/current');
+    const { data } = await this.http.get<ConfluenceUser>('/user/current');
     return { accountId: data.accountId, displayName: data.displayName, email: data.email };
   }
 
@@ -90,10 +129,10 @@ export class ConfluenceClient {
    * Pagination is offset-based (start/limit); `hasMore` reflects the presence of a next link.
    */
   async search(cql: string, opts: { limit?: number; start?: number } = {}): Promise<Paged<ConfluenceSearchResult>> {
-    const { data } = await this.http.get<any>('/search', {
+    const { data } = await this.http.get<ConfluenceListResponse<ConfluenceSearchEntry>>('/search', {
       params: { cql, limit: opts.limit ?? 25, start: opts.start ?? 0 },
     });
-    const results: ConfluenceSearchResult[] = (data.results ?? []).map((r: any) => this.toSearchResult(r));
+    const results: ConfluenceSearchResult[] = (data.results ?? []).map((r) => this.toSearchResult(r));
     return {
       results,
       start: data.start ?? opts.start ?? 0,
@@ -104,7 +143,7 @@ export class ConfluenceClient {
     };
   }
 
-  private toSearchResult(r: any): ConfluenceSearchResult {
+  private toSearchResult(r: ConfluenceSearchEntry): ConfluenceSearchResult {
     const content = r.content ?? {};
     return {
       id: content.id ?? r.id,
@@ -120,7 +159,7 @@ export class ConfluenceClient {
 
   /** Fetch a page/content by its ID, including body (storage), version, and space. */
   async getPageById(id: string, opts: { includeStorage?: boolean } = {}): Promise<ConfluencePage> {
-    const { data } = await this.http.get<any>(`/content/${encodeURIComponent(id)}`, {
+    const { data } = await this.http.get<ConfluenceContentResponse>(`/content/${encodeURIComponent(id)}`, {
       params: { expand: 'body.storage,version,space' },
     });
     return this.toPage(data, opts.includeStorage);
@@ -132,15 +171,15 @@ export class ConfluenceClient {
     title: string,
     opts: { includeStorage?: boolean } = {},
   ): Promise<ConfluencePage | null> {
-    const { data } = await this.http.get<any>('/content', {
+    const { data } = await this.http.get<ConfluenceListResponse<ConfluenceContentResponse>>('/content', {
       params: { spaceKey, title, expand: 'body.storage,version,space', limit: 1 },
     });
     const first = data.results?.[0];
     return first ? this.toPage(first, opts.includeStorage) : null;
   }
 
-  private toPage(data: any, includeStorage?: boolean): ConfluencePage {
-    const storage = data.body?.storage?.value as string | undefined;
+  private toPage(data: ConfluenceContentResponse, includeStorage?: boolean): ConfluencePage {
+    const storage = data.body?.storage?.value;
     return {
       id: data.id,
       title: data.title,
@@ -164,7 +203,7 @@ export class ConfluenceClient {
       body: { storage: { value: input.body, representation: 'storage' } },
       ...(input.parentId ? { ancestors: [{ id: input.parentId }] } : {}),
     };
-    const { data } = await this.http.post<any>('/content', payload);
+    const { data } = await this.http.post<ConfluenceContentResponse>('/content', payload);
     return this.toPage(data);
   }
 
@@ -181,7 +220,10 @@ export class ConfluenceClient {
       version: { number: (current.version ?? 0) + 1 },
       body: { storage: { value: input.body, representation: 'storage' } },
     };
-    const { data } = await this.http.put<any>(`/content/${encodeURIComponent(input.pageId)}`, payload);
+    const { data } = await this.http.put<ConfluenceContentResponse>(
+      `/content/${encodeURIComponent(input.pageId)}`,
+      payload,
+    );
     return this.toPage(data);
   }
 
@@ -192,8 +234,8 @@ export class ConfluenceClient {
     const params: Record<string, unknown> = { limit: opts.limit ?? 25, start: opts.start ?? 0 };
     if (opts.type) params.type = opts.type;
     if (opts.keys?.length) params.spaceKey = opts.keys;
-    const { data } = await this.http.get<any>('/space', { params });
-    const results: ConfluenceSpace[] = (data.results ?? []).map((s: any) => ({
+    const { data } = await this.http.get<ConfluenceListResponse<ConfluenceSpaceResponse>>('/space', { params });
+    const results: ConfluenceSpace[] = (data.results ?? []).map((s) => ({
       id: String(s.id),
       key: s.key,
       name: s.name,
@@ -266,7 +308,9 @@ function inlineMarkdown(text: string): string {
   out = out.replace(/__([^_]+)__/g, '<strong>$1</strong>');
   out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
   out = out.replace(/_([^_]+)_/g, '<em>$1</em>');
-  out = out.replace(/ (\d+) /g, (_m, i: string) => codeSpans[Number(i)]);
+  // Match exactly the NUL delimiters above without embedding control characters in a regex literal.
+  const nul = String.fromCharCode(0);
+  out = out.replace(new RegExp(`${nul}(\\d+)${nul}`, 'g'), (_m, i: string) => codeSpans[Number(i)]);
   return out;
 }
 

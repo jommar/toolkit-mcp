@@ -6,7 +6,7 @@ import { slackConfirmWriteHandler, slackPrepareWriteHandler } from './write-tool
 import { WriteGate } from './write-gate.js';
 import { createClock } from './__fixtures__/tools/clock.js';
 import { createToolContext } from './__fixtures__/tools/context.js';
-import { parseResult } from './__fixtures__/tools/assertions.js';
+import { parseResult, type WriteConfirmation, type WritePreview } from './__fixtures__/tools/assertions.js';
 import { removeSandbox, resetSandbox, seedToken } from './__fixtures__/tools/home-sandbox.js';
 import { CHANNEL_ONE, EXAMPLE_TEAM, FILE_ONE, USER_PARTNER, messageLink } from './__fixtures__/tools/ids.js';
 import {
@@ -55,7 +55,9 @@ describe('slack_prepare_write and slack_confirm_write: uploading a file', () => 
     const target = workdir.file('preview-note.txt', HELLO_CONTENT);
     const link = workdir.link('preview-note-link.txt', target);
 
-    const preview = parseResult(await prepare({ items: [uploadItem(target, { comment: COMMENT }), uploadItem(link)] }));
+    const preview = parseResult<WritePreview>(
+      await prepare({ items: [uploadItem(target, { comment: COMMENT }), uploadItem(link)] }),
+    );
 
     expect(typeof preview.confirmation_token).toBe('string');
     expect(preview.items[0].file).toEqual({
@@ -73,8 +75,8 @@ describe('slack_prepare_write and slack_confirm_write: uploading a file', () => 
       type: 'text/plain',
       sha256: HELLO_SHA256,
     });
-    expect(preview.items[0].destination.thread_root.ts).toBe(ROOT_TS);
-    expect(preview.items[1].destination.thread_root.ts).toBe(ROOT_TS);
+    expect(preview.items[0].destination?.thread_root?.ts).toBe(ROOT_TS);
+    expect(preview.items[1].destination?.thread_root?.ts).toBe(ROOT_TS);
     expect(preview.items[0].mentions).toEqual([{ kind: 'user', id: USER_PARTNER, display_name: PARTNER_NAME }]);
     expect(JSON.stringify(preview)).not.toContain('hello upload');
   });
@@ -82,9 +84,9 @@ describe('slack_prepare_write and slack_confirm_write: uploading a file', () => 
   it('confirms by getting the upload URL, streaming the bytes and completing the upload into the thread', async () => {
     const { slack, prepare, confirm } = setUp();
     const target = workdir.file('confirm-note.txt', HELLO_CONTENT);
-    const preview = parseResult(await prepare({ items: [uploadItem(target, { comment: COMMENT })] }));
+    const preview = parseResult<WritePreview>(await prepare({ items: [uploadItem(target, { comment: COMMENT })] }));
 
-    const confirmed = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
+    const confirmed = parseResult<WriteConfirmation>(await confirm({ confirmation_token: preview.confirmation_token }));
 
     const { getUploadUrl, sendUploadBytes, completeUpload } = slack.client;
     expect(getUploadUrl).toHaveBeenCalledTimes(1);
@@ -119,13 +121,13 @@ describe('slack_prepare_write and slack_confirm_write: uploading a file', () => 
   it('reports file_changed and makes no upstream call when the file size changed after the preview', async () => {
     const { slack, prepare, confirm } = setUp();
     const target = workdir.file('grown-note.txt', HELLO_CONTENT);
-    const preview = parseResult(await prepare({ items: [uploadItem(target)] }));
+    const preview = parseResult<WritePreview>(await prepare({ items: [uploadItem(target)] }));
     fs.appendFileSync(target, 'more bytes\n');
 
-    const confirmed = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
+    const confirmed = parseResult<WriteConfirmation>(await confirm({ confirmation_token: preview.confirmation_token }));
 
     expect(confirmed.results[0].status).toBe('error');
-    expect(confirmed.results[0].error.code).toBe('file_changed');
+    expect(confirmed.results[0].error?.code).toBe('file_changed');
     expect(slack.client.getUploadUrl).not.toHaveBeenCalled();
     expect(slack.client.sendUploadBytes).not.toHaveBeenCalled();
     expect(slack.client.completeUpload).not.toHaveBeenCalled();
@@ -134,13 +136,13 @@ describe('slack_prepare_write and slack_confirm_write: uploading a file', () => 
   it('reports file_changed and never completes the upload when the same-size file has new content', async () => {
     const { slack, prepare, confirm } = setUp();
     const target = workdir.file('swapped-note.txt', HELLO_CONTENT);
-    const preview = parseResult(await prepare({ items: [uploadItem(target)] }));
+    const preview = parseResult<WritePreview>(await prepare({ items: [uploadItem(target)] }));
     fs.writeFileSync(target, SAME_SIZE_OTHER_CONTENT);
 
-    const confirmed = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
+    const confirmed = parseResult<WriteConfirmation>(await confirm({ confirmation_token: preview.confirmation_token }));
 
     expect(confirmed.results[0].status).toBe('error');
-    expect(confirmed.results[0].error.code).toBe('file_changed');
+    expect(confirmed.results[0].error?.code).toBe('file_changed');
     expect(slack.client.completeUpload).not.toHaveBeenCalled();
   });
 });

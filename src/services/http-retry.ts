@@ -1,8 +1,10 @@
-import type { AxiosInstance } from 'axios';
+import type { AxiosInstance, AxiosRequestConfig } from 'axios';
+
+export type RetryRequestConfig = AxiosRequestConfig & { __retryCount?: number; __noRetry?: boolean };
 
 export interface RetryOptions {
   maxRetries?: number;
-  skipOnCondition?: (config: any) => boolean;
+  skipOnCondition?: (config: RetryRequestConfig) => boolean;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -15,7 +17,7 @@ export function installRetry(http: AxiosInstance, opts: RetryOptions = {}): void
   const skipOnCondition = opts.skipOnCondition;
 
   http.interceptors.response.use(undefined, async (error) => {
-    const config: any = error.config;
+    const config: RetryRequestConfig | undefined = error.config;
     const status: number | undefined = error.response?.status;
     const retryable =
       status === 429 ||
@@ -29,7 +31,7 @@ export function installRetry(http: AxiosInstance, opts: RetryOptions = {}): void
 
     // Don't retry write methods if the server responded (request may have already applied)
     const method = config.method?.toLowerCase();
-    if (WRITE_METHODS.has(method) && error.response) {
+    if (method && WRITE_METHODS.has(method) && error.response) {
       throw error;
     }
 

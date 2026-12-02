@@ -19,6 +19,28 @@ export interface HarnessReply {
 }
 
 type Responder = (request: RecordedRequest) => HarnessReply | Promise<HarnessReply>;
+type HarnessConfig = {
+  method?: string;
+  url?: string;
+  baseURL?: string;
+  headers?: unknown;
+  auth?: { username?: string; password?: string };
+  params?: Record<string, unknown>;
+  data?: unknown;
+};
+type RequestHandler = (config: HarnessConfig) => HarnessConfig | void | Promise<HarnessConfig | void>;
+type HarnessResponse = {
+  data: unknown;
+  status: number;
+  statusText: string;
+  headers: Record<string, string>;
+  config: HarnessConfig;
+  request: Record<string, never>;
+};
+type HarnessDispatchTarget = {
+  requestHandlers: RequestHandler[];
+  defaults: { headers: { common: Record<string, string> } };
+};
 
 const SLACK_API_PREFIX = 'https://slack.com/api/';
 // A session adopted from the web client is called on the host that issued it.
@@ -26,10 +48,10 @@ const SLACK_WEB_API_PREFIX = 'https://app.slack.com/api/';
 
 const state = {
   requests: [] as RecordedRequest[],
-  instances: [] as any[],
+  instances: [] as ReturnType<typeof makeInstance>[],
   responder: (() => ({ data: { ok: true } })) as Responder,
-  AxiosError: Error as any,
 };
+let AxiosError: typeof import('axios').AxiosError;
 
 function joinUrl(baseURL: string, url: string): string {
   if (/^https?:\/\//i.test(url)) return url;
@@ -44,12 +66,13 @@ function slackMethodOf(url: string): string {
   return '';
 }
 
-function plainHeaders(source: any): Record<string, unknown> {
+function plainHeaders(source: unknown): Record<string, unknown> {
   if (!source) return {};
-  return typeof source.toJSON === 'function' ? source.toJSON() : source;
+  const headers = Object(source) as Record<string, unknown>;
+  return typeof headers.toJSON === 'function' ? headers.toJSON() : headers;
 }
 
-function mergeHeaders(...layers: any[]): Record<string, string> {
+function mergeHeaders(...layers: unknown[]): Record<string, string> {
   const merged: Record<string, string> = {};
   for (const layer of layers) {
     for (const [name, value] of Object.entries(plainHeaders(layer))) {
@@ -65,7 +88,7 @@ function mergeHeaders(...layers: any[]): Record<string, string> {
   return merged;
 }
 
-function basicAuthHeader(auth: any): Record<string, string> {
+function basicAuthHeader(auth: HarnessConfig['auth']): Record<string, string> {
   if (!auth) return {};
   const encoded = Buffer.from(`${auth.username ?? ''}:${auth.password ?? ''}`).toString('base64');
   return { authorization: `Basic ${encoded}` };
@@ -84,7 +107,7 @@ function decodeBodyParams(body: unknown): Record<string, string> {
     }
     return {};
   }
-  if (typeof body === 'object' && typeof (body as any).pipe !== 'function') return stringifyValues(body as any);
+  if (typeof body === 'object' && !hasPipe(body)) return stringifyValues(body as Record<string, unknown>);
   return {};
 }
 
@@ -92,17 +115,35 @@ function stringifyValues(source: Record<string, unknown>): Record<string, string
   return Object.fromEntries(Object.entries(source).map(([key, value]) => [key, String(value)]));
 }
 
-async function drain(stream: AsyncIterable<Buffer | string>): Promise<number> {
+async function drain(stream: AsyncIterable<unknown> | Iterable<unknown>): Promise<number> {
   let bytes = 0;
-  for await (const chunk of stream) bytes += chunk.length;
+  for await (const chunk of stream) {
+    if (chunk === null || chunk === undefined) throw new TypeError('stream chunk has no numeric length');
+    const length: unknown = Reflect.get(Object(chunk), 'length');
+    if (typeof length !== 'number') throw new TypeError('stream chunk has no numeric length');
+    bytes += length;
+  }
   return bytes;
 }
 
-function isStream(body: unknown): body is AsyncIterable<Buffer | string> {
-  return !!body && typeof (body as any).pipe === 'function';
+function hasPipe(body: unknown): boolean {
+  return !!body && typeof Reflect.get(Object(body), 'pipe', body) === 'function';
 }
 
-async function dispatch(instance: any, createConfig: any, requested: any): Promise<any> {
+function isStream(body: unknown): body is AsyncIterable<unknown> | Iterable<unknown> {
+  return (
+    body !== null &&
+    body !== undefined &&
+    (typeof Reflect.get(Object(body), Symbol.asyncIterator, body) === 'function' ||
+      typeof Reflect.get(Object(body), Symbol.iterator, body) === 'function')
+  );
+}
+
+async function dispatch(
+  instance: HarnessDispatchTarget,
+  createConfig: HarnessConfig,
+  requested: HarnessConfig,
+): Promise<HarnessResponse> {
   let config = { ...requested };
   for (const handler of instance.requestHandlers) config = (await handler(config)) ?? config;
 
@@ -125,15 +166,18 @@ async function dispatch(instance: any, createConfig: any, requested: any): Promi
     body,
     bodyParams: decodeBodyParams(body),
   };
-  if (isStream(body)) record.streamedBytes = await drain(body);
+  if (hasPipe(body)) {
+    if (!isStream(body)) throw new TypeError('stream is not async iterable');
+    record.streamedBytes = await drain(body);
+  }
   state.requests.push(record);
 
   const reply = await state.responder(record);
   if (reply.networkError) {
-    throw new state.AxiosError(`connect ${reply.networkError}`, reply.networkError, config);
+    throw Object.assign(new AxiosError(`connect ${reply.networkError}`, reply.networkError), { config });
   }
   const status = reply.status ?? 200;
-  const response = {
+  const response: HarnessResponse = {
     data: reply.data ?? { ok: true },
     status,
     statusText: '',
@@ -144,27 +188,32 @@ async function dispatch(instance: any, createConfig: any, requested: any): Promi
     request: {},
   };
   if (status < 200 || status >= 300) {
-    throw new state.AxiosError(`Request failed with status code ${status}`, 'ERR_BAD_RESPONSE', config, {}, response);
+    throw Object.assign(new AxiosError(`Request failed with status code ${status}`, 'ERR_BAD_RESPONSE'), {
+      config,
+      request: {},
+      response,
+      status,
+    });
   }
   return response;
 }
 
-function makeInstance(createConfig: any = {}): any {
-  const requestHandlers: Array<(config: any) => any> = [];
+function makeInstance(createConfig: HarnessConfig = {}) {
+  const requestHandlers: RequestHandler[] = [];
   const defaults = { headers: { common: {} as Record<string, string> } };
-  const send = (config: any) => dispatch(instance, createConfig, config);
-  const instance: any = Object.assign((config: any) => send(config), {
+  const send = (config: HarnessConfig): Promise<HarnessResponse> => dispatch(instance, createConfig, config);
+  const instance = Object.assign((config: HarnessConfig) => send(config), {
     requestHandlers,
     defaults,
     createConfig,
     request: send,
-    get: (url: string, config: any = {}) => send({ ...config, url, method: 'get' }),
-    delete: (url: string, config: any = {}) => send({ ...config, url, method: 'delete' }),
-    post: (url: string, data?: unknown, config: any = {}) => send({ ...config, url, data, method: 'post' }),
-    put: (url: string, data?: unknown, config: any = {}) => send({ ...config, url, data, method: 'put' }),
-    patch: (url: string, data?: unknown, config: any = {}) => send({ ...config, url, data, method: 'patch' }),
+    get: (url: string, config: HarnessConfig = {}) => send({ ...config, url, method: 'get' }),
+    delete: (url: string, config: HarnessConfig = {}) => send({ ...config, url, method: 'delete' }),
+    post: (url: string, data?: unknown, config: HarnessConfig = {}) => send({ ...config, url, data, method: 'post' }),
+    put: (url: string, data?: unknown, config: HarnessConfig = {}) => send({ ...config, url, data, method: 'put' }),
+    patch: (url: string, data?: unknown, config: HarnessConfig = {}) => send({ ...config, url, data, method: 'patch' }),
     interceptors: {
-      request: { use: (handler: (config: any) => any) => requestHandlers.push(handler) },
+      request: { use: (handler: RequestHandler) => requestHandlers.push(handler) },
       response: { use: vi.fn() },
     },
   });
@@ -175,7 +224,7 @@ export const axiosHarness = {
   get requests(): RecordedRequest[] {
     return state.requests;
   },
-  get instances(): any[] {
+  get instances(): ReturnType<typeof makeInstance>[] {
     return state.instances;
   },
   reset(): void {
@@ -197,11 +246,11 @@ export const axiosHarness = {
   },
 };
 
-export async function createAxiosModuleMock(): Promise<any> {
+export async function createAxiosModuleMock() {
   const actual = await vi.importActual<typeof import('axios')>('axios');
-  state.AxiosError = actual.AxiosError;
+  AxiosError = actual.AxiosError;
   const defaultInstance = makeInstance({});
-  const create = (config: any = {}) => {
+  const create = (config: HarnessConfig = {}) => {
     const instance = makeInstance(config);
     state.instances.push(instance);
     return instance;

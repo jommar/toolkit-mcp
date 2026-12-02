@@ -201,7 +201,7 @@ export function rawSearchMatch(options: RawMatchOptions) {
 // Route helpers: behaviour of one Web API method in the fake
 // ---------------------------------------------------------------------------
 
-export type RouteParams = Record<string, any>;
+export type RouteParams = SlackArguments;
 export type Route = (params: RouteParams) => unknown | Promise<unknown>;
 
 const OFFSET_PREFIX = 'offset:';
@@ -227,7 +227,7 @@ function pageOf<T>(all: T[], params: RouteParams) {
 /** `conversations.history`: newest-first messages per channel, paged by `limit` and `cursor`. */
 export function historyRoute(messagesByChannel: Record<string, RawMessage[]>): Route {
   return (params) => {
-    const all = messagesByChannel[params.channel];
+    const all = messagesByChannel[params.channel as string];
     if (!all) throw slackFailure('slack_error', { slack_code: 'channel_not_found' });
     const { slice, ...paging } = pageOf(all, params);
     return { messages: slice, ...paging };
@@ -250,7 +250,7 @@ export function repliesRoute(threads: Record<string, RawMessage[]>): Route {
 
 export function conversationsInfoRoute(channels: Record<string, RawChannel>): Route {
   return (params) => {
-    const channel = channels[params.channel];
+    const channel = channels[params.channel as string];
     if (!channel) throw slackFailure('slack_error', { slack_code: 'channel_not_found' });
     return { channel };
   };

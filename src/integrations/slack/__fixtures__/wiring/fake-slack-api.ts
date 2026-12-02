@@ -177,7 +177,7 @@ const groupDmMessage = {
 };
 
 /** The activity feed as Slack's web client answers it: newest first, read and unread items. */
-function activityFeedItems(): Array<Record<string, any>> {
+function activityFeedItems() {
   return [
     {
       key: `at_user-${EXAMPLE.groupDmId}-${EXAMPLE.laterTs}`,
@@ -640,23 +640,32 @@ export function createAxiosModule(actual: AxiosModule, api: FakeSlackApi) {
       headers: { common: {} as Record<string, unknown>, ...((createConfig.headers as object | undefined) ?? {}) },
     };
     const call = (config: CallConfig) => api.dispatch(config, defaults, actual.AxiosError);
-    const instance: any = (config: CallConfig) => call(config);
-    instance.request = call;
-    for (const verb of ['get', 'delete', 'head', 'options'] as const) {
-      instance[verb] = (url: string, config: CallConfig = {}) => call({ ...config, url, method: verb });
-    }
-    for (const verb of ['post', 'put', 'patch'] as const) {
-      instance[verb] = (url: string, data?: unknown, config: CallConfig = {}) =>
+    const withoutBody =
+      (verb: string) =>
+      (url: string, config: CallConfig = {}) =>
+        call({ ...config, url, method: verb });
+    const withBody =
+      (verb: string) =>
+      (url: string, data?: unknown, config: CallConfig = {}) =>
         call({ ...config, url, data, method: verb });
-    }
-    instance.interceptors = { request: { use: vi.fn() }, response: { use: vi.fn() } };
-    instance.defaults = defaults;
-    return instance;
+    return Object.assign((config: CallConfig) => call(config), {
+      request: call,
+      get: withoutBody('get'),
+      delete: withoutBody('delete'),
+      head: withoutBody('head'),
+      options: withoutBody('options'),
+      post: withBody('post'),
+      put: withBody('put'),
+      patch: withBody('patch'),
+      interceptors: { request: { use: vi.fn() }, response: { use: vi.fn() } },
+      defaults,
+    });
   };
-  const axiosDefault = makeCaller({});
-  axiosDefault.create = (config: CallConfig = {}) => makeCaller(config);
-  axiosDefault.AxiosError = actual.AxiosError;
-  axiosDefault.isAxiosError = actual.isAxiosError;
+  const axiosDefault = Object.assign(makeCaller({}), {
+    create: (config: CallConfig = {}) => makeCaller(config),
+    AxiosError: actual.AxiosError,
+    isAxiosError: actual.isAxiosError,
+  });
   return {
     default: axiosDefault,
     AxiosError: actual.AxiosError,

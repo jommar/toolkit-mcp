@@ -1,6 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, expectTypeOf, vi, beforeEach } from 'vitest';
 import type { Mock } from 'vitest';
-import { GitHubClient, PrSearchResult, legacyIssueKey, type CopilotUnresolvedPrsOptions } from './github-client.js';
+import {
+  GitHubClient,
+  PrSearchResult,
+  legacyIssueKey,
+  type CopilotUnresolvedPrsOptions,
+  type PageResult,
+  type PrCommit,
+} from './github-client.js';
 
 // Mock only axios.create — keep real AxiosError and isAxiosError for other tests
 const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
@@ -341,7 +348,7 @@ describe('GitHubClient', () => {
       expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining('--with-prs'));
       // With 20 keys split into chunks of 4, we expect 5 parallel queries
       expect(http.get).toHaveBeenCalledTimes(5);
-      const allQueries = http.get.mock.calls.map((call: any) => call[1].params.q as string).join(' ');
+      const allQueries = http.get.mock.calls.map((call) => (call[1] as { params: { q: string } }).params.q).join(' ');
       expect(allQueries).toContain('TRIPS-0');
       expect(allQueries).toContain('TRIPS-19');
       expect(allQueries).not.toContain('TRIPS-20');
@@ -573,19 +580,19 @@ describe('GitHubClient', () => {
       process.env.GH_TOKEN = 'ghp_testtoken123';
       http = mockAxiosInstance();
       const client = new GitHubClient();
-      const result = (client as any).parseNextLink(undefined);
+      const result = client['parseNextLink'](undefined);
       expect(result).toBeUndefined();
     });
 
     it('returns undefined for header without next rel', () => {
       const client = new GitHubClient();
-      const result = (client as any).parseNextLink('<https://api.github.com/search/issues?page=2>; rel="last"');
+      const result = client['parseNextLink']('<https://api.github.com/search/issues?page=2>; rel="last"');
       expect(result).toBeUndefined();
     });
 
     it('extracts next page URL from valid Link header', () => {
       const client = new GitHubClient();
-      const result = (client as any).parseNextLink(
+      const result = client['parseNextLink'](
         '<https://api.github.com/search/issues?page=2>; rel="next", <https://api.github.com/search/issues?page=5>; rel="last"',
       );
       expect(result).toBe('https://api.github.com/search/issues?page=2');
@@ -593,7 +600,7 @@ describe('GitHubClient', () => {
 
     it('handles malformed header gracefully', () => {
       const client = new GitHubClient();
-      const result = (client as any).parseNextLink('not-a-valid-link-header');
+      const result = client['parseNextLink']('not-a-valid-link-header');
       expect(result).toBeUndefined();
     });
   });
@@ -607,7 +614,7 @@ describe('GitHubClient', () => {
       });
 
       const client = new GitHubClient();
-      const result = await (client as any).fetchAllPages('/test', { per_page: 100 }, 5);
+      const result = await client['fetchAllPages']('/test', { per_page: 100 }, 5);
       expect(result.items).toHaveLength(2);
       expect(result.hasMore).toBe(false);
       expect(result.linkHeader).toBeUndefined();
@@ -621,7 +628,7 @@ describe('GitHubClient', () => {
       });
 
       const client = new GitHubClient();
-      const result = await (client as any).fetchAllPages('/test', { per_page: 100 }, 1);
+      const result = await client['fetchAllPages']('/test', { per_page: 100 }, 1);
       expect(result.items).toHaveLength(100);
       expect(result.hasMore).toBe(true);
       expect(result.linkHeader).toBe('<https://api.github.com/test?page=2>; rel="next"');
@@ -949,8 +956,8 @@ describe('GitHubClient', () => {
     const approved = { data: [{ state: 'APPROVED' }] };
     const searchQueries = () =>
       http.get.mock.calls
-        .filter((call: any) => call[0] === '/search/issues')
-        .map((call: any) => call[1].params.q as string);
+        .filter((call) => call[0] === '/search/issues')
+        .map((call) => (call[1] as { params: { q: string } }).params.q);
 
     describe('searchPrs', () => {
       it('puts both keys in one query per repo and de-duplicates the union by PR URL', async () => {
@@ -1467,6 +1474,10 @@ describe('GitHubClient', () => {
   });
 
   describe('getPrCommits', () => {
+    it('exposes the mapped commit page type', () => {
+      expectTypeOf<Awaited<ReturnType<GitHubClient['getPrCommits']>>>().toEqualTypeOf<PageResult<PrCommit>>();
+    });
+
     it('returns commits for a pull request', async () => {
       const apiCommits = [
         {
@@ -1529,6 +1540,19 @@ describe('GitHubClient', () => {
       expect(result[0].sha).toBe('abc');
       expect(result[0].commit.author.name).toBe('');
       expect(result[0].author.login).toBe('');
+    });
+
+    it('fills missing commit details with empty strings', async () => {
+      http.get.mockResolvedValueOnce({ data: [{ sha: 'abc', commit: null, author: null }] });
+
+      const { items } = await new GitHubClient().getPrCommits('Org/Repo', 42);
+      expect(items).toEqual([
+        {
+          sha: 'abc',
+          commit: { message: '', author: { name: '', email: '', date: '' } },
+          author: { login: '' },
+        },
+      ]);
     });
 
     it('accepts pagination options', async () => {
@@ -1637,24 +1661,32 @@ describe('GitHubClient', () => {
     it.each([
       [
         'getPrComments',
-        (c: GitHubClient, o: any) => c.getPrComments('Org/Repo', 1, o),
+        (c: GitHubClient, o: { perPage?: number; page?: number }) => c.getPrComments('Org/Repo', 1, o),
         '/repos/Org/Repo/issues/1/comments',
       ],
-      ['listBranches', (c: GitHubClient, o: any) => c.listBranches('Org/Repo', o), '/repos/Org/Repo/branches'],
-      ['getPrFiles', (c: GitHubClient, o: any) => c.getPrFiles('Org/Repo', 1, o), '/repos/Org/Repo/pulls/1/files'],
+      [
+        'listBranches',
+        (c: GitHubClient, o: { perPage?: number; page?: number }) => c.listBranches('Org/Repo', o),
+        '/repos/Org/Repo/branches',
+      ],
+      [
+        'getPrFiles',
+        (c: GitHubClient, o: { perPage?: number; page?: number }) => c.getPrFiles('Org/Repo', 1, o),
+        '/repos/Org/Repo/pulls/1/files',
+      ],
       [
         'getPrCommits',
-        (c: GitHubClient, o: any) => c.getPrCommits('Org/Repo', 1, o),
+        (c: GitHubClient, o: { perPage?: number; page?: number }) => c.getPrCommits('Org/Repo', 1, o),
         '/repos/Org/Repo/pulls/1/commits',
       ],
       [
         'getPrReviewComments',
-        (c: GitHubClient, o: any) => c.getPrReviewComments('Org/Repo', 1, o),
+        (c: GitHubClient, o: { perPage?: number; page?: number }) => c.getPrReviewComments('Org/Repo', 1, o),
         '/repos/Org/Repo/pulls/1/comments',
       ],
       [
         'getPullRequestReviews',
-        (c: GitHubClient, o: any) => c.getPullRequestReviews('Org/Repo', 1, o),
+        (c: GitHubClient, o: { perPage?: number; page?: number }) => c.getPullRequestReviews('Org/Repo', 1, o),
         '/repos/Org/Repo/pulls/1/reviews',
       ],
     ] as const)(
@@ -2894,7 +2926,7 @@ describe('GitHubClient', () => {
       http.get.mockResolvedValueOnce({ data: [{ state: 'APPROVED' }] });
 
       const client = new GitHubClient();
-      const result = await (client as any).getReviewStatus('Org/Repo', 42);
+      const result = await client['getReviewStatus']('Org/Repo', 42);
       expect(result).toBe('APPROVED');
     });
 
@@ -2902,7 +2934,7 @@ describe('GitHubClient', () => {
       http.get.mockResolvedValueOnce({ data: [{ state: 'CHANGES_REQUESTED' }] });
 
       const client = new GitHubClient();
-      const result = await (client as any).getReviewStatus('Org/Repo', 42);
+      const result = await client['getReviewStatus']('Org/Repo', 42);
       expect(result).toBe('CHANGES_REQUESTED');
     });
 
@@ -2910,7 +2942,7 @@ describe('GitHubClient', () => {
       http.get.mockResolvedValueOnce({ data: [{ state: 'COMMENTED' }] });
 
       const client = new GitHubClient();
-      const result = await (client as any).getReviewStatus('Org/Repo', 42);
+      const result = await client['getReviewStatus']('Org/Repo', 42);
       expect(result).toBe('COMMENTED');
     });
 
@@ -2918,7 +2950,7 @@ describe('GitHubClient', () => {
       http.get.mockResolvedValueOnce({ data: [{ state: 'DISMISSED' }] });
 
       const client = new GitHubClient();
-      const result = await (client as any).getReviewStatus('Org/Repo', 42);
+      const result = await client['getReviewStatus']('Org/Repo', 42);
       expect(result).toBe('REVIEW_REQUIRED');
     });
 
@@ -2928,7 +2960,7 @@ describe('GitHubClient', () => {
       });
 
       const client = new GitHubClient();
-      const result = await (client as any).getReviewStatus('Org/Repo', 42);
+      const result = await client['getReviewStatus']('Org/Repo', 42);
       expect(result).toBe('APPROVED');
     });
 
@@ -2938,7 +2970,7 @@ describe('GitHubClient', () => {
       });
 
       const client = new GitHubClient();
-      const result = await (client as any).getReviewStatus('Org/Repo', 42);
+      const result = await client['getReviewStatus']('Org/Repo', 42);
       expect(result).toBe('CHANGES_REQUESTED');
     });
   });
@@ -3033,9 +3065,10 @@ describe('GitHubClient', () => {
     });
 
     it('throws 405 clearly', async () => {
-      const axiosError = new Error('Request failed');
-      (axiosError as any).isAxiosError = true;
-      (axiosError as any).response = { status: 405, data: { message: 'Pull request is not mergeable' } };
+      const axiosError = Object.assign(new Error('Request failed'), {
+        isAxiosError: true,
+        response: { status: 405, data: { message: 'Pull request is not mergeable' } },
+      });
 
       http.put.mockRejectedValueOnce(axiosError);
 
@@ -3044,14 +3077,31 @@ describe('GitHubClient', () => {
     });
 
     it('throws 409 clearly', async () => {
-      const axiosError = new Error('Conflict');
-      (axiosError as any).isAxiosError = true;
-      (axiosError as any).response = { status: 409, data: { message: 'SHA does not match' } };
+      const axiosError = Object.assign(new Error('Conflict'), {
+        isAxiosError: true,
+        response: { status: 409, data: { message: 'SHA does not match' } },
+      });
 
       http.put.mockRejectedValueOnce(axiosError);
 
       const client = new GitHubClient();
       await expect(client.mergePr('Org/Repo', 42)).rejects.toThrow('SHA mismatch');
+    });
+
+    it.each([405, 409])('does not expose the original Axios error in the %s error cause', async (status) => {
+      const axiosError = Object.assign(new Error('Request failed'), {
+        isAxiosError: true,
+        response: { status },
+        config: { headers: { Authorization: 'Bearer sensitive-token' } },
+      });
+      http.put.mockRejectedValueOnce(axiosError);
+
+      const error: unknown = await new GitHubClient().mergePr('Org/Repo', 42).then(
+        () => null,
+        (err: unknown) => err,
+      );
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toHaveProperty('cause');
     });
   });
 
@@ -3437,7 +3487,7 @@ describe('GitHubClient', () => {
           repo: 'Org/Repo',
           prNumbers: [42],
           ...overrides,
-        } as any),
+        } as CopilotUnresolvedPrsOptions),
       ).rejects.toThrow(/Invalid/);
       expect(http.post).not.toHaveBeenCalled();
       expect(http.get).not.toHaveBeenCalled();
@@ -3474,7 +3524,7 @@ describe('GitHubClient', () => {
             repo: 'Org/Repo',
             prNumbers: [42],
             cursor,
-          } as any),
+          } as CopilotUnresolvedPrsOptions),
         ).rejects.toThrow('Invalid cursor');
         expect(http.post).not.toHaveBeenCalled();
       },

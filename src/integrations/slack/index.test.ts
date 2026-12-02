@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { z } from 'zod';
 import { SlackModule } from './index.js';
 import { TOOL_SCOPES } from '../../services/slack/slack-app.js';
 import { TOOL_NAMES } from './__fixtures__/wiring/sentinels.js';
@@ -102,7 +103,7 @@ describe('SlackModule', () => {
       expect(descriptor.description).toContain('attachments');
       expect(descriptor.description).toContain('file_id');
       expect(descriptor.description).toContain('slack_download_file');
-      const schema = inputJsonSchema(descriptor) as any;
+      const schema = inputJsonSchema(descriptor);
       const properties = schema.properties as Record<string, { type: string; items?: unknown; description: string }>;
       expect(sorted(Object.keys(properties))).toEqual(sorted([batchKey, 'fields', 'limit', 'max_text_chars']));
       expect(schema.required).toEqual([batchKey]);
@@ -117,7 +118,7 @@ describe('SlackModule', () => {
     it('gives every descriptor a description and a non-empty input schema', () => {
       for (const descriptor of slackModule.getToolDescriptors()) {
         expect(descriptor.description.trim().length, `${descriptor.name} description`).toBeGreaterThan(0);
-        const properties = (inputJsonSchema(descriptor) as any).properties as Record<string, unknown> | undefined;
+        const properties = inputJsonSchema(descriptor).properties as Record<string, unknown> | undefined;
         expect(typeof properties, `${descriptor.name} properties`).toBe('object');
         expect(Object.keys(properties ?? {}).length, `${descriptor.name} property count`).toBeGreaterThan(0);
       }
@@ -125,18 +126,23 @@ describe('SlackModule', () => {
   });
 
   describe('published input schemas', () => {
-    type JsonSchema = Record<string, any>;
+    const schemaObject = z.record(z.string(), z.unknown());
 
-    function published(tool: string): JsonSchema {
-      const descriptor = slackModule.getToolDescriptors().find((candidate) => candidate.name === tool);
-      expect(descriptor, tool).toBeDefined();
-      return inputJsonSchema(descriptor!) as JsonSchema;
+    function properties(schema: Record<string, unknown>): Record<string, unknown> {
+      return schemaObject.parse(schema.properties);
     }
 
-    function expectDescribedProperties(schema: JsonSchema, label: string): void {
-      for (const [key, property] of Object.entries(schema.properties as Record<string, JsonSchema>)) {
-        expect(typeof property.description, `${label}.${key} description`).toBe('string');
-        expect(property.description.trim().length, `${label}.${key} description`).toBeGreaterThan(0);
+    function published(tool: string): Record<string, unknown> {
+      const descriptor = slackModule.getToolDescriptors().find((candidate) => candidate.name === tool);
+      expect(descriptor, tool).toBeDefined();
+      return inputJsonSchema(descriptor!);
+    }
+
+    function expectDescribedProperties(schema: Record<string, unknown>, label: string): void {
+      for (const [key, value] of Object.entries(properties(schema))) {
+        const description = schemaObject.parse(value).description;
+        expect(typeof description, `${label}.${key} description`).toBe('string');
+        expect(z.string().parse(description).trim().length, `${label}.${key} description`).toBeGreaterThan(0);
       }
     }
 
@@ -159,7 +165,7 @@ describe('SlackModule', () => {
       ['slack_get_users', 'users', 100],
       ['slack_prepare_write', 'items', 10],
     ])('publishes the %s batch cap: %s holds 1 to %i items', (tool, batchKey, cap) => {
-      expect(published(tool).properties[batchKey]).toMatchObject({ type: 'array', minItems: 1, maxItems: cap });
+      expect(properties(published(tool))[batchKey]).toMatchObject({ type: 'array', minItems: 1, maxItems: cap });
     });
 
     it.each([
@@ -188,42 +194,50 @@ describe('SlackModule', () => {
       ],
       ['slack_get_users', 'users', ['ref', 'cursor', 'user', 'me', 'query', 'members_of']],
     ])('shows the batch items of %s with their own described properties', (tool, batchKey, itemKeys) => {
-      const batch = published(tool).properties[batchKey];
+      const batch = schemaObject.parse(properties(published(tool))[batchKey]);
+      const items = schemaObject.parse(batch.items);
 
       expect(batch.type).toBe('array');
       expect(batch.minItems).toBe(1);
-      expect(batch.items.type).toBe('object');
-      expect(sorted(Object.keys(batch.items.properties))).toEqual(sorted(itemKeys));
-      expectDescribedProperties(batch.items, `${tool}.${batchKey}[]`);
+      expect(items.type).toBe('object');
+      expect(sorted(Object.keys(properties(items)))).toEqual(sorted(itemKeys));
+      expectDescribedProperties(items, `${tool}.${batchKey}[]`);
     });
 
     it.each([
       ['slack_get_messages', 'messages', 'message'],
       ['slack_get_threads', 'threads', 'thread'],
     ])('shows %s %s items taking a link or {channel, ts}', (tool, batchKey, field) => {
-      expect(published(tool).properties[batchKey].items.properties[field]).toMatchObject(LINK_OR_REF);
+      const batch = schemaObject.parse(properties(published(tool))[batchKey]);
+      expect(properties(schemaObject.parse(batch.items))[field]).toMatchObject(LINK_OR_REF);
     });
 
     it('shows slack_prepare_write items as four variants keyed by action', () => {
-      const items = published('slack_prepare_write').properties.items;
+      const items = schemaObject.parse(properties(published('slack_prepare_write')).items);
       expect(items.type).toBe('array');
       expect(items.minItems).toBe(1);
-      const variants = (items.items.oneOf ?? items.items.anyOf) as JsonSchema[];
-      expect(Array.isArray(variants), 'items.items lists its variants').toBe(true);
+      const itemSchema = schemaObject.parse(items.items);
+      const variantsValue = itemSchema.oneOf ?? itemSchema.anyOf;
+      expect(Array.isArray(variantsValue), 'items.items lists its variants').toBe(true);
+      const variants = z.array(schemaObject).parse(variantsValue);
 
-      const byAction = Object.fromEntries(variants.map((variant) => [variant.properties.action.const, variant]));
+      const byAction = Object.fromEntries(
+        variants.map((variant) => [z.string().parse(schemaObject.parse(properties(variant).action).const), variant]),
+      );
       expect(sorted(Object.keys(byAction))).toEqual(['mark_read', 'post', 'react', 'upload']);
       expect(byAction.post.required).toEqual(expect.arrayContaining(['action', 'destination', 'text']));
       expect(byAction.react.required).toEqual(expect.arrayContaining(['action', 'message', 'emoji']));
       expect(byAction.upload.required).toEqual(expect.arrayContaining(['action', 'destination', 'path']));
       expect(byAction.mark_read.required).toEqual(expect.arrayContaining(['action', 'activity_ids']));
-      expect(byAction.react.properties.message).toMatchObject(LINK_OR_REF);
+      expect(properties(byAction.react).message).toMatchObject(LINK_OR_REF);
     });
 
     it('describes every property of every slack_prepare_write variant', () => {
-      const items = published('slack_prepare_write').properties.items;
-      for (const variant of (items.items.oneOf ?? items.items.anyOf) as JsonSchema[]) {
-        expectDescribedProperties(variant, `slack_prepare_write ${variant.properties?.action?.const}`);
+      const items = schemaObject.parse(properties(published('slack_prepare_write')).items);
+      const itemSchema = schemaObject.parse(items.items);
+      for (const variant of z.array(schemaObject).parse(itemSchema.oneOf ?? itemSchema.anyOf)) {
+        const action = schemaObject.parse(properties(variant).action).const;
+        expectDescribedProperties(variant, `slack_prepare_write ${action}`);
       }
     });
   });

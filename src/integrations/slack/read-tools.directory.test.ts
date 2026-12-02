@@ -16,7 +16,13 @@ import {
   usersInfoRoute,
   type RawUser,
 } from './__fixtures__/tools/fake-slack.js';
-import { expectInvalidParams, expectSlackError, parseResult } from './__fixtures__/tools/assertions.js';
+import {
+  assertBatchStatus,
+  expectInvalidParams,
+  expectSlackError,
+  parseResult,
+} from './__fixtures__/tools/assertions.js';
+import type { BatchOutcome } from '../../services/slack/batch-runner.js';
 import {
   MATCHES_PER_NAME,
   UPSTREAM_CALLS_PER_NAME,
@@ -40,6 +46,22 @@ import { slackGetChannelsHandler, slackGetUsersHandler } from './read-tools.js';
 
 const ME = rawUser({ id: USER_ME, displayName: 'Example Me' });
 const PARTNER = rawUser({ id: USER_PARTNER, displayName: 'Example Partner' });
+
+interface ChannelItem {
+  channel_id: string;
+  type: string;
+  name?: string;
+}
+
+interface UserItem {
+  user_id: string;
+  display_name: string | null;
+  email?: string | null;
+  email_unavailable?: 'not_set' | 'scope_missing';
+}
+
+type ChannelPage = BatchOutcome<ChannelItem>;
+type UserPage = BatchOutcome<UserItem>;
 
 function personId(n: number): string {
   return `U0EXAMPLE${String(n).padStart(2, '0')}`;
@@ -75,7 +97,7 @@ describe('slack_get_channels', () => {
       directory: [ME, PARTNER],
     });
 
-    const body = parseResult(
+    const body = parseResult<ChannelPage>(
       await slackGetChannelsHandler(ctx)({
         channels: [
           { channel: CHANNEL_ONE },
@@ -86,13 +108,13 @@ describe('slack_get_channels', () => {
     );
 
     expect(body.results).toHaveLength(3);
-    expect(body.results.map((result: any) => result.status)).toEqual(['ok', 'ok', 'ok']);
-    expect(body.results.map((result: any) => result.items[0].channel_id)).toEqual([CHANNEL_ONE, CHANNEL_TWO, DM_ONE]);
-    expect(body.results.map((result: any) => result.items[0].type)).toEqual([
-      'public_channel',
-      'private_channel',
-      'im',
-    ]);
+    expect(body.results.map((result) => result.status)).toEqual(['ok', 'ok', 'ok']);
+    const results = body.results.map((result) => {
+      assertBatchStatus(result, 'ok');
+      return result;
+    });
+    expect(results.map((result) => result.items[0].channel_id)).toEqual([CHANNEL_ONE, CHANNEL_TWO, DM_ONE]);
+    expect(results.map((result) => result.items[0].type)).toEqual(['public_channel', 'private_channel', 'im']);
     const infoCalls = slack.callsTo('conversations.info');
     expect(infoCalls).toHaveLength(3);
     expect(infoCalls.map((recorded) => recorded.params.channel).sort()).toEqual(
@@ -124,9 +146,12 @@ describe('slack_get_channels', () => {
       },
     });
 
-    const body = parseResult(await slackGetChannelsHandler(ctx)({ channels: [{ name: 'unlisted-room' }] }));
+    const body = parseResult<ChannelPage>(
+      await slackGetChannelsHandler(ctx)({ channels: [{ name: 'unlisted-room' }] }),
+    );
 
     expect(body.results[0].status).toBe('ok');
+    assertBatchStatus(body.results[0], 'ok');
     expect(body.results[0].items[0].channel_id).toBe(CHANNEL_THREE);
     expect(body.results[0].items[0].name).toBe('unlisted-room');
     const searchCalls = slack.callsTo('search.messages');
@@ -154,14 +179,20 @@ describe('slack_get_users', () => {
     );
     const { slack, ctx } = harness({ directory: people });
 
-    const body = parseResult(await slackGetUsersHandler(ctx)({ users: people.map((person) => ({ user: person.id })) }));
+    const body = parseResult<UserPage>(
+      await slackGetUsersHandler(ctx)({ users: people.map((person) => ({ user: person.id })) }),
+    );
 
     expect(slack.client.getUserDirectory).toHaveBeenCalledTimes(1);
     expect(slack.callsTo('users.info')).toHaveLength(0);
     expect(body.results).toHaveLength(11);
-    expect(body.results.map((result: any) => result.status)).toEqual(Array(11).fill('ok'));
-    expect(body.results.map((result: any) => result.items[0].user_id)).toEqual(people.map((person) => person.id));
-    expect(body.results.map((result: any) => result.items[0].display_name)).toEqual(
+    expect(body.results.map((result) => result.status)).toEqual(Array(11).fill('ok'));
+    const results = body.results.map((result) => {
+      assertBatchStatus(result, 'ok');
+      return result;
+    });
+    expect(results.map((result) => result.items[0].user_id)).toEqual(people.map((person) => person.id));
+    expect(results.map((result) => result.items[0].display_name)).toEqual(
       people.map((_, offset) => `Example Person ${10 + offset}`),
     );
   });
@@ -176,12 +207,13 @@ describe('slack_get_users', () => {
       directory: [ME, PARTNER],
     });
 
-    const body = parseResult(
+    const body = parseResult<UserPage>(
       await slackGetUsersHandler(ctx)({ users: [{ members_of: channelLink(EXAMPLE_TEAM, DM_ONE) }] }),
     );
 
     expect(slack.callsTo('conversations.members')[0].params.channel).toBe(DM_ONE);
     expect(body.results[0].status).toBe('ok');
+    assertBatchStatus(body.results[0], 'ok');
     expect(body.results[0].items).toMatchObject([
       { user_id: USER_ME, display_name: 'Example Me' },
       { user_id: USER_PARTNER, display_name: 'Example Partner' },
@@ -200,14 +232,16 @@ describe('slack_get_users', () => {
       directory: [withAddress, withoutAddress],
     });
 
-    const body = parseResult(
+    const body = parseResult<UserPage>(
       await slackGetUsersHandler(ctx)({
         users: [{ user: USER_ME }, { user: USER_PARTNER }],
         fields: ['email'],
       }),
     );
 
-    expect(body.results.map((result: any) => result.status)).toEqual(['ok', 'ok']);
+    expect(body.results.map((result) => result.status)).toEqual(['ok', 'ok']);
+    assertBatchStatus(body.results[0], 'ok');
+    assertBatchStatus(body.results[1], 'ok');
     expect(body.results[0].items[0].email).toBe(EMAIL_SENTINEL_ADDRESS);
     expect(body.results[0].items[0]).not.toHaveProperty('email_unavailable');
     expect(body.results[1].items[0].email).toBeNull();
@@ -221,9 +255,12 @@ describe('slack_get_users', () => {
       directory: [ME],
     });
 
-    const body = parseResult(await slackGetUsersHandler(ctx)({ users: [{ user: USER_ME }], fields: ['email'] }));
+    const body = parseResult<UserPage>(
+      await slackGetUsersHandler(ctx)({ users: [{ user: USER_ME }], fields: ['email'] }),
+    );
 
     expect(body.results[0].status).toBe('ok');
+    assertBatchStatus(body.results[0], 'ok');
     expect(body.results[0].items[0].email).toBeNull();
     expect(body.results[0].items[0].email_unavailable).toBe('scope_missing');
   });
@@ -276,10 +313,15 @@ describe('slack_get_users: a batch of user ids is bounded by upstream calls, not
       const { people, ids } = userIdBatch(count);
       const { slack, ctx } = harness({ directory: people });
 
-      const body = parseResult(await slackGetUsersHandler(ctx)({ users: ids.map((user) => ({ user })) }));
+      const body = parseResult<UserPage>(await slackGetUsersHandler(ctx)({ users: ids.map((user) => ({ user })) }));
 
       expect(statusCounts(body.results)).toEqual({ ok: count });
-      expect(body.results.map((result: any) => result.items[0].user_id)).toEqual(ids);
+      expect(
+        body.results.map((result) => {
+          assertBatchStatus(result, 'ok');
+          return result.items[0].user_id;
+        }),
+      ).toEqual(ids);
       expect(slack.client.getUserDirectory).toHaveBeenCalledTimes(1);
       expect(slack.calls).toHaveLength(0);
     },
@@ -304,19 +346,22 @@ describe('slack_get_users: a batch of user ids is bounded by upstream calls, not
     slack.client.getUserDirectory.mockRejectedValueOnce(slackFailure('rate_limited', { retry_after_s: 7 }));
     const handler = slackGetUsersHandler(ctx);
 
-    const first = parseResult(await handler({ users: ids.map((user) => ({ user })) }));
-    const pending = first.results.filter((result: any) => result.status === 'not_attempted');
+    const first = parseResult<UserPage>(await handler({ users: ids.map((user) => ({ user })) }));
+    const pending = first.results.filter((result) => result.status === 'not_attempted');
     expect(pending.length).toBeGreaterThan(OTHER_USER_ITEM_CAP);
     for (const entry of pending) expect(typeof entry.nextPageToken).toBe('string');
 
-    const resumed = parseResult(
-      await handler({ users: pending.map((entry: any) => ({ cursor: entry.nextPageToken })) }),
+    const resumed = parseResult<UserPage>(
+      await handler({ users: pending.map((entry) => ({ cursor: entry.nextPageToken })) }),
     );
 
     expect(statusCounts(resumed.results)).toEqual({ ok: pending.length });
-    expect(resumed.results.map((result: any) => result.items[0].user_id)).toEqual(
-      pending.map((entry: any) => ids[entry.index]),
-    );
+    expect(
+      resumed.results.map((result) => {
+        assertBatchStatus(result, 'ok');
+        return result.items[0].user_id;
+      }),
+    ).toEqual(pending.map((entry) => ids[entry.index]));
   });
 });
 
@@ -335,13 +380,13 @@ describe('slack_get_channels: the call budget counts real upstream calls', () =>
     const { slack, ctx } = harness({ routes: nameFallbackRoutes(CHANNEL_NAME_BATCH_SIZE) });
     const handler = slackGetChannelsHandler(ctx);
 
-    const first = parseResult(await handler({ channels: names.map((name) => ({ name })) }));
+    const first = parseResult<ChannelPage>(await handler({ channels: names.map((name) => ({ name })) }));
     const upstreamCallsOfFirst = slack.calls.length;
 
-    const statuses = first.results.map((result: any) => result.status);
+    const statuses = first.results.map((result) => result.status);
     expect(statuses).toContain('ok');
     expect(statuses).toContain('not_attempted');
-    for (const entry of first.results.filter((result: any) => result.status === 'not_attempted')) {
+    for (const entry of first.results.filter((result) => result.status === 'not_attempted')) {
       expect(entry.hasMore).toBe(true);
       expect(typeof entry.nextPageToken).toBe('string');
     }
@@ -350,13 +395,16 @@ describe('slack_get_channels: the call budget counts real upstream calls', () =>
       UPSTREAM_CALL_BUDGET + BATCH_CONCURRENCY * UPSTREAM_CALLS_PER_NAME,
     );
 
-    const pending = first.results.filter((result: any) => result.status === 'not_attempted');
-    const resumed = parseResult(
-      await handler({ channels: pending.map((entry: any) => ({ cursor: entry.nextPageToken })) }),
+    const pending = first.results.filter((result) => result.status === 'not_attempted');
+    const resumed = parseResult<ChannelPage>(
+      await handler({ channels: pending.map((entry) => ({ cursor: entry.nextPageToken })) }),
     );
 
     expect(resumed.results[0].status).toBe('ok');
-    expect(resumed.results[0].items.map((item: any) => item.channel_id)).toEqual(budgetRoomIds(pending[0].index));
+    assertBatchStatus(resumed.results[0], 'ok');
+    expect(resumed.results[0].items.map((item: { channel_id: string }) => item.channel_id)).toEqual(
+      budgetRoomIds(pending[0].index),
+    );
     expect(resumed.results[0].items).toHaveLength(MATCHES_PER_NAME);
   });
 });
@@ -376,8 +424,9 @@ describe('slack_get_users: a cursor belongs to the target it was issued for', ()
   async function firstQueryPage() {
     const { ctx } = harness({ routes: { 'users.info': usersInfoRoute(COHORT) }, directory: COHORT });
     const handler = slackGetUsersHandler(ctx);
-    const first = parseResult(await handler({ users: [{ query: 'example cohort' }], limit: 1 }));
-    expect(first.results[0].items.map((item: any) => item.user_id)).toEqual([COHORT[0].id]);
+    const first = parseResult<UserPage>(await handler({ users: [{ query: 'example cohort' }], limit: 1 }));
+    assertBatchStatus(first.results[0], 'ok');
+    expect(first.results[0].items.map((item: { user_id: string }) => item.user_id)).toEqual([COHORT[0].id]);
     expect(first.results[0].hasMore).toBe(true);
     return { handler, cursor: first.results[0].nextPageToken as string };
   }
@@ -385,7 +434,7 @@ describe('slack_get_users: a cursor belongs to the target it was issued for', ()
   it('fails an item that names another user but carries a cursor issued for a query, and still serves the rest', async () => {
     const { handler, cursor } = await firstQueryPage();
 
-    const body = parseResult(
+    const body = parseResult<UserPage>(
       await handler({
         users: [
           { user: COHORT[2].id, cursor, ref: 'mismatch' },
@@ -397,18 +446,21 @@ describe('slack_get_users: a cursor belongs to the target it was issued for', ()
 
     expect(body.results[0].ref).toBe('mismatch');
     expect(body.results[0].status).toBe('error');
+    assertBatchStatus(body.results[0], 'error');
     expect(body.results[0].error.code).toBe('invalid_cursor');
-    expect(body.results[0].items).toBeUndefined();
+    expect('items' in body.results[0] ? body.results[0].items : undefined).toBeUndefined();
     expect(body.results[1].status).toBe('ok');
+    assertBatchStatus(body.results[1], 'ok');
     expect(body.results[1].items[0].user_id).toBe(COHORT[1].id);
   });
 
   it('continues the same query with its own cursor', async () => {
     const { handler, cursor } = await firstQueryPage();
 
-    const body = parseResult(await handler({ users: [{ query: 'example cohort', cursor }], limit: 1 }));
+    const body = parseResult<UserPage>(await handler({ users: [{ query: 'example cohort', cursor }], limit: 1 }));
 
     expect(body.results[0].status).toBe('ok');
-    expect(body.results[0].items.map((item: any) => item.user_id)).toEqual([COHORT[1].id]);
+    assertBatchStatus(body.results[0], 'ok');
+    expect(body.results[0].items.map((item: { user_id: string }) => item.user_id)).toEqual([COHORT[1].id]);
   });
 });

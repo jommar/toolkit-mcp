@@ -1,5 +1,6 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { ProtocolError } from '@modelcontextprotocol/server';
+import { FigmaClient } from '../../services/index.js';
 
 vi.mock('../../services/index.js', () => ({
   FigmaClient: class MockFigmaClient {},
@@ -22,17 +23,18 @@ import {
 } from './module.js';
 
 function makeMockFigma() {
-  return {
-    getMe: vi.fn(),
-    getFile: vi.fn(),
-    getNodes: vi.fn(),
-    getImages: vi.fn(),
-    getComments: vi.fn(),
-    getStyles: vi.fn(),
-    getVariables: vi.fn(),
-    getVersions: vi.fn(),
-    postComment: vi.fn(),
-  };
+  const methods = {
+    getMe: vi.fn<FigmaClient['getMe']>(),
+    getFile: vi.fn<FigmaClient['getFile']>(),
+    getNodes: vi.fn<FigmaClient['getNodes']>(),
+    getImages: vi.fn<FigmaClient['getImages']>(),
+    getComments: vi.fn<FigmaClient['getComments']>(),
+    getStyles: vi.fn<FigmaClient['getStyles']>(),
+    getVariables: vi.fn<FigmaClient['getVariables']>(),
+    getVersions: vi.fn<FigmaClient['getVersions']>(),
+    postComment: vi.fn<FigmaClient['postComment']>(),
+  } satisfies Partial<FigmaClient>;
+  return Object.assign(new FigmaClient(), methods);
 }
 
 type MockFigma = ReturnType<typeof makeMockFigma>;
@@ -54,7 +56,7 @@ describe('figmaGetMeHandler', () => {
     };
     mockFigma.getMe.mockResolvedValue(user);
 
-    const handler = figmaGetMeHandler({ figma: mockFigma as any });
+    const handler = figmaGetMeHandler({ figma: mockFigma });
     const result = await handler({});
 
     expect(mockFigma.getMe).toHaveBeenCalledOnce();
@@ -65,7 +67,7 @@ describe('figmaGetMeHandler', () => {
   it('wraps client errors as ProtocolError', async () => {
     mockFigma.getMe.mockRejectedValue(new Error('API error'));
 
-    const handler = figmaGetMeHandler({ figma: mockFigma as any });
+    const handler = figmaGetMeHandler({ figma: mockFigma });
     await expect(handler({})).rejects.toThrow(ProtocolError);
     await expect(handler({})).rejects.toThrow('API error');
   });
@@ -89,7 +91,7 @@ describe('figmaGetFileHandler', () => {
     };
     mockFigma.getFile.mockResolvedValue(file);
 
-    const handler = figmaGetFileHandler({ figma: mockFigma as any });
+    const handler = figmaGetFileHandler({ figma: mockFigma });
     const result = await handler({ fileKey: 'ABC123def456' });
 
     // No depth given: the default depth bound is applied and the document is returned
@@ -108,7 +110,7 @@ describe('figmaGetFileHandler', () => {
     };
     mockFigma.getFile.mockResolvedValue(file);
 
-    const handler = figmaGetFileHandler({ figma: mockFigma as any });
+    const handler = figmaGetFileHandler({ figma: mockFigma });
     const result = await handler({ fileKey: 'ABC123', ids: '1:2' });
 
     expect(mockFigma.getFile).toHaveBeenCalledWith('ABC123', { depth: 2, ids: '1:2' });
@@ -119,7 +121,7 @@ describe('figmaGetFileHandler', () => {
     const file = { name: 'Test', lastModified: '', version: '1', document: { children: [] }, schemaVersion: 0 };
     mockFigma.getFile.mockResolvedValue(file);
 
-    const handler = figmaGetFileHandler({ figma: mockFigma as any });
+    const handler = figmaGetFileHandler({ figma: mockFigma });
     await handler({ fileKey: 'ABC123', depth: 2, ids: '1:2', geometry: 'paths', version: 'v123' });
 
     expect(mockFigma.getFile).toHaveBeenCalledWith('ABC123', {
@@ -135,7 +137,7 @@ describe('figmaGetFileHandler', () => {
     const file = { name: 'Test', lastModified: '', version: '1', document: doc, schemaVersion: 0 };
     mockFigma.getFile.mockResolvedValue(file);
 
-    const handler = figmaGetFileHandler({ figma: mockFigma as any });
+    const handler = figmaGetFileHandler({ figma: mockFigma });
     const result = await handler({ fileKey: 'ABC123', depth: 2 });
 
     const parsed = JSON.parse(result.content[0].text);
@@ -149,7 +151,7 @@ describe('figmaGetFileHandler', () => {
   it('wraps client errors as ProtocolError', async () => {
     mockFigma.getFile.mockRejectedValue(new Error('Not found'));
 
-    const handler = figmaGetFileHandler({ figma: mockFigma as any });
+    const handler = figmaGetFileHandler({ figma: mockFigma });
     await expect(handler({ fileKey: 'ABC123' })).rejects.toThrow(ProtocolError);
     await expect(handler({ fileKey: 'ABC123' })).rejects.toThrow('Not found');
   });
@@ -167,7 +169,7 @@ describe('figmaGetNodesHandler', () => {
     const nodes = { nodes: { '1:2': { document: {}, schemaVersion: 0 } } };
     mockFigma.getNodes.mockResolvedValue(nodes);
 
-    const handler = figmaGetNodesHandler({ figma: mockFigma as any });
+    const handler = figmaGetNodesHandler({ figma: mockFigma });
     const result = await handler({ fileKey: 'ABC123', ids: '1:2,3:4' });
 
     expect(mockFigma.getNodes).toHaveBeenCalledWith('ABC123', '1:2,3:4', 2);
@@ -178,7 +180,7 @@ describe('figmaGetNodesHandler', () => {
   it('passes an explicit depth through', async () => {
     mockFigma.getNodes.mockResolvedValue({ nodes: {} });
 
-    const handler = figmaGetNodesHandler({ figma: mockFigma as any });
+    const handler = figmaGetNodesHandler({ figma: mockFigma });
     await handler({ fileKey: 'ABC123', ids: '1:2', depth: 10 });
 
     expect(mockFigma.getNodes).toHaveBeenCalledWith('ABC123', '1:2', 10);
@@ -191,7 +193,7 @@ describe('figmaGetNodesHandler', () => {
   it('wraps client errors as ProtocolError', async () => {
     mockFigma.getNodes.mockRejectedValue(new Error('API error'));
 
-    const handler = figmaGetNodesHandler({ figma: mockFigma as any });
+    const handler = figmaGetNodesHandler({ figma: mockFigma });
     await expect(handler({ fileKey: 'ABC123', ids: '1:2' })).rejects.toThrow(ProtocolError);
     await expect(handler({ fileKey: 'ABC123', ids: '1:2' })).rejects.toThrow('API error');
   });
@@ -209,7 +211,7 @@ describe('figmaGetImagesHandler', () => {
     const images = { images: { '1:2': 'https://example.com/image.png' } };
     mockFigma.getImages.mockResolvedValue(images);
 
-    const handler = figmaGetImagesHandler({ figma: mockFigma as any });
+    const handler = figmaGetImagesHandler({ figma: mockFigma });
     const result = await handler(figmaGetImagesSchema.parse({ fileKey: 'ABC123', ids: '1:2' }));
 
     expect(mockFigma.getImages).toHaveBeenCalledWith('ABC123', '1:2', 'png', 1);
@@ -220,7 +222,7 @@ describe('figmaGetImagesHandler', () => {
   it('accepts custom format and scale', async () => {
     mockFigma.getImages.mockResolvedValue({ images: {} });
 
-    const handler = figmaGetImagesHandler({ figma: mockFigma as any });
+    const handler = figmaGetImagesHandler({ figma: mockFigma });
     await handler(figmaGetImagesSchema.parse({ fileKey: 'ABC123', ids: '1:2', format: 'svg' }));
 
     expect(mockFigma.getImages).toHaveBeenCalledWith('ABC123', '1:2', 'svg', 1);
@@ -244,7 +246,7 @@ describe('figmaGetImagesHandler', () => {
   it('wraps client errors as ProtocolError', async () => {
     mockFigma.getImages.mockRejectedValue(new Error('API error'));
 
-    const handler = figmaGetImagesHandler({ figma: mockFigma as any });
+    const handler = figmaGetImagesHandler({ figma: mockFigma });
     await expect(handler(figmaGetImagesSchema.parse({ fileKey: 'ABC123', ids: '1:2' }))).rejects.toThrow(ProtocolError);
     await expect(handler(figmaGetImagesSchema.parse({ fileKey: 'ABC123', ids: '1:2' }))).rejects.toThrow('API error');
   });
@@ -272,7 +274,7 @@ describe('figmaGetCommentsHandler', () => {
     ];
     mockFigma.getComments.mockResolvedValue(comments);
 
-    const handler = figmaGetCommentsHandler({ figma: mockFigma as any });
+    const handler = figmaGetCommentsHandler({ figma: mockFigma });
     const result = await handler({ fileKey: 'ABC123' });
 
     expect(mockFigma.getComments).toHaveBeenCalledWith('ABC123');
@@ -291,7 +293,7 @@ describe('figmaGetCommentsHandler', () => {
   it('wraps client errors as ProtocolError', async () => {
     mockFigma.getComments.mockRejectedValue(new Error('API error'));
 
-    const handler = figmaGetCommentsHandler({ figma: mockFigma as any });
+    const handler = figmaGetCommentsHandler({ figma: mockFigma });
     await expect(handler({ fileKey: 'ABC123' })).rejects.toThrow(ProtocolError);
     await expect(handler({ fileKey: 'ABC123' })).rejects.toThrow('API error');
   });
@@ -320,7 +322,7 @@ describe('figmaGetStylesHandler', () => {
     ];
     mockFigma.getStyles.mockResolvedValue(styles);
 
-    const handler = figmaGetStylesHandler({ figma: mockFigma as any });
+    const handler = figmaGetStylesHandler({ figma: mockFigma });
     const result = await handler({ fileKey: 'ABC123' });
 
     expect(mockFigma.getStyles).toHaveBeenCalledWith('ABC123');
@@ -333,7 +335,7 @@ describe('figmaGetStylesHandler', () => {
   it('wraps client errors as ProtocolError', async () => {
     mockFigma.getStyles.mockRejectedValue(new Error('API error'));
 
-    const handler = figmaGetStylesHandler({ figma: mockFigma as any });
+    const handler = figmaGetStylesHandler({ figma: mockFigma });
     await expect(handler({ fileKey: 'ABC123' })).rejects.toThrow(ProtocolError);
     await expect(handler({ fileKey: 'ABC123' })).rejects.toThrow('API error');
   });
@@ -357,7 +359,7 @@ describe('figmaGetVariablesHandler', () => {
     };
     mockFigma.getVariables.mockResolvedValue(variablesResponse);
 
-    const handler = figmaGetVariablesHandler({ figma: mockFigma as any });
+    const handler = figmaGetVariablesHandler({ figma: mockFigma });
     const result = await handler({ fileKey: 'ABC123' });
 
     expect(mockFigma.getVariables).toHaveBeenCalledWith('ABC123');
@@ -368,7 +370,7 @@ describe('figmaGetVariablesHandler', () => {
   it('wraps client errors as ProtocolError', async () => {
     mockFigma.getVariables.mockRejectedValue(new Error('API error'));
 
-    const handler = figmaGetVariablesHandler({ figma: mockFigma as any });
+    const handler = figmaGetVariablesHandler({ figma: mockFigma });
     await expect(handler({ fileKey: 'ABC123' })).rejects.toThrow(ProtocolError);
     await expect(handler({ fileKey: 'ABC123' })).rejects.toThrow('API error');
   });
@@ -392,7 +394,7 @@ describe('figmaPostCommentHandler', () => {
     };
     mockFigma.postComment.mockResolvedValue(created);
 
-    const handler = figmaPostCommentHandler({ figma: mockFigma as any });
+    const handler = figmaPostCommentHandler({ figma: mockFigma });
     const result = await handler({ fileKey: 'ABC123', message: 'Great work!' });
 
     expect(mockFigma.postComment).toHaveBeenCalledWith('ABC123', 'Great work!', undefined);
@@ -406,9 +408,15 @@ describe('figmaPostCommentHandler', () => {
   });
 
   it('passes parentId for threaded replies', async () => {
-    mockFigma.postComment.mockResolvedValue({ id: 'reply1', message: 'Thanks!' } as any);
+    mockFigma.postComment.mockResolvedValue({
+      id: 'reply1',
+      message: 'Thanks!',
+      file_key: 'ABC123',
+      user: { id: 'u1', handle: 'alice', img_url: 'https://example.com/a.png' },
+      created_at: '2025-01-01T00:00:00Z',
+    });
 
-    const handler = figmaPostCommentHandler({ figma: mockFigma as any });
+    const handler = figmaPostCommentHandler({ figma: mockFigma });
     await handler({ fileKey: 'ABC123', message: 'Thanks!', parentId: 'c1' });
 
     expect(mockFigma.postComment).toHaveBeenCalledWith('ABC123', 'Thanks!', 'c1');
@@ -421,7 +429,7 @@ describe('figmaPostCommentHandler', () => {
   it('wraps client errors as ProtocolError', async () => {
     mockFigma.postComment.mockRejectedValue(new Error('API error'));
 
-    const handler = figmaPostCommentHandler({ figma: mockFigma as any });
+    const handler = figmaPostCommentHandler({ figma: mockFigma });
     await expect(handler({ fileKey: 'ABC123', message: 'Hi' })).rejects.toThrow(ProtocolError);
     await expect(handler({ fileKey: 'ABC123', message: 'Hi' })).rejects.toThrow('API error');
   });
@@ -447,7 +455,7 @@ describe('figmaGetVersionsHandler', () => {
     ];
     mockFigma.getVersions.mockResolvedValue(versions);
 
-    const handler = figmaGetVersionsHandler({ figma: mockFigma as any });
+    const handler = figmaGetVersionsHandler({ figma: mockFigma });
     const result = await handler({ fileKey: 'ABC123' });
 
     expect(mockFigma.getVersions).toHaveBeenCalledWith('ABC123');
@@ -460,7 +468,7 @@ describe('figmaGetVersionsHandler', () => {
   it('wraps client errors as ProtocolError', async () => {
     mockFigma.getVersions.mockRejectedValue(new Error('API error'));
 
-    const handler = figmaGetVersionsHandler({ figma: mockFigma as any });
+    const handler = figmaGetVersionsHandler({ figma: mockFigma });
     await expect(handler({ fileKey: 'ABC123' })).rejects.toThrow(ProtocolError);
     await expect(handler({ fileKey: 'ABC123' })).rejects.toThrow('API error');
   });

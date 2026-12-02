@@ -30,6 +30,8 @@ import {
   slackGetStatusHandler,
   slackLoginHandler,
   slackLogoutHandler,
+  type LogoutResult,
+  type SessionState,
   type SessionToolContext,
 } from './session-tools.js';
 import { slackGetMessagesHandler } from './read-tools.js';
@@ -59,7 +61,15 @@ function createHarness() {
 }
 
 async function statusOf(ctx: SessionToolContext, args: Record<string, unknown> = {}) {
-  return parseResult(await slackGetStatusHandler(ctx)(args));
+  return parseResult<SessionState>(await slackGetStatusHandler(ctx)(args));
+}
+
+function assertSessionState<S extends SessionState['state']>(
+  value: SessionState,
+  state: S,
+): asserts value is Extract<SessionState, { state: S }> {
+  expect(value.state).toBe(state);
+  if (value.state !== state) throw new Error(`expected session state ${state}, got ${value.state}`);
 }
 
 describe('session tools', () => {
@@ -78,6 +88,7 @@ describe('session tools', () => {
       const status = await statusOf(ctx);
 
       expect(status.state).toBe('not_connected');
+      assertSessionState(status, 'not_connected');
       expect(status.app_configured).toBe(false);
       expect(status.next_step).toContain('app.json');
       expect(status.next_step).toContain('docs/slack.md');
@@ -90,6 +101,7 @@ describe('session tools', () => {
       const status = await statusOf(ctx);
 
       expect(status.state).toBe('not_connected');
+      assertSessionState(status, 'not_connected');
       expect(status.app_configured).toBe(true);
       expect(status.next_step).toContain('slack_login');
     });
@@ -106,6 +118,7 @@ describe('session tools', () => {
       const status = await statusOf(ctx);
 
       expect(status.state).toBe('pending');
+      assertSessionState(status, 'pending');
       expect(status.authorize_url).toBe(FIRST_AUTHORIZE_URL);
       expect(status.expires_at).toBe('2031-01-01T00:10:00.000Z');
       expect(status.completion).toBe('paste');
@@ -119,6 +132,7 @@ describe('session tools', () => {
       const status = await statusOf(ctx);
 
       expect(status.state).toBe('connected');
+      assertSessionState(status, 'connected');
       expect(status.user_id).toBe(USER_ME);
       expect(status.team_id).toBe('T0EXAMPLE1');
       expect(status.team_domain).toBe('example-team');
@@ -134,6 +148,7 @@ describe('session tools', () => {
       const status = await statusOf(ctx);
 
       expect(status.state).toBe('connected');
+      assertSessionState(status, 'connected');
       expect(status.scopes_missing).toEqual(['users:read.email']);
     });
 
@@ -144,6 +159,7 @@ describe('session tools', () => {
       const status = await statusOf(ctx);
 
       expect(status.state).toBe('connected');
+      assertSessionState(status, 'connected');
       expect(status.scopes_missing).toEqual(['files:read']);
     });
 
@@ -157,6 +173,7 @@ describe('session tools', () => {
       const status = await statusOf(ctx);
 
       expect(status.state).toBe('expired');
+      assertSessionState(status, 'expired');
       expect(status.reason).toBe('token_revoked');
       expect(status.next_step).toContain('slack_logout');
       expect(status.next_step).toContain('slack_login');
@@ -201,12 +218,14 @@ describe('session tools', () => {
       });
       const login = slackLoginHandler(ctx);
 
-      const first = parseResult(await login({}));
-      const second = parseResult(await login({}));
+      const first = parseResult<SessionState>(await login({}));
+      const second = parseResult<SessionState>(await login({}));
 
       expect(first.state).toBe('pending');
+      assertSessionState(first, 'pending');
       expect(first.authorize_url).toBe(FIRST_AUTHORIZE_URL);
       expect(second.state).toBe('pending');
+      assertSessionState(second, 'pending');
       expect(second.authorize_url).toBe(FIRST_AUTHORIZE_URL);
       expect(second.expires_at).toBe(first.expires_at);
       expect(second.next_step.length).toBeGreaterThan(0);
@@ -239,9 +258,12 @@ describe('session tools', () => {
       seedAppConfig();
       const { ctx, fakeOAuth } = createHarness();
 
-      const status = parseResult(await slackLoginHandler(ctx)({ workspace: 'example-team.enterprise.slack.com' }));
+      const status = parseResult<SessionState>(
+        await slackLoginHandler(ctx)({ workspace: 'example-team.enterprise.slack.com' }),
+      );
 
       expect(status.state).toBe('connected');
+      assertSessionState(status, 'connected');
       expect(status.team_domain).toBe(EXAMPLE_TEAM.domain);
       expect(fakeOAuth.oauth.startLogin).not.toHaveBeenCalled();
     });
@@ -288,7 +310,7 @@ describe('session tools', () => {
         return { ok: true, revoked: true };
       });
 
-      const result = parseResult(await slackLogoutHandler(ctx)({}));
+      const result = parseResult<LogoutResult>(await slackLogoutHandler(ctx)({}));
 
       expect(slack.client.authRevoke).toHaveBeenCalledTimes(1);
       expect(tokenFilePresentWhileRevoking).toBe(true);
@@ -302,7 +324,7 @@ describe('session tools', () => {
       seedToken();
       const { ctx, slack } = createHarness();
 
-      const result = parseResult(await slackLogoutHandler(ctx)({ revoke: false }));
+      const result = parseResult<LogoutResult>(await slackLogoutHandler(ctx)({ revoke: false }));
 
       for (const method of Object.values(slack.client)) {
         expect(method).not.toHaveBeenCalled();
@@ -317,7 +339,7 @@ describe('session tools', () => {
       const { ctx, slack } = createHarness();
       slack.client.authRevoke.mockRejectedValueOnce(slackFailure('unreachable'));
 
-      const result = parseResult(await slackLogoutHandler(ctx)({}));
+      const result = parseResult<LogoutResult>(await slackLogoutHandler(ctx)({}));
 
       expect(tokenFileExists()).toBe(false);
       expect(result.state).toBe('not_connected');
@@ -331,9 +353,10 @@ describe('session tools', () => {
       const { ctx, slack } = createHarness();
       const before = readCapturedSessionFile();
 
-      const status = parseResult(await slackLoginHandler(ctx)({}));
+      const status = parseResult<SessionState>(await slackLoginHandler(ctx)({}));
 
       expect(status.state).toBe('connected');
+      assertSessionState(status, 'connected');
       expect(status.user_id).toBe(USER_ME);
       expect(status.team_id).toBe('T0EXAMPLE1');
       expect(status.team_domain).toBe(EXAMPLE_TEAM.domain);
@@ -357,6 +380,7 @@ describe('session tools', () => {
       const status = await statusOf(ctx);
 
       expect(status.state).toBe('not_connected');
+      assertSessionState(status, 'not_connected');
       expect(status.dashboard_session_available).toBe(true);
       expect(status.next_step).toContain('slack_login');
     });
@@ -368,9 +392,10 @@ describe('session tools', () => {
         throw slackFailure('session_rejected', { slack_code: 'invalid_auth' });
       });
 
-      const status = parseResult(await slackLoginHandler(ctx)({}));
+      const status = parseResult<SessionState>(await slackLoginHandler(ctx)({}));
 
       expect(status.state).toBe('expired');
+      assertSessionState(status, 'expired');
       expect(status.reason).toBe('invalid_auth');
       expect(status.next_step).toContain('dev-dashboard');
       expect(tokenFileExists()).toBe(false);
@@ -383,7 +408,7 @@ describe('session tools', () => {
         throw slackFailure('unreachable');
       });
 
-      const status = parseResult(await slackLoginHandler(ctx)({}));
+      const status = parseResult<SessionState>(await slackLoginHandler(ctx)({}));
 
       expect(status.state).toBe('unverified');
       expect(tokenFileExists()).toBe(true);
@@ -409,7 +434,7 @@ describe('session tools', () => {
       const { ctx, slack } = createHarness();
       await slackLoginHandler(ctx)({});
 
-      const result = parseResult(await slackLogoutHandler(ctx)({}));
+      const result = parseResult<LogoutResult>(await slackLogoutHandler(ctx)({}));
 
       expect(slack.client.authRevoke).not.toHaveBeenCalled();
       expect(result.revoked).toBe(false);
@@ -428,8 +453,9 @@ describe('session tools', () => {
 
       await login({});
       fakeOAuth.setOutcome(grantFor(EXAMPLE_TEAM));
-      const connected = parseResult(await login({ redirected_url: REDIRECTED_ADDRESS }));
+      const connected = parseResult<SessionState>(await login({ redirected_url: REDIRECTED_ADDRESS }));
       expect(connected.state).toBe('connected');
+      assertSessionState(connected, 'connected');
       expect(connected.team_domain).toBe(EXAMPLE_TEAM.domain);
       expect(modeOf(sandbox.tokenFile)).toBe(0o600);
       expect(readTokenFile()).toMatchObject({

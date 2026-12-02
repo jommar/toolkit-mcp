@@ -88,7 +88,7 @@ describe('runBatch input order, dedupe and per-item failure', () => {
     );
 
     expect(outcome.threw).toBe(true);
-    expect(String(outcome.error?.message)).toContain('slack.batch_too_large');
+    expect(outcome.error).toHaveProperty('message', expect.stringContaining('slack.batch_too_large'));
     expect(exec).not.toHaveBeenCalled();
   });
 

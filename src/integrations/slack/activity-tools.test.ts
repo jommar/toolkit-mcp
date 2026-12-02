@@ -34,6 +34,27 @@ const GROUP_DM = 'G0EXAMPLE01';
 const GROUP_DM_SLACK_NAME = 'mpdm-example-user--example-peer-1';
 const PARTNER_DISPLAY_NAME = 'EXAMPLE-partner-name';
 
+interface ActivityItem {
+  kind: string;
+  activity_ids: string[];
+  unread: boolean;
+  hydrated: boolean;
+  channel: { id: string; type: string; name?: string };
+  parent?: unknown;
+  parent_known?: boolean;
+  author_name?: string | null;
+  text?: string;
+}
+
+interface ActivityResult {
+  items: ActivityItem[];
+  partial: string[];
+  dropped: number;
+  unreadMentions: number | null;
+  hasMore: boolean;
+  nextPageToken?: string;
+}
+
 interface ActivitySetup {
   feed?: Route;
   counts?: Route;
@@ -63,7 +84,7 @@ function activityTool(slack: ReturnType<typeof createFakeSlack>) {
 }
 
 async function readActivity(slack: ReturnType<typeof createFakeSlack>, args: Record<string, unknown> = {}) {
-  return parseResult(await activityTool(slack)(args));
+  return parseResult<ActivityResult>(await activityTool(slack)(args));
 }
 
 function topLevel(ts: string, extra: Partial<RawMessage> = {}): RawMessage {
@@ -121,7 +142,7 @@ describe('slack_get_activity', () => {
 
     const body = await readActivity(slack, { unread_only: false });
 
-    expect(body.items.map((item: any) => [item.kind, item.activity_ids, item.unread])).toEqual([
+    expect(body.items.map((item: ActivityItem) => [item.kind, item.activity_ids, item.unread])).toEqual([
       [
         'mention',
         [mentionKey('at_user', CHANNEL_ONE, tsFor(50)), mentionKey('at_channel', CHANNEL_ONE, tsFor(50))],
@@ -152,7 +173,7 @@ describe('slack_get_activity', () => {
 
     const byDefault = await readActivity(unreadOnly);
 
-    const defaultIds = byDefault.items.flatMap((item: any) => item.activity_ids);
+    const defaultIds = byDefault.items.flatMap((item: ActivityItem) => item.activity_ids);
     expect(defaultIds).not.toContain(olderReadMention.key);
     expect(defaultIds).toContain(unreadChannelMention.key);
     const readOnOlder = unreadOnly
@@ -163,7 +184,7 @@ describe('slack_get_activity', () => {
     const everything = await readActivity(activitySlack({ feed: () => feedPage(page), replies }), {
       unread_only: false,
     });
-    expect(everything.items.flatMap((item: any) => item.activity_ids)).toContain(olderReadMention.key);
+    expect(everything.items.flatMap((item: ActivityItem) => item.activity_ids)).toContain(olderReadMention.key);
   });
 
   it('filters by tab before hydrating', async () => {
@@ -172,7 +193,7 @@ describe('slack_get_activity', () => {
 
     const body = await readActivity(slack, { tab: 'threads' });
 
-    expect(body.items.map((item: any) => item.kind)).toEqual(['thread']);
+    expect(body.items.map((item: ActivityItem) => item.kind)).toEqual(['thread']);
     const mentionReads = slack
       .callsTo('conversations.replies')
       .filter(
@@ -194,16 +215,18 @@ describe('slack_get_activity', () => {
     const page = () => feedPage([thread, mention]);
 
     const all = await readActivity(activitySlack({ feed: page, replies }), { tab: 'all' });
-    expect(all.items.map((item: any) => item.kind)).toEqual(['mention']);
+    expect(all.items.map((item: ActivityItem) => item.kind)).toEqual(['mention']);
     expect(all.items[0].activity_ids).toEqual([mention.key, thread.key]);
 
     const threads = await readActivity(activitySlack({ feed: page, replies }), { tab: 'threads' });
-    expect(threads.items.map((item: any) => [item.kind, item.activity_ids])).toEqual([['thread', [thread.key]]]);
+    expect(threads.items.map((item: ActivityItem) => [item.kind, item.activity_ids])).toEqual([
+      ['thread', [thread.key]],
+    ]);
 
     const readMention = mentionItem({ channel: CHANNEL_ONE, ts: tsFor(40), threadTs: tsFor(10), unread: false });
     const unreadThreadPage = () => feedPage([thread, readMention]);
     const unreadByDefault = await readActivity(activitySlack({ feed: unreadThreadPage, replies }));
-    expect(unreadByDefault.items.map((item: any) => [item.kind, item.unread, item.activity_ids])).toEqual([
+    expect(unreadByDefault.items.map((item: ActivityItem) => [item.kind, item.unread, item.activity_ids])).toEqual([
       ['mention', true, [readMention.key, thread.key]],
     ]);
   });
@@ -232,14 +255,14 @@ describe('slack_get_activity', () => {
 
     const body = await readActivity(slack);
 
-    const byKey = new Map(body.items.map((item: any) => [item.activity_ids[0], item]));
-    expect((byKey.get(threadedMention.key) as any).parent).toMatchObject({
+    const byKey = new Map<string, ActivityItem>(body.items.map((item: ActivityItem) => [item.activity_ids[0], item]));
+    expect(byKey.get(threadedMention.key)?.parent).toMatchObject({
       channel: CHANNEL_ONE,
       ts: tsFor(10),
       loaded: true,
       replies: 3,
     });
-    expect((byKey.get(thread.key) as any).parent).toMatchObject({
+    expect(byKey.get(thread.key)?.parent).toMatchObject({
       channel: CHANNEL_TWO,
       ts: tsFor(20),
       loaded: true,
@@ -285,8 +308,8 @@ describe('slack_get_activity', () => {
 
     const unread = await readActivity(skipped, { limit: 30 });
 
-    const reactionRow = unread.items.find((item: any) => item.kind === 'reaction');
-    expect(reactionRow.parent_known).toBe(false);
+    const reactionRow = unread.items.find((item: ActivityItem) => item.kind === 'reaction');
+    expect(reactionRow?.parent_known).toBe(false);
     expect(reactionRow).not.toHaveProperty('parent');
   });
 
@@ -327,9 +350,11 @@ describe('slack_get_activity', () => {
     expect(slack.callsTo('conversations.replies')).toHaveLength(24);
     expect(slack.callsTo('conversations.info')).toHaveLength(10);
     expect(body.items).toHaveLength(30);
-    expect(body.items.filter((item: any) => item.hydrated === false)).toHaveLength(6);
+    expect(body.items.filter((item: ActivityItem) => item.hydrated === false)).toHaveLength(6);
     const unknownChannels = new Set(
-      body.items.filter((item: any) => item.channel.type === 'unknown').map((item: any) => item.channel.id),
+      body.items
+        .filter((item: ActivityItem) => item.channel.type === 'unknown')
+        .map((item: ActivityItem) => item.channel.id),
     );
     expect(unknownChannels.size).toBe(2);
     expect(body.partial).toContain('budget');
@@ -355,7 +380,7 @@ describe('slack_get_activity', () => {
           throw failure;
         }
         await delay(25);
-        return { messages: [topLevel(params.ts)], has_more: false };
+        return { messages: [topLevel(params.ts as string)], has_more: false };
       });
 
       const body = await readActivity(slack, { limit: 30 });
@@ -416,6 +441,7 @@ describe('slack_get_activity', () => {
     const [item] = named.items;
     expect(item.channel.name).toBe('group DM');
     expect(item.author_name).toBe(PARTNER_DISPLAY_NAME);
+    if (typeof item.text !== 'string') throw new Error('expected text in named activity item');
     expect(item.text.length).toBeGreaterThan(0);
     expect(item.text.length).toBeLessThanOrEqual(12);
     expect(JSON.stringify(named)).not.toContain('mpdm-');
@@ -431,7 +457,7 @@ describe('slack_get_activity', () => {
     const slack = activitySlack({ feed, replies });
     const tool = activityTool(slack);
 
-    const first = parseResult(await tool({ tab: 'all' }));
+    const first = parseResult<ActivityResult>(await tool({ tab: 'all' }));
 
     expect(first.hasMore).toBe(true);
     expect(typeof first.nextPageToken).toBe('string');
@@ -443,7 +469,7 @@ describe('slack_get_activity', () => {
     });
     expect(slack.callsTo('activity.feed')[0].params.cursor).toBeUndefined();
 
-    const second = parseResult(await tool({ tab: 'all', cursor: first.nextPageToken }));
+    const second = parseResult<ActivityResult>(await tool({ tab: 'all', cursor: first.nextPageToken }));
 
     expect(slack.callsTo('activity.feed')[1].params.cursor).toBe(slackCursor);
     expect(second.hasMore).toBe(false);

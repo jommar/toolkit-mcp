@@ -3,7 +3,8 @@ import { removeSandbox, resetSandbox, seedToken } from './__fixtures__/tools/hom
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createClock } from './__fixtures__/tools/clock.js';
 import { createToolContext } from './__fixtures__/tools/context.js';
-import { parseResult } from './__fixtures__/tools/assertions.js';
+import { assertBatchStatus, parseResult } from './__fixtures__/tools/assertions.js';
+import type { BatchOutcome } from '../../services/slack/batch-runner.js';
 import { createFakeSlack, rawSearchMatch, slackFailure, type Route } from './__fixtures__/tools/fake-slack.js';
 import { CHANNEL_ONE, CHANNEL_TWO, EXAMPLE_TEAM, USER_PARTNER, channelLink, tsFor } from './__fixtures__/tools/ids.js';
 import {
@@ -13,9 +14,18 @@ import {
   cursorNamesItsQuerySearchRoute,
   upstreamCursorFor,
 } from './__fixtures__/tools/fix2-search-routes.js';
-import { slackSearchMessagesHandler } from './read-tools.js';
+import { slackSearchMessagesHandler, type SearchArgs } from './read-tools.js';
 
 const PAGE_ONE_EPOCH_SECONDS = 1_700_000_500;
+
+interface SearchMessage {
+  ts: string;
+  hasAttachments: boolean;
+  attachments?: unknown;
+  text?: string;
+}
+
+type SearchPage = BatchOutcome<SearchMessage>;
 
 function clockAtPageOne() {
   return createClock(new Date(PAGE_ONE_EPOCH_SECONDS * 1000).toISOString());
@@ -49,11 +59,12 @@ describe('slack_search_messages', () => {
     for (const fields of [undefined, [], ['text']]) {
       const slack = createFakeSlack({ routes: { 'search.messages': () => ({ messages: { total: 2, matches } }) } });
       const handler = slackSearchMessagesHandler(createToolContext({ slack, clock: clockAtPageOne() }));
-      const body = parseResult(await handler({ queries: [{ query: 'EXAMPLE-attachments' }], fields }));
+      const body = parseResult<SearchPage>(await handler({ queries: [{ query: 'EXAMPLE-attachments' }], fields }));
       expect(body.results[0].status).toBe('ok');
+      assertBatchStatus(body.results[0], 'ok');
       const items = body.results[0].items;
-      expect(items.map((item: any) => item.ts)).toEqual([tsFor(400), tsFor(300)]);
-      expect(items.map((item: any) => item.hasAttachments)).toEqual([true, false]);
+      expect(items.map((item: SearchMessage) => item.ts)).toEqual([tsFor(400), tsFor(300)]);
+      expect(items.map((item: SearchMessage) => item.hasAttachments)).toEqual([true, false]);
       expect(items[0].attachments).toEqual([
         { file_id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, type: 'text/plain' },
         { file_id: 'F0EXAMPLE02' },
@@ -78,10 +89,11 @@ describe('slack_search_messages', () => {
     }));
     const slack = createFakeSlack({ routes: { 'search.messages': () => ({ messages: { total: 3, matches } }) } });
     const handler = slackSearchMessagesHandler(createToolContext({ slack, clock: clockAtPageOne() }));
-    const body = parseResult(await handler({ queries: [{ query: 'EXAMPLE-unfurls' }] }));
+    const body = parseResult<SearchPage>(await handler({ queries: [{ query: 'EXAMPLE-unfurls' }] }));
     expect(body.results[0].status).toBe('ok');
+    assertBatchStatus(body.results[0], 'ok');
     const items = body.results[0].items;
-    expect(items.map((item: any) => item.ts)).toEqual([tsFor(400), tsFor(399), tsFor(398)]);
+    expect(items.map((item: SearchMessage) => item.ts)).toEqual([tsFor(400), tsFor(399), tsFor(398)]);
     for (const item of items) {
       expect(Object.keys(item).sort()).toEqual(
         [
@@ -133,10 +145,11 @@ describe('slack_search_messages', () => {
     }));
     const slack = createFakeSlack({ routes: { 'search.messages': () => ({ messages: { total: 6, matches } }) } });
     const handler = slackSearchMessagesHandler(createToolContext({ slack, clock: clockAtPageOne() }));
-    const body = parseResult(await handler({ queries: [{ query: 'EXAMPLE-sparse' }] }));
+    const body = parseResult<SearchPage>(await handler({ queries: [{ query: 'EXAMPLE-sparse' }] }));
     expect(body.results[0].status).toBe('ok');
+    assertBatchStatus(body.results[0], 'ok');
     const items = body.results[0].items;
-    expect(items.map((item: any) => item.ts)).toEqual([
+    expect(items.map((item: SearchMessage) => item.ts)).toEqual([
       tsFor(400),
       tsFor(399),
       tsFor(398),
@@ -144,7 +157,7 @@ describe('slack_search_messages', () => {
       tsFor(396),
       tsFor(395),
     ]);
-    expect(items.map((item: any) => item.hasAttachments)).toEqual([true, true, false, false, false, false]);
+    expect(items.map((item: SearchMessage) => item.hasAttachments)).toEqual([true, true, false, false, false, false]);
     expect(items[0].attachments).toEqual([{ file_id: 'F0EXAMPLE01' }, { file_id: 'F0EXAMPLE02', size: 0 }]);
     for (const item of items.slice(1)) expect(item).not.toHaveProperty('attachments');
     for (const item of items) {
@@ -191,19 +204,23 @@ describe('slack_search_messages', () => {
       },
     });
     const handler = slackSearchMessagesHandler(createToolContext({ slack, clock: clockAtPageOne() }));
-    const first = parseResult(await handler({ queries: [{ query: 'EXAMPLE-pages' }], limit: 2 }));
+    const first = parseResult<SearchPage>(await handler({ queries: [{ query: 'EXAMPLE-pages' }], limit: 2 }));
     expect(first.results[0].status).toBe('ok');
+    assertBatchStatus(first.results[0], 'ok');
     expect(first.results[0].hasMore).toBe(true);
     expect(typeof first.results[0].nextPageToken).toBe('string');
-    const second = parseResult(await handler({ queries: [{ cursor: first.results[0].nextPageToken }], limit: 2 }));
+    const second = parseResult<SearchPage>(
+      await handler({ queries: [{ cursor: first.results[0].nextPageToken }], limit: 2 }),
+    );
     expect(second.results[0].status).toBe('ok');
+    assertBatchStatus(second.results[0], 'ok');
     expect(second.results[0].hasMore).toBe(false);
     expect(second.results[0].nextPageToken).toBeUndefined();
     expect(first.truncated).toBe(false);
     expect(second.truncated).toBe(false);
     const items = [...first.results[0].items, ...second.results[0].items];
-    expect(items.map((item: any) => item.ts)).toEqual([tsFor(400), tsFor(300), tsFor(200), tsFor(100)]);
-    expect(items.map((item: any) => item.hasAttachments)).toEqual([true, false, true, false]);
+    expect(items.map((item: SearchMessage) => item.ts)).toEqual([tsFor(400), tsFor(300), tsFor(200), tsFor(100)]);
+    expect(items.map((item: SearchMessage) => item.hasAttachments)).toEqual([true, false, true, false]);
     expect(items[0].attachments).toEqual([
       { file_id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, type: 'text/plain' },
       { file_id: 'F0EXAMPLE02' },
@@ -238,7 +255,7 @@ describe('slack_search_messages', () => {
     const slack = createFakeSlack({ routes: { 'search.messages': searchRoute } });
     const handler = slackSearchMessagesHandler(createToolContext({ slack, clock: clockAtPageOne() }));
 
-    const body = parseResult(
+    const body = parseResult<SearchPage>(
       await handler({
         queries: [
           { query: 'alpha', ref: 'first' },
@@ -248,18 +265,30 @@ describe('slack_search_messages', () => {
     );
 
     expect(body.results).toHaveLength(2);
-    expect(body.results.map((result: any) => [result.index, result.ref, result.status])).toEqual([
+    expect(
+      body.results.map((result: { index: number; ref: string; status: string }) => [
+        result.index,
+        result.ref,
+        result.status,
+      ]),
+    ).toEqual([
       [0, 'first', 'ok'],
       [1, 'second', 'ok'],
     ]);
-    expect(body.results[0].items.map((entry: any) => entry.ts)).toEqual([tsFor(30), tsFor(20)]);
-    expect(body.results[1].items.map((entry: any) => entry.ts)).toEqual([tsFor(25), tsFor(15)]);
-    expect(body.results.map((result: any) => result.hasMore)).toEqual([true, true]);
-    const [alphaToken, betaToken] = body.results.map((result: any) => result.nextPageToken);
+    assertBatchStatus(body.results[0], 'ok');
+    assertBatchStatus(body.results[1], 'ok');
+    expect(body.results[0].items.map((entry: SearchMessage) => entry.ts)).toEqual([tsFor(30), tsFor(20)]);
+    expect(body.results[1].items.map((entry: SearchMessage) => entry.ts)).toEqual([tsFor(25), tsFor(15)]);
+    const tokens = body.results.map((result) => {
+      assertBatchStatus(result, 'ok');
+      return result;
+    });
+    expect(tokens.map((result) => result.hasMore)).toEqual([true, true]);
+    const [alphaToken, betaToken] = tokens.map((result) => result.nextPageToken);
     expect(typeof alphaToken).toBe('string');
     expect(typeof betaToken).toBe('string');
-    expect(alphaToken.length).toBeGreaterThan(0);
-    expect(betaToken.length).toBeGreaterThan(0);
+    expect(alphaToken?.length).toBeGreaterThan(0);
+    expect(betaToken?.length).toBeGreaterThan(0);
     expect(alphaToken).not.toBe(betaToken);
     expect(slack.callsTo('search.messages').map((recorded) => recorded.params.cursor)).toEqual(['*', '*']);
   });
@@ -270,7 +299,7 @@ describe('slack_search_messages', () => {
     });
     const handler = slackSearchMessagesHandler(createToolContext({ slack, clock: clockAtPageOne() }));
 
-    const body = parseResult(
+    const body = parseResult<SearchPage>(
       await handler({
         queries: [
           {
@@ -311,12 +340,14 @@ describe('slack_search_messages', () => {
     const slack = createFakeSlack({ routes: { 'search.messages': searchRoute } });
     const handler = slackSearchMessagesHandler(createToolContext({ slack, clock }));
 
-    const pageOne = parseResult(await handler({ queries: [{ query: 'roadmap' }] }));
+    const pageOne = parseResult<SearchPage>(await handler({ queries: [{ query: 'roadmap' }] }));
+    assertBatchStatus(pageOne.results[0], 'ok');
     clock.advance(60_000);
-    const pageTwo = parseResult(await handler({ queries: [{ cursor: pageOne.results[0].nextPageToken }] }));
+    const pageTwo = parseResult<SearchPage>(await handler({ queries: [{ cursor: pageOne.results[0].nextPageToken }] }));
+    assertBatchStatus(pageTwo.results[0], 'ok');
 
-    const pageOneTimestamps = pageOne.results[0].items.map((entry: any) => entry.ts);
-    const pageTwoTimestamps = pageTwo.results[0].items.map((entry: any) => entry.ts);
+    const pageOneTimestamps = pageOne.results[0].items.map((entry: SearchMessage) => entry.ts);
+    const pageTwoTimestamps = pageTwo.results[0].items.map((entry: SearchMessage) => entry.ts);
     expect(pageOneTimestamps).toEqual([tsFor(400), tsFor(300)]);
     expect(pageTwoTimestamps).toEqual([tsFor(200), tsFor(100)]);
     expect(pageTwoTimestamps).not.toContain(newPostTs);
@@ -337,12 +368,16 @@ describe('slack_search_messages', () => {
     const slack = createFakeSlack({ routes: { 'search.messages': searchRoute } });
     const handler = slackSearchMessagesHandler(createToolContext({ slack, clock: clockAtPageOne() }));
 
-    const pageOne = parseResult(await handler({ queries: [{ query: 'retro' }] }));
-    const lastPage = parseResult(await handler({ queries: [{ cursor: pageOne.results[0].nextPageToken }] }));
+    const pageOne = parseResult<SearchPage>(await handler({ queries: [{ query: 'retro' }] }));
+    assertBatchStatus(pageOne.results[0], 'ok');
+    const lastPage = parseResult<SearchPage>(
+      await handler({ queries: [{ cursor: pageOne.results[0].nextPageToken }] }),
+    );
 
     expect(pageOne.results[0].hasMore).toBe(true);
     expect(lastPage.results[0].status).toBe('ok');
-    expect(lastPage.results[0].items.map((entry: any) => entry.ts)).toEqual([tsFor(70)]);
+    assertBatchStatus(lastPage.results[0], 'ok');
+    expect(lastPage.results[0].items.map((entry: SearchMessage) => entry.ts)).toEqual([tsFor(70)]);
     expect(lastPage.results[0].hasMore).toBe(false);
     expect(lastPage.results[0].nextPageToken).toBeUndefined();
   });
@@ -367,11 +402,12 @@ describe('slack_search_messages: a cursor belongs to the search it was issued fo
 
   async function cursorIssuedFor(
     handler: ReturnType<typeof slackSearchMessagesHandler>,
-    item: Record<string, unknown>,
+    item: SearchArgs['queries'][number],
   ) {
-    const pageOne = parseResult(await handler({ queries: [item] } as any));
+    const pageOne = parseResult<SearchPage>(await handler({ queries: [item] }));
     expect(pageOne.results[0].status).toBe('ok');
-    expect(pageOne.results[0].items.map((entry: any) => entry.ts)).toEqual(firstPageTimestamps);
+    assertBatchStatus(pageOne.results[0], 'ok');
+    expect(pageOne.results[0].items.map((entry: SearchMessage) => entry.ts)).toEqual(firstPageTimestamps);
     expect(pageOne.results[0].hasMore).toBe(true);
     return pageOne.results[0].nextPageToken as string;
   }
@@ -394,24 +430,26 @@ describe('slack_search_messages: a cursor belongs to the search it was issued fo
       const cursorIssuedForOther = await cursorIssuedFor(handler, issuedFor);
       const callsBefore = slack.calls.length;
 
-      const body = parseResult(
+      const body = parseResult<SearchPage>(
         await handler({
           queries: [
             { ...carriedBy, cursor: cursorIssuedForOther, ref: 'mismatch' },
             { query: 'gamma', ref: 'plain' },
           ],
-        } as any),
+        }),
       );
 
       expect(body.results[0].ref).toBe('mismatch');
       expect(body.results[0].status).toBe('error');
+      assertBatchStatus(body.results[0], 'error');
       expect(body.results[0].error.code).toBe('invalid_cursor');
-      expect(body.results[0].items).toBeUndefined();
+      expect('items' in body.results[0] ? body.results[0].items : undefined).toBeUndefined();
       expect(body.results[1].ref).toBe('plain');
       expect(body.results[1].status).toBe('ok');
-      expect(body.results[1].items.map((entry: any) => entry.ts)).toEqual(firstPageTimestamps);
-      const returnedTimestamps = body.results.flatMap((result: any) =>
-        (result.items ?? []).map((entry: any) => entry.ts),
+      assertBatchStatus(body.results[1], 'ok');
+      expect(body.results[1].items.map((entry: SearchMessage) => entry.ts)).toEqual(firstPageTimestamps);
+      const returnedTimestamps = body.results.flatMap((result) =>
+        (result.status === 'ok' ? result.items : []).map((entry) => entry.ts),
       );
       for (const ts of secondPageTimestamps) expect(returnedTimestamps).not.toContain(ts);
       const callsAfter = slack.calls.slice(callsBefore);
@@ -430,12 +468,15 @@ describe('slack_search_messages: a cursor belongs to the search it was issued fo
     const cursorForItem = await cursorIssuedFor(handler, { ...item, ref: 'first' });
     clock.advance(60_000);
 
-    const body = parseResult(await handler({ queries: [{ ...item, cursor: cursorForItem, ref: 'again' }] } as any));
+    const body = parseResult<SearchPage>(
+      await handler({ queries: [{ ...item, cursor: cursorForItem, ref: 'again' }] }),
+    );
 
     expect(body.results[0].ref).toBe('again');
     expect(body.results[0].status).toBe('ok');
-    expect(body.results[0].items.map((entry: any) => entry.ts)).toEqual(secondPageTimestamps);
-    expect(body.results[0].items.map((entry: any) => entry.ts)).not.toContain(tsFor(LATE_POST_OFFSET));
+    assertBatchStatus(body.results[0], 'ok');
+    expect(body.results[0].items.map((entry: SearchMessage) => entry.ts)).toEqual(secondPageTimestamps);
+    expect(body.results[0].items.map((entry: SearchMessage) => entry.ts)).not.toContain(tsFor(LATE_POST_OFFSET));
     expect(body.results[0].hasMore).toBe(false);
     const [pageOneCall, pageTwoCall] = slack.callsTo('search.messages');
     expect(String(pageOneCall.params.query)).toBe(`alpha in:<#${CHANNEL_ONE}>`);

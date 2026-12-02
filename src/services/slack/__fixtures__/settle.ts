@@ -1,6 +1,6 @@
 export interface Settled<T> {
   value?: T;
-  error?: any;
+  error?: unknown;
   threw: boolean;
 }
 

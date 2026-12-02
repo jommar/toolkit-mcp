@@ -29,6 +29,7 @@ export type {
   PrSearchResult,
   PrCreated,
   PrComment,
+  PrCommit,
   BranchInfo,
   PullRequestDetail,
   PullRequestReview,

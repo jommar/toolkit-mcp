@@ -4,8 +4,8 @@ const DEFAULT_LIMIT = 100;
 
 function inWindow(message: RawMessage, params: RouteParams): boolean {
   return (
-    (params.oldest === undefined || message.ts >= params.oldest) &&
-    (params.latest === undefined || message.ts <= params.latest)
+    (params.oldest === undefined || message.ts >= (params.oldest as string)) &&
+    (params.latest === undefined || message.ts <= (params.latest as string))
   );
 }
 

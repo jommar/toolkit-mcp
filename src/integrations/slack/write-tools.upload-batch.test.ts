@@ -4,7 +4,7 @@ import { slackConfirmWriteHandler, slackPrepareWriteHandler } from './write-tool
 import { WriteGate } from './write-gate.js';
 import { createClock } from './__fixtures__/tools/clock.js';
 import { createToolContext } from './__fixtures__/tools/context.js';
-import { parseResult } from './__fixtures__/tools/assertions.js';
+import { parseResult, type WriteConfirmation, type WritePreview } from './__fixtures__/tools/assertions.js';
 import { removeSandbox, resetSandbox, seedToken } from './__fixtures__/tools/home-sandbox.js';
 import { slackFailure } from './__fixtures__/tools/fake-slack.js';
 import { CHANNEL_ONE, EXAMPLE_TEAM, channelLink } from './__fixtures__/tools/ids.js';
@@ -48,7 +48,7 @@ describe('slack_prepare_write and slack_confirm_write: batches of uploads', () =
       workdir.file('batch-two.txt', SECOND_CONTENT),
       workdir.file('batch-three.txt', HELLO_CONTENT),
     ];
-    const preview = parseResult(await prepare({ items: paths.map(uploadItem) }));
+    const preview = parseResult<WritePreview>(await prepare({ items: paths.map(uploadItem) }));
     let requests = 0;
     slack.client.getUploadUrl.mockImplementation(async () => {
       requests += 1;
@@ -62,12 +62,12 @@ describe('slack_prepare_write and slack_confirm_write: batches of uploads', () =
       };
     });
 
-    const confirmed = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
+    const confirmed = parseResult<WriteConfirmation>(await confirm({ confirmation_token: preview.confirmation_token }));
 
     expect(confirmed.results.map((result: { status: string }) => result.status)).toEqual(['ok', 'error', 'ok']);
-    expect(confirmed.results[1].error.code).toBe('upload_rejected');
-    expect(confirmed.results[1].error.step).toBe('get_upload_url');
-    expect(confirmed.results[1].error.slack_code).toBe('file_upload_size_restricted');
+    expect(confirmed.results[1].error?.code).toBe('upload_rejected');
+    expect(confirmed.results[1].error?.step).toBe('get_upload_url');
+    expect(confirmed.results[1].error?.slack_code).toBe('file_upload_size_restricted');
     expect(confirmed.results[0].file_id).toBe('F0EXAMPLE01');
     expect(confirmed.results[2].file_id).toBe('F0EXAMPLE03');
     expect(slack.client.completeUpload).toHaveBeenCalledTimes(2);
@@ -77,7 +77,7 @@ describe('slack_prepare_write and slack_confirm_write: batches of uploads', () =
     const { prepare } = setUp();
     const items = Array.from({ length: 10 }, (_, index) => uploadItem(workdir.file(`ten-${index}.txt`, HELLO_CONTENT)));
 
-    const preview = parseResult(await prepare({ items }));
+    const preview = parseResult<WritePreview>(await prepare({ items }));
 
     expect(preview.items).toHaveLength(10);
     expect(typeof preview.confirmation_token).toBe('string');
@@ -92,10 +92,10 @@ describe('slack_prepare_write and slack_confirm_write: batches of uploads', () =
     const validFile = workdir.file('beside-directory.txt', HELLO_CONTENT);
     const directory = workdir.subdir('a-directory');
 
-    const preview = parseResult(await prepare({ items: [uploadItem(validFile), uploadItem(directory)] }));
+    const preview = parseResult<WritePreview>(await prepare({ items: [uploadItem(validFile), uploadItem(directory)] }));
 
     expect(preview.items[0].error).toBeUndefined();
-    expect(preview.items[1].error.code).toBe('not_a_file');
+    expect(preview.items[1].error?.code).toBe('not_a_file');
     expect(preview.confirmation_token).toBeUndefined();
   });
 });

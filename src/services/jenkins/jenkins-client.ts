@@ -7,6 +7,25 @@ const PING_TIMEOUT_MS = 3_000;
 const JOB_NAME_PATTERN = /^[A-Za-z0-9 ._-]+(?:\/[A-Za-z0-9 ._-]+)*$/;
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
+interface JenkinsJobResponse {
+  name: string;
+  url: string;
+  color?: string | null;
+  lastBuild?: { number?: number | null; result?: string | null } | null;
+}
+
+interface JenkinsBuildResponse {
+  number: number;
+  result?: string | null;
+  building?: boolean | null;
+  timestamp?: number | null;
+  duration?: number | null;
+  url?: string | null;
+  displayName?: string | null;
+  fullDisplayName?: string | null;
+  description?: string | null;
+}
+
 /** Jenkins ball colors → friendly status. `_anime` suffix means a build is in progress. */
 const COLOR_STATUS: Record<string, string> = {
   blue: 'success',
@@ -88,7 +107,7 @@ export class JenkinsClient {
       auth: { username, password: token },
       timeout: 30_000,
     });
-    installRetry(this.http, { skipOnCondition: (config: any) => config.__noRetry });
+    installRetry(this.http, { skipOnCondition: (config) => !!config.__noRetry });
   }
 
   /** Turn a "folder/job" name into a Jenkins `/job/<a>/job/<b>` path with encoded segments. */
@@ -143,7 +162,7 @@ export class JenkinsClient {
     hasMore: boolean;
     nextOffset?: number;
   }> {
-    const { data } = await this.http.get<{ jobs?: any[] }>('/api/json', {
+    const { data } = await this.http.get<{ jobs?: JenkinsJobResponse[] }>('/api/json', {
       params: { tree: 'jobs[name,url,color,lastBuild[number,result]]' },
     });
     const all = data.jobs ?? [];
@@ -173,7 +192,7 @@ export class JenkinsClient {
     // Fetch one extra to detect further pages. Jenkins range end is exclusive.
     const end = offset + limit + 1;
     const tree = `builds[number,result,building,timestamp,duration,url,displayName]{${offset},${end}}`;
-    const { data } = await this.http.get<{ builds?: any[] }>(`${this.jobPath(job)}/api/json`, {
+    const { data } = await this.http.get<{ builds?: JenkinsBuildResponse[] }>(`${this.jobPath(job)}/api/json`, {
       params: { tree },
     });
     const raw = data.builds ?? [];
@@ -187,7 +206,7 @@ export class JenkinsClient {
   async getBuild(job: string, buildNumber?: number): Promise<JenkinsBuildDetail> {
     const ref = this.buildRef(buildNumber);
     const tree = 'number,result,building,timestamp,duration,url,displayName,fullDisplayName,description';
-    const { data } = await this.http.get<any>(`${this.jobPath(job)}/${ref}/api/json`, {
+    const { data } = await this.http.get<JenkinsBuildResponse>(`${this.jobPath(job)}/${ref}/api/json`, {
       params: { tree },
     });
     return {
@@ -224,7 +243,7 @@ export class JenkinsClient {
   }
 }
 
-function mapBuild(b: any): JenkinsBuild {
+function mapBuild(b: JenkinsBuildResponse): JenkinsBuild {
   return {
     number: b.number,
     result: b.result ?? null,

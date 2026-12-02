@@ -330,6 +330,33 @@ All tool handlers are testable via **dependency injection** — mock clients are
 
 ---
 
+## Lint and formatting
+
+After `npm ci` on Node 24+ (target: `.nvmrc`), use the repository's local ESLint and Prettier tools:
+
+| Command                                     | Scope                               | Effect                                        |
+| ------------------------------------------- | ----------------------------------- | --------------------------------------------- |
+| `npm run lint -- src/mcp-config.ts`         | Named files                         | Check without writing                         |
+| `npm run lint:fix -- src/mcp-config.ts`     | Named files                         | Apply safe lint fixes                         |
+| `npm run format:check -- src/mcp-config.ts` | Named supported files               | Check without writing                         |
+| `npm run format -- src/mcp-config.ts`       | Named supported files               | Format in place                               |
+| `npm run lint:all`                          | Maintained JS/TS tree               | Check without writing; zero warnings required |
+| `npm run lint:fix:all`                      | Maintained JS/TS tree               | Apply safe lint fixes                         |
+| `npm run format:check:all`                  | Maintained formatter-supported tree | Check without writing                         |
+| `npm run format:all`                        | Maintained formatter-supported tree | Format in place                               |
+
+Scoped commands require at least one target after `--`; with none they fail with a message, rather than silently scanning the repository. Pass multiple files when needed. The `:all` commands already target the entire tree: an extra filename does not narrow them. Check commands do not write files or caches. Run `lint:all` and `format:check:all` as the full-tree gate; use the scoped checks during everyday edits.
+
+ESLint uses non-type-aware recommended JS/TypeScript rules, including errors for explicit `any`, unused variables and `prefer-const`. Node globals apply to JS/TS; Vitest globals apply only to `src/**/*.test.ts`. Unused arguments and caught errors may use a leading `_`; unused locals are not exempt. Fixtures remain in lint scope, including those compiled into `dist`. The existing two typechecks handle type correctness.
+
+There are exactly three approved, narrowly documented suppressions: two `preserve-caught-error` directives in `src/services/github/github-client.ts` prevent translated 405/409 errors from exposing the original Axios error as a cause; one `no-explicit-any` directive in `src/integrations/slack/__fixtures__/tools/context.ts` preserves the loosely typed heterogeneous test-double boundary. They do not exempt other code or rules.
+
+Prettier covers maintained JS/TS, JSON, Markdown and YAML, including root configs, documentation and served skills. Its configuration uses two spaces, single quotes, semicolons, trailing commas, 120-column print width, LF and parenthesized arrow arguments; prose wrapping is preserved and embedded-language formatting is off. Both tools ignore `node_modules/`, `dist/`, `coverage/`, `reports/`, `.git/`, `.orchestrator/`, `.env` and `.env.*`, `*.log` and `package-lock.json`, including when explicitly named. Prettier also respects `.gitignore`; shell files, dotenv files and binary assets are not full-tree formatter targets. See `eslint.config.mjs`, `.prettierrc.json` and `.prettierignore` when maintaining the policy.
+
+After changing tooling or its scope, run the full-tree checks and `npm exec -- vitest run src/tooling-contract.test.ts`; preserve text-sensitive examples and contract tests. Restart a running toolkit server after editing or pulling changes to `skills/`, whose files are fingerprinted at startup.
+
+---
+
 ## Scripts
 
 | Script                    | Description                                                     |

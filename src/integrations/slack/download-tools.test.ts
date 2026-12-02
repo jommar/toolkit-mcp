@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { vi, describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest';
+import { z } from 'zod';
 
 vi.mock('axios', async () => {
   const actual = await vi.importActual<typeof import('axios')>('axios');
@@ -65,6 +66,27 @@ const SIGN_IN_MARKER = 'SIGN-IN-PAGE-EXAMPLE';
 const SIGN_IN_PAGE = `<html><body>${SIGN_IN_MARKER}</body></html>`;
 const REPORTED_SIZE = 20;
 
+const stateResultSchema = z.looseObject({ state: z.string() });
+const messageReadResultSchema = z.looseObject({
+  results: z.array(
+    z.looseObject({
+      items: z.array(
+        z.looseObject({
+          hasAttachments: z.boolean(),
+          attachments: z.array(z.looseObject({ file_id: z.string() })),
+        }),
+      ),
+    }),
+  ),
+});
+const downloadResultSchema = z.looseObject({
+  path: z.string(),
+  name: z.string(),
+  size: z.number(),
+  type: z.string(),
+  sha256: z.string(),
+});
+
 let handlers: ToolHandlers;
 
 beforeEach(() => {
@@ -115,7 +137,7 @@ async function loginWithBrowserSession(): Promise<void> {
   writeAppConfig();
   writeCapturedSession();
   const login = await callTool(handlers, 'slack_login');
-  expect(resultJson(login).state).toBe('connected');
+  expect(resultJson(stateResultSchema, login).state).toBe('connected');
 }
 
 function redirectTo(location: string): Reply {
@@ -145,7 +167,7 @@ describe('slack_download_file: saving a file', () => {
     ]);
     expect(fakeSlackApi.requestsFor('files.info')).toEqual([]);
     expect(fakeSlackApi.fileHostRequests()).toEqual([]);
-    const message = resultJson(read).results[0].items[0];
+    const message = resultJson(messageReadResultSchema, read).results[0].items[0];
     expect(message.hasAttachments).toBe(true);
     expect(message.attachments).toEqual([
       { file_id: 'F0EXAMPLE01', name: 'EXAMPLE-slack-side-name.txt', size: 20, type: 'text/plain' },
@@ -156,7 +178,7 @@ describe('slack_download_file: saving a file', () => {
     const outcome = await download({ file: message.attachments[0].file_id, path });
 
     expect(outcome.thrown, observedText(outcome)).toBeUndefined();
-    expect(resultJson(outcome)).toEqual({
+    expect(resultJson(downloadResultSchema, outcome)).toEqual({
       path,
       name: 'discovered-copy.txt',
       size: 20,
@@ -188,7 +210,7 @@ describe('slack_download_file: saving a file', () => {
     const outcome = await download({ file: EXAMPLE.fileId, path });
 
     expect(outcome.thrown, observedText(outcome)).toBeUndefined();
-    expect(resultJson(outcome)).toEqual({
+    expect(resultJson(downloadResultSchema, outcome)).toEqual({
       path,
       name: 'saved-copy.txt',
       size: content.length,
@@ -220,7 +242,7 @@ describe('slack_download_file: saving a file', () => {
     const outcome = await download({ file: EXAMPLE.fileId, path });
 
     expect(outcome.thrown, observedText(outcome)).toBeUndefined();
-    expect(resultJson(outcome)).toEqual({
+    expect(resultJson(downloadResultSchema, outcome)).toEqual({
       path,
       name,
       size: Buffer.byteLength(FILE_BYTES_SENTINEL),
@@ -239,7 +261,7 @@ describe('slack_download_file: saving a file', () => {
     const outcome = await download({ file: link, path });
 
     expect(outcome.thrown, observedText(outcome)).toBeUndefined();
-    expect(resultJson(outcome).path).toBe(path);
+    expect(resultJson(downloadResultSchema, outcome).path).toBe(path);
     expect(readFileSync(path, 'utf8')).toBe(FILE_BYTES_SENTINEL);
     const asked = fakeSlackApi.requestsFor('files.info');
     expect(asked).toHaveLength(1);
@@ -286,7 +308,7 @@ describe('slack_download_file: the target path', () => {
 
     expect(outcome.thrown, observedText(outcome)).toBeUndefined();
     expect(readFileSync(path, 'utf8')).toBe(FILE_BYTES_SENTINEL);
-    expect(resultJson(outcome)).toMatchObject({
+    expect(resultJson(downloadResultSchema, outcome)).toMatchObject({
       size: Buffer.byteLength(FILE_BYTES_SENTINEL),
       sha256: oneShotSha256(Buffer.from(FILE_BYTES_SENTINEL)),
     });
@@ -496,7 +518,7 @@ describe('slack_download_file: where the token may go', () => {
     const outcome = await download({ file: EXAMPLE.fileId, path });
 
     expect(outcome.thrown, observedText(outcome)).toBeUndefined();
-    expect(resultJson(outcome)).toEqual({
+    expect(resultJson(downloadResultSchema, outcome)).toEqual({
       path,
       name: 'session-copy.txt',
       size: content.length,

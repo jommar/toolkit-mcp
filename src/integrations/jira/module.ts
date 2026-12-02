@@ -10,11 +10,7 @@ import type {
 } from '../../services/index.js';
 import { ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
 import { toListedComment } from '../../services/slim.js';
-import {
-  MAX_INLINE_ATTACHMENT_BYTES,
-  MAX_UPLOAD_ATTACHMENT_BYTES,
-  MAX_UPLOAD_ATTACHMENT_FILES,
-} from '../../services/jira/attachment-limit.js';
+import { MAX_INLINE_ATTACHMENT_BYTES, MAX_UPLOAD_ATTACHMENT_FILES } from '../../services/jira/attachment-limit.js';
 import { paginated } from '../helpers.js';
 import type { PromptDescriptor, ResourceDescriptor, ToolDescriptor } from '../index.js';
 import { ADDITIVE_HINTS, DESTRUCTIVE_HINTS, IDEMPOTENT_HINTS, READ_ONLY_HINTS } from '../register.js';

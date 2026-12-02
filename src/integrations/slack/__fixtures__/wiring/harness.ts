@@ -1,6 +1,7 @@
 import { request as httpRequest } from 'node:http';
-import { inspect } from 'node:util';
+import { inspect, isDeepStrictEqual } from 'node:util';
 import { vi } from 'vitest';
+import type { ZodType } from 'zod';
 import type { RecordedRequest } from './fake-slack-api.js';
 
 export type ToolHandler = (args: Record<string, unknown>) => Promise<{ content: { type: string; text?: string }[] }>;
@@ -46,9 +47,12 @@ export async function callTool(
   }
 }
 
-export function resultJson(outcome: ToolOutcome): any {
+export function resultJson<T>(schema: ZodType<T>, outcome: ToolOutcome): T {
   if (outcome.thrown) throw new Error(`${outcome.name} threw: ${outcome.thrown.message}`);
-  return JSON.parse(outcome.text);
+  const parsed: unknown = JSON.parse(outcome.text);
+  const checked = schema.parse(parsed);
+  if (!isDeepStrictEqual(parsed, checked)) throw new Error(`${outcome.name} schema changed the JSON result`);
+  return checked;
 }
 
 export function observedText(outcome: ToolOutcome): string {

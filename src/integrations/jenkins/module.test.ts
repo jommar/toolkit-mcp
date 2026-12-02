@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
+import { JenkinsClient } from '../../services/index.js';
+
+vi.mock('../../services/index.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/index.js')>()),
+  JenkinsClient: class MockJenkinsClient {},
+}));
 import {
   jenkinsGetJobsHandler,
   jenkinsGetJobsSchema,
@@ -10,12 +16,13 @@ import {
 } from './module.js';
 
 function makeMockJenkins() {
-  return {
-    getJobs: vi.fn(),
-    getBuilds: vi.fn(),
-    getBuild: vi.fn(),
-    getConsole: vi.fn(),
-  };
+  const methods = {
+    getJobs: vi.fn<JenkinsClient['getJobs']>(),
+    getBuilds: vi.fn<JenkinsClient['getBuilds']>(),
+    getBuild: vi.fn<JenkinsClient['getBuild']>(),
+    getConsole: vi.fn<JenkinsClient['getConsole']>(),
+  } satisfies Partial<JenkinsClient>;
+  return Object.assign(new JenkinsClient(), methods);
 }
 
 describe('jenkins module handlers', () => {
@@ -28,12 +35,21 @@ describe('jenkins module handlers', () => {
   describe('jenkinsGetJobsHandler', () => {
     it('emits a nextPageToken when more pages exist', async () => {
       jenkins.getJobs.mockResolvedValue({
-        items: [{ name: 'a', status: 'success' }],
+        items: [
+          {
+            name: 'a',
+            status: 'success',
+            url: 'http://jenkins/job/a/',
+            color: 'blue',
+            lastBuildNumber: 1,
+            lastResult: 'SUCCESS',
+          },
+        ],
         total: 5,
         hasMore: true,
         nextOffset: 1,
       });
-      const result = await jenkinsGetJobsHandler({ jenkins: jenkins as any })({ limit: 1 });
+      const result = await jenkinsGetJobsHandler({ jenkins })({ limit: 1 });
       const body = JSON.parse(result.content[0].text);
       expect(body.nextPageToken).toBe('1');
       expect(body.hasMore).toBe(true);
@@ -42,28 +58,34 @@ describe('jenkins module handlers', () => {
 
     it('passes the cursor through as an offset', async () => {
       jenkins.getJobs.mockResolvedValue({ items: [], total: 5, hasMore: false });
-      await jenkinsGetJobsHandler({ jenkins: jenkins as any })({ limit: 2, cursor: '2' });
+      await jenkinsGetJobsHandler({ jenkins })({ limit: 2, cursor: '2' });
       expect(jenkins.getJobs).toHaveBeenCalledWith({ offset: 2, limit: 2 });
     });
 
     it('rejects an invalid cursor with ProtocolError (M9)', async () => {
-      await expect(jenkinsGetJobsHandler({ jenkins: jenkins as any })({ limit: 2, cursor: 'abc' })).rejects.toThrow(
-        ProtocolError,
-      );
-      await expect(jenkinsGetJobsHandler({ jenkins: jenkins as any })({ limit: 2, cursor: '-5' })).rejects.toThrow(
-        ProtocolError,
-      );
+      await expect(jenkinsGetJobsHandler({ jenkins })({ limit: 2, cursor: 'abc' })).rejects.toThrow(ProtocolError);
+      await expect(jenkinsGetJobsHandler({ jenkins })({ limit: 2, cursor: '-5' })).rejects.toThrow(ProtocolError);
     });
   });
 
   describe('jenkinsGetBuildsHandler', () => {
     it('returns builds with pagination token', async () => {
       jenkins.getBuilds.mockResolvedValue({
-        items: [{ number: 10, result: 'SUCCESS' }],
+        items: [
+          {
+            number: 10,
+            result: 'SUCCESS',
+            building: false,
+            timestamp: 0,
+            durationMs: 0,
+            url: 'http://jenkins/job/a/10/',
+            displayName: '#10',
+          },
+        ],
         hasMore: true,
         nextOffset: 1,
       });
-      const result = await jenkinsGetBuildsHandler({ jenkins: jenkins as any })({ job: 'EZAT-backend-dev', limit: 1 });
+      const result = await jenkinsGetBuildsHandler({ jenkins })({ job: 'EZAT-backend-dev', limit: 1 });
       const body = JSON.parse(result.content[0].text);
       expect(body.items[0].number).toBe(10);
       expect(body.nextPageToken).toBe('1');
@@ -72,8 +94,18 @@ describe('jenkins module handlers', () => {
 
   describe('jenkinsGetBuildHandler', () => {
     it('returns a single build with no pagination envelope', async () => {
-      jenkins.getBuild.mockResolvedValue({ number: 42, result: 'SUCCESS' });
-      const result = await jenkinsGetBuildHandler({ jenkins: jenkins as any })({ job: 'EZAT-backend-dev' });
+      jenkins.getBuild.mockResolvedValue({
+        number: 42,
+        result: 'SUCCESS',
+        building: false,
+        timestamp: 0,
+        durationMs: 0,
+        url: 'http://jenkins/job/a/42/',
+        displayName: '#42',
+        fullDisplayName: 'a #42',
+        description: null,
+      });
+      const result = await jenkinsGetBuildHandler({ jenkins })({ job: 'EZAT-backend-dev' });
       const body = JSON.parse(result.content[0].text);
       expect(body.number).toBe(42);
       expect(body.items).toBeUndefined();
@@ -90,7 +122,7 @@ describe('jenkins module handlers', () => {
         hasMore: true,
         nextOffset: 2,
       });
-      const result = await jenkinsGetConsoleHandler({ jenkins: jenkins as any })({ job: 'EZAT-backend-dev', limit: 2 });
+      const result = await jenkinsGetConsoleHandler({ jenkins })({ job: 'EZAT-backend-dev', limit: 2 });
       const body = JSON.parse(result.content[0].text);
       expect(body.items).toEqual(['line1', 'line2']);
       expect(body.totalLines).toBe(5);
@@ -102,7 +134,7 @@ describe('jenkins module handlers', () => {
   describe('jenkinsGetConsoleHandler tail', () => {
     it('passes tail through to the client', async () => {
       jenkins.getConsole.mockResolvedValue({ lines: ['l4', 'l5'], totalLines: 5, fromLine: 3, hasMore: false });
-      const result = await jenkinsGetConsoleHandler({ jenkins: jenkins as any })({
+      const result = await jenkinsGetConsoleHandler({ jenkins })({
         job: 'EZAT-backend-dev',
         limit: 2,
         tail: true,
@@ -117,7 +149,7 @@ describe('jenkins module handlers', () => {
 
     it('rejects tail combined with a cursor', async () => {
       await expect(
-        jenkinsGetConsoleHandler({ jenkins: jenkins as any })({
+        jenkinsGetConsoleHandler({ jenkins })({
           job: 'EZAT-backend-dev',
           limit: 2,
           tail: true,
@@ -144,7 +176,7 @@ describe('jenkins module handlers', () => {
         total: 2,
         hasMore: false,
       });
-      const result = await jenkinsHealthcheckHandler({ jenkins: jenkins as any })({});
+      const result = await jenkinsHealthcheckHandler({ jenkins })({});
       const body = JSON.parse(result.content[0].text);
       expect(body.healthy).toBe(true);
       expect(body.checked).toBe(2);
@@ -158,7 +190,7 @@ describe('jenkins module handlers', () => {
         total: 2,
         hasMore: false,
       });
-      const result = await jenkinsHealthcheckHandler({ jenkins: jenkins as any })({});
+      const result = await jenkinsHealthcheckHandler({ jenkins })({});
       const body = JSON.parse(result.content[0].text);
       expect(body.healthy).toBe(false);
       expect(body.unhealthy).toEqual([
@@ -172,7 +204,7 @@ describe('jenkins module handlers', () => {
         total: 1,
         hasMore: false,
       });
-      const result = await jenkinsHealthcheckHandler({ jenkins: jenkins as any })({});
+      const result = await jenkinsHealthcheckHandler({ jenkins })({});
       const body = JSON.parse(result.content[0].text);
       expect(body.healthy).toBe(true);
       expect(body.building).toEqual([
@@ -187,12 +219,12 @@ describe('jenkins module handlers', () => {
         total: 2,
         hasMore: false,
       });
-      const result = await jenkinsHealthcheckHandler({ jenkins: jenkins as any })({
+      const result = await jenkinsHealthcheckHandler({ jenkins })({
         jobs: ['EZAT-backend-dev', 'EZAT-nope-dev'],
       });
       const body = JSON.parse(result.content[0].text);
       expect(body.checked).toBe(1);
-      expect(body.jobs.map((j: any) => j.job)).toEqual(['EZAT-backend-dev']);
+      expect(body.jobs.map((j: { job: string }) => j.job)).toEqual(['EZAT-backend-dev']);
       expect(body.notFound).toEqual(['EZAT-nope-dev']);
       expect(body.healthy).toBe(false);
     });
@@ -203,7 +235,7 @@ describe('jenkins module handlers', () => {
         total: 1,
         hasMore: false,
       });
-      const result = await jenkinsHealthcheckHandler({ jenkins: jenkins as any })({});
+      const result = await jenkinsHealthcheckHandler({ jenkins })({});
       const body = JSON.parse(result.content[0].text);
       expect(body.healthy).toBe(false);
       expect(body.building).toEqual([]);
@@ -216,7 +248,7 @@ describe('jenkins module handlers', () => {
         total: 1,
         hasMore: false,
       });
-      const result = await jenkinsHealthcheckHandler({ jenkins: jenkins as any })({
+      const result = await jenkinsHealthcheckHandler({ jenkins })({
         jobs: ['EZAT-backend-dev', 'EZAT-backend-dev'],
       });
       const body = JSON.parse(result.content[0].text);
@@ -226,7 +258,7 @@ describe('jenkins module handlers', () => {
 
     it('reports checked:0 when no jobs are visible', async () => {
       jenkins.getJobs.mockResolvedValue({ items: [], total: 0, hasMore: false });
-      const result = await jenkinsHealthcheckHandler({ jenkins: jenkins as any })({});
+      const result = await jenkinsHealthcheckHandler({ jenkins })({});
       const body = JSON.parse(result.content[0].text);
       expect(body.checked).toBe(0);
       expect(body.jobs).toEqual([]);
@@ -238,7 +270,7 @@ describe('jenkins module handlers', () => {
         total: 2,
         hasMore: false,
       });
-      const result = await jenkinsHealthcheckHandler({ jenkins: jenkins as any })({});
+      const result = await jenkinsHealthcheckHandler({ jenkins })({});
       const body = JSON.parse(result.content[0].text);
       expect(body.checked).toBe(2);
       expect(jenkins.getJobs).toHaveBeenCalledTimes(1);
@@ -249,20 +281,16 @@ describe('jenkins module handlers', () => {
   describe('error handling', () => {
     it('wraps a plain client error as a ProtocolError (not the raw Error)', async () => {
       jenkins.getJobs.mockRejectedValue(new Error('network down'));
-      await expect(
-        jenkinsGetJobsHandler({ jenkins: jenkins as any })(jenkinsGetJobsSchema.parse({})),
-      ).rejects.toBeInstanceOf(ProtocolError);
-      await expect(jenkinsGetJobsHandler({ jenkins: jenkins as any })(jenkinsGetJobsSchema.parse({}))).rejects.toThrow(
-        'network down',
+      await expect(jenkinsGetJobsHandler({ jenkins })(jenkinsGetJobsSchema.parse({}))).rejects.toBeInstanceOf(
+        ProtocolError,
       );
+      await expect(jenkinsGetJobsHandler({ jenkins })(jenkinsGetJobsSchema.parse({}))).rejects.toThrow('network down');
     });
 
     it('passes an existing ProtocolError through unchanged', async () => {
       const original = new ProtocolError(ProtocolErrorCode.InvalidParams, 'bad input');
       jenkins.getBuild.mockRejectedValue(original);
-      await expect(jenkinsGetBuildHandler({ jenkins: jenkins as any })({ job: 'EZAT-backend-dev' })).rejects.toBe(
-        original,
-      );
+      await expect(jenkinsGetBuildHandler({ jenkins })({ job: 'EZAT-backend-dev' })).rejects.toBe(original);
     });
   });
 });

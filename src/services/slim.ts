@@ -82,9 +82,69 @@ export interface SlimIssueOptions {
   adf?: boolean;
 }
 
+/** The Jira response fields used by the slim projections; unrelated fields are left untouched. */
+interface RawJiraComment {
+  id?: string | null;
+  author?: { displayName?: string | null } | null;
+  body?: unknown;
+  created?: string | null;
+  updated?: string | null;
+  parentId?: unknown;
+}
+
+interface RawJiraAttachment {
+  id: string;
+  filename: string;
+  author?: { displayName?: string | null } | null;
+  created?: string | null;
+  size?: number | null;
+  mimeType?: string | null;
+}
+
+export interface RawJiraUser {
+  accountId?: string | null;
+  displayName?: string | null;
+  active?: boolean | null;
+  emailAddress?: string | null;
+}
+
+export interface RawJiraTransition {
+  id?: string | null;
+  name?: string | null;
+  to?: { name?: string | null } | null;
+}
+
+export interface RawJiraLinkType {
+  id?: string | null;
+  name?: string | null;
+  inward?: string | null;
+  outward?: string | null;
+}
+
+interface RawJiraIssueFields extends Record<string, unknown> {
+  summary?: string | null;
+  status?: { name?: string | null; [key: string]: unknown } | null;
+  issuetype?: { name?: string | null; [key: string]: unknown } | null;
+  assignee?: { displayName?: string | null; [key: string]: unknown } | null;
+  reporter?: { displayName?: string | null; [key: string]: unknown } | null;
+  priority?: { name?: string | null; [key: string]: unknown } | null;
+  labels?: string[] | null;
+  created?: string | null;
+  updated?: string | null;
+  parent?: { key?: string | null; [key: string]: unknown } | null;
+  subtasks?: { key: string; [key: string]: unknown }[] | null;
+  comment?: {
+    total?: number | null;
+    comments?: (RawJiraComment & Record<string, unknown>)[] | null;
+    [key: string]: unknown;
+  } | null;
+  attachment?: (RawJiraAttachment & Record<string, unknown>)[] | null;
+}
+
 /** Flatten a raw Jira issue into the compact dev shape (drops nulls/links/avatars/ADF unless `adf` is set). */
 export function toSlimIssue(issue: JiraIssue, customIds?: string[], options: SlimIssueOptions = {}): SlimIssue {
-  const f = issue.fields as Record<string, any>;
+  // Jira's requested dev fields have these shapes; custom fields remain unknown and pass through unchanged.
+  const f = issue.fields as RawJiraIssueFields;
   const entries = (customIds ?? [])
     .map((id) => [id, f[id]] as const)
     .filter(([, v]) => v != null)
@@ -101,7 +161,7 @@ export function toSlimIssue(issue: JiraIssue, customIds?: string[], options: Sli
     created: f.created ?? null,
     updated: f.updated ?? null,
     parent: f.parent?.key ?? null,
-    subtasks: Array.isArray(f.subtasks) ? f.subtasks.map((s: any) => s.key) : [],
+    subtasks: Array.isArray(f.subtasks) ? f.subtasks.map((s) => s.key) : [],
     description: adfToText(f.description),
     comments: Array.isArray(f.comment?.comments) ? f.comment.comments.map(toSlimComment).reverse() : [],
     attachments: Array.isArray(f.attachment) ? f.attachment.map(toSlimAttachment) : [],
@@ -112,7 +172,7 @@ export function toSlimIssue(issue: JiraIssue, customIds?: string[], options: Sli
 }
 
 /** Flatten a raw Jira comment into the compact shape (author/created/text body). */
-export function toSlimComment(c: any): SlimComment {
+export function toSlimComment<T extends RawJiraComment | null | undefined>(c: T): SlimComment {
   return {
     id: c?.id ?? '',
     author: c?.author?.displayName ?? null,
@@ -122,7 +182,10 @@ export function toSlimComment(c: any): SlimComment {
 }
 
 /** Flatten a raw Jira comment for `jira_get_comments`: the slim shape plus `updated` and `parentId` (no accountId, email, avatars or `self` URLs). */
-export function toListedComment(c: any, options: SlimIssueOptions = {}): ListedComment {
+export function toListedComment<T extends RawJiraComment | null | undefined>(
+  c: T,
+  options: SlimIssueOptions = {},
+): ListedComment {
   const listed: ListedComment = { ...toSlimComment(c), updated: c?.updated ?? null };
   if (c?.parentId != null) listed.parentId = String(c.parentId);
   if (options.adf && c?.body != null) listed.bodyAdf = c.body;
@@ -130,7 +193,11 @@ export function toListedComment(c: any, options: SlimIssueOptions = {}): ListedC
 }
 
 /** Reduce the raw comment Jira returns from a create/update to a CommentAck (no body, email, accountId, avatars or `self` URLs). */
-export function toCommentAck(c: any, key: string, baseUrl: string): CommentAck {
+export function toCommentAck<T extends RawJiraComment | null | undefined>(
+  c: T,
+  key: string,
+  baseUrl: string,
+): CommentAck {
   const id = c?.id ?? '';
   return {
     id,
@@ -143,7 +210,7 @@ export function toCommentAck(c: any, key: string, baseUrl: string): CommentAck {
 }
 
 /** Flatten a raw Jira attachment into the compact shape. */
-export function toSlimAttachment(a: any): SlimAttachment {
+export function toSlimAttachment<T extends RawJiraAttachment>(a: T): SlimAttachment {
   return {
     id: a.id,
     filename: a.filename,
@@ -155,7 +222,10 @@ export function toSlimAttachment(a: any): SlimAttachment {
 }
 
 /** Reduce a raw Jira user to `{accountId, displayName}`; `active` and `emailAddress` only when Jira returned them (no avatars, `self`, locale or time zone). */
-export function toSlimUser(u: any, options: { details?: boolean } = {}): JiraUser {
+export function toSlimUser<T extends RawJiraUser | null | undefined>(
+  u: T,
+  options: { details?: boolean } = {},
+): JiraUser {
   const user: JiraUser = { accountId: u?.accountId ?? '', displayName: u?.displayName ?? '' };
   if (!options.details) return user;
   if (u?.active != null) user.active = u.active;
@@ -164,12 +234,12 @@ export function toSlimUser(u: any, options: { details?: boolean } = {}): JiraUse
 }
 
 /** Reduce a raw Jira transition to `{id, name, to}`, where `to` is the destination status name (no icons, flags or `self`). */
-export function toSlimTransition(t: any): JiraTransition {
+export function toSlimTransition<T extends RawJiraTransition | null | undefined>(t: T): JiraTransition {
   return { id: t?.id ?? '', name: t?.name ?? '', to: t?.to?.name ?? null };
 }
 
 /** Reduce a raw Jira issue link type to `{id, name, inward, outward}` (no `self`). */
-export function toSlimLinkType(t: any): IssueLinkType {
+export function toSlimLinkType<T extends RawJiraLinkType | null | undefined>(t: T): IssueLinkType {
   return { id: t?.id ?? '', name: t?.name ?? '', inward: t?.inward ?? '', outward: t?.outward ?? '' };
 }
 

@@ -347,6 +347,27 @@ describe('markdownToStorage', () => {
     );
   });
 
+  it('restores numeric NUL-delimited placeholders without matching other control characters', () => {
+    expect(markdownToStorage('`**first**` `second` \u00000\u0000 \u0000x\u0000 \u00011\u0001')).toBe(
+      '<p><code>**first**</code> <code>second</code> <code>**first**</code> \u0000x\u0000 \u00011\u0001</p>',
+    );
+  });
+
+  it('only treats NUL-wrapped ASCII decimal indices as placeholders', () => {
+    const spans = Array.from({ length: 10 }, (_, i) => `\`v${i}\``).join(' ');
+    const rendered = Array.from({ length: 10 }, (_, i) => `<code>v${i}</code>`).join(' ');
+    for (let digit = 0; digit < 10; digit++) {
+      expect(markdownToStorage(`${spans} \u0000${digit}\u0000`)).toBe(`<p>${rendered} <code>v${digit}</code></p>`);
+    }
+    for (let control = 1; control < 32; control++) {
+      const char = String.fromCharCode(control);
+      // CR and LF are structural Markdown delimiters, so use the remaining controls here.
+      if (char === '\r' || char === '\n') continue;
+      expect(markdownToStorage(`${spans} ${char}1${char}`)).toBe(`<p>${rendered} ${char}1${char}</p>`);
+    }
+    expect(markdownToStorage(`${spans} \u0000１\u0000`)).toBe(`<p>${rendered} \u0000１\u0000</p>`);
+  });
+
   it('escapes HTML-significant characters in plain text', () => {
     expect(markdownToStorage('a < b & c > d')).toBe('<p>a &lt; b &amp; c &gt; d</p>');
   });

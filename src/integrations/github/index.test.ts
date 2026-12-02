@@ -1,21 +1,21 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { GitHubClient } from '../../services/index.js';
+import type { PrInfo } from '../../services/index.js';
 
-vi.mock('../../services/index.js', () => ({
-  GitHubClient: class MockGitHubClient {},
-  ISSUE_KEY_PATTERN: /^[A-Z][A-Z0-9]{0,10}-\d{1,6}$/i,
-}));
+vi.mock('../../services/index.js');
 
 import { ProtocolError, ProtocolErrorCode, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { contentText, inputJsonSchema, rawToolHandlers } from '../../__fixtures__/mcp.js';
 import { GitHubModule } from './index.js';
 
 function makeMockGitHub() {
-  return {
-    getCopilotUnresolvedPrs: vi.fn(),
-    searchPrs: vi.fn(),
-    findPrsForIssueKeys: vi.fn(),
-    updatePullRequest: vi.fn(),
-  };
+  // Vitest mocks all client methods without running the network-configuring constructor.
+  return Object.assign(new GitHubClient(), {
+    getCopilotUnresolvedPrs: vi.fn<GitHubClient['getCopilotUnresolvedPrs']>(),
+    searchPrs: vi.fn<GitHubClient['searchPrs']>(),
+    findPrsForIssueKeys: vi.fn<GitHubClient['findPrsForIssueKeys']>(),
+    updatePullRequest: vi.fn<GitHubClient['updatePullRequest']>(),
+  });
 }
 
 type MockGitHub = ReturnType<typeof makeMockGitHub>;
@@ -64,7 +64,7 @@ describe('GitHubModule', () => {
     });
 
     it('returns 30 handlers', () => {
-      const handlers = rawToolHandlers(mod, { github: mockGitHub as any });
+      const handlers = rawToolHandlers(mod, { github: mockGitHub });
       expect(Object.keys(handlers)).toHaveLength(30);
       expect(handlers).toHaveProperty('github_get_copilot_unresolved_prs');
       expect(handlers).toHaveProperty('github_get_prs');
@@ -102,7 +102,7 @@ describe('GitHubModule', () => {
         items: [{ repo: 'Org/Repo', prNumber: 42, comments: ['Handle the empty response.'] }],
         hasMore: false,
       });
-      const handlers = rawToolHandlers(mod, { github: mockGitHub as any });
+      const handlers = rawToolHandlers(mod, { github: mockGitHub });
 
       expect(handlers.github_get_copilot_unresolved_prs).toBeTypeOf('function');
       const result = await handlers.github_get_copilot_unresolved_prs({ repo: 'Org/Repo' });
@@ -127,9 +127,20 @@ describe('GitHubModule', () => {
     });
 
     it('github_get_prs delegates to handler with parsed args', async () => {
-      mockGitHub.searchPrs.mockResolvedValue([{ number: 1, title: 'PR', repo: 'Org/Repo', state: 'open' }]);
+      mockGitHub.searchPrs.mockResolvedValue([
+        {
+          number: 1,
+          title: 'PR',
+          repo: 'Org/Repo',
+          state: 'open',
+          author: 'alice',
+          createdAt: '',
+          htmlUrl: '',
+          reviewStatus: 'REVIEW_REQUIRED',
+        },
+      ]);
 
-      const handlers = rawToolHandlers(mod, { github: mockGitHub as any });
+      const handlers = rawToolHandlers(mod, { github: mockGitHub });
       const result = await handlers.github_get_prs({ issueKey: 'TAP-1' });
 
       expect(mockGitHub.searchPrs).toHaveBeenCalledWith('TAP-1', 21, 'open');
@@ -138,7 +149,7 @@ describe('GitHubModule', () => {
     });
 
     it('rejects invalid args through Zod validation', async () => {
-      const handlers = rawToolHandlers(mod, { github: mockGitHub as any });
+      const handlers = rawToolHandlers(mod, { github: mockGitHub });
       // state must be 'open', 'closed', or 'all'
       await expect(handlers.github_get_prs({ issueKey: 'TAP-1', state: 'invalid' })).rejects.toThrow();
     });
@@ -172,7 +183,7 @@ describe('GitHubModule', () => {
         'startSide requires startLine to be provided',
       ],
     ])('%s keeps its refine rule on the descriptor schema: %j', async (name, args, message) => {
-      const handlers = rawToolHandlers(mod, { github: mockGitHub as any });
+      const handlers = rawToolHandlers(mod, { github: mockGitHub });
       await expect(handlers[name](args)).rejects.toThrow(message);
       for (const fn of Object.values(mockGitHub)) expect(fn).not.toHaveBeenCalled();
     });
@@ -186,7 +197,7 @@ describe('GitHubModule', () => {
         description:
           'List PRs with full originating comment bodies from every unresolved Copilot-started review thread.',
       });
-      const schema = inputJsonSchema(descriptors.find((d) => d.name === 'github_get_copilot_unresolved_prs')!) as any;
+      const schema = inputJsonSchema(descriptors.find((d) => d.name === 'github_get_copilot_unresolved_prs')!);
       expect(schema).toMatchObject({
         type: 'object',
         required: ['repo'],
@@ -197,8 +208,8 @@ describe('GitHubModule', () => {
           cursor: { type: 'string', pattern: '^[A-Za-z0-9_-]+$' },
         },
       });
-      expect(schema.properties.prNumbers).not.toHaveProperty('default');
-      expect(schema.properties.cursor).not.toHaveProperty('maxLength');
+      expect(schema).not.toHaveProperty('properties.prNumbers.default');
+      expect(schema).not.toHaveProperty('properties.cursor.maxLength');
     });
 
     it('every descriptor has a title and four boolean hints', () => {
@@ -248,10 +259,21 @@ describe('GitHubModule', () => {
     });
 
     it('resolves github://prs/<issueKey>', async () => {
-      const prs = [{ number: 1, title: 'Fix', repo: 'Org/Repo', state: 'open' }];
+      const prs: PrInfo[] = [
+        {
+          number: 1,
+          title: 'Fix',
+          repo: 'Org/Repo',
+          state: 'open',
+          author: 'alice',
+          createdAt: '',
+          htmlUrl: '',
+          reviewStatus: 'REVIEW_REQUIRED',
+        },
+      ];
       mockGitHub.searchPrs.mockResolvedValue(prs);
 
-      const rh = mod.getResourceHandler({ github: mockGitHub as any });
+      const rh = mod.getResourceHandler({ github: mockGitHub });
       const result = await rh('github://prs/TAP-1');
 
       expect(mockGitHub.searchPrs).toHaveBeenCalledWith('TAP-1');
@@ -261,7 +283,7 @@ describe('GitHubModule', () => {
     });
 
     it('throws InvalidParams when issue key is empty', async () => {
-      const rh = mod.getResourceHandler({ github: mockGitHub as any });
+      const rh = mod.getResourceHandler({ github: mockGitHub });
       const err = await rh('github://prs/').catch((e: unknown) => e);
       expect(err).toBeInstanceOf(ProtocolError);
       expect(err).not.toBeInstanceOf(ResourceNotFoundError);
@@ -272,7 +294,7 @@ describe('GitHubModule', () => {
     });
 
     it('throws InvalidParams for a malformed issue key without calling GitHub', async () => {
-      const rh = mod.getResourceHandler({ github: mockGitHub as any });
+      const rh = mod.getResourceHandler({ github: mockGitHub });
       const err = await rh('github://prs/notakey').catch((e: unknown) => e);
       expect(err).toBeInstanceOf(ProtocolError);
       expect(err).not.toBeInstanceOf(ResourceNotFoundError);
@@ -284,7 +306,7 @@ describe('GitHubModule', () => {
     });
 
     it('throws ResourceNotFoundError for unknown URI', async () => {
-      const rh = mod.getResourceHandler({ github: mockGitHub as any });
+      const rh = mod.getResourceHandler({ github: mockGitHub });
       const err = await rh('github://unknown').catch((e: unknown) => e);
       expect(err).toBeInstanceOf(ResourceNotFoundError);
       expect(err).toMatchObject({ code: ProtocolErrorCode.InvalidParams, data: { uri: 'github://unknown' } });

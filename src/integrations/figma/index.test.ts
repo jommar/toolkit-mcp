@@ -5,21 +5,23 @@ vi.mock('../../services/index.js', () => ({
 }));
 
 import { FigmaModule } from './index.js';
+import { FigmaClient } from '../../services/index.js';
 import { figmaGetFileSchema, figmaGetImagesSchema, figmaPostCommentSchema } from './module.js';
 import { contentText, inputJsonSchema, rawToolHandlers } from '../../__fixtures__/mcp.js';
 
 function makeMockFigma() {
-  return {
-    getMe: vi.fn(),
-    getFile: vi.fn(),
-    getNodes: vi.fn(),
-    getImages: vi.fn(),
-    getComments: vi.fn(),
-    getStyles: vi.fn(),
-    getVariables: vi.fn(),
-    getVersions: vi.fn(),
-    postComment: vi.fn(),
-  };
+  const methods = {
+    getMe: vi.fn<FigmaClient['getMe']>(),
+    getFile: vi.fn<FigmaClient['getFile']>(),
+    getNodes: vi.fn<FigmaClient['getNodes']>(),
+    getImages: vi.fn<FigmaClient['getImages']>(),
+    getComments: vi.fn<FigmaClient['getComments']>(),
+    getStyles: vi.fn<FigmaClient['getStyles']>(),
+    getVariables: vi.fn<FigmaClient['getVariables']>(),
+    getVersions: vi.fn<FigmaClient['getVersions']>(),
+    postComment: vi.fn<FigmaClient['postComment']>(),
+  } satisfies Partial<FigmaClient>;
+  return Object.assign(new FigmaClient(), methods);
 }
 
 type MockFigma = ReturnType<typeof makeMockFigma>;
@@ -67,7 +69,7 @@ describe('FigmaModule', () => {
     });
 
     it('returns 9 handlers with expected names', () => {
-      const handlers = rawToolHandlers(mod, { figma: mockFigma as any });
+      const handlers = rawToolHandlers(mod, { figma: mockFigma });
       expect(Object.keys(handlers)).toHaveLength(9);
       expect(handlers).toHaveProperty('figma_get_me');
       expect(handlers).toHaveProperty('figma_get_file');
@@ -88,7 +90,7 @@ describe('FigmaModule', () => {
         img_url: '',
       });
 
-      const handlers = rawToolHandlers(mod, { figma: mockFigma as any });
+      const handlers = rawToolHandlers(mod, { figma: mockFigma });
       const result = await handlers.figma_get_me({});
 
       expect(mockFigma.getMe).toHaveBeenCalledOnce();
@@ -105,7 +107,7 @@ describe('FigmaModule', () => {
         schemaVersion: 0,
       });
 
-      const handlers = rawToolHandlers(mod, { figma: mockFigma as any });
+      const handlers = rawToolHandlers(mod, { figma: mockFigma });
       const result = await handlers.figma_get_file({ fileKey: 'ABC123' });
 
       expect(mockFigma.getFile).toHaveBeenCalledWith('ABC123', { depth: 2 });
@@ -119,7 +121,7 @@ describe('FigmaModule', () => {
         nodes: { '1:2': { document: {}, schemaVersion: 0 } },
       });
 
-      const handlers = rawToolHandlers(mod, { figma: mockFigma as any });
+      const handlers = rawToolHandlers(mod, { figma: mockFigma });
       const result = await handlers.figma_get_nodes({
         fileKey: 'ABC123',
         ids: '1:2',
@@ -135,7 +137,7 @@ describe('FigmaModule', () => {
         images: { '1:2': 'https://example.com/img.svg' },
       });
 
-      const handlers = rawToolHandlers(mod, { figma: mockFigma as any });
+      const handlers = rawToolHandlers(mod, { figma: mockFigma });
       const result = await handlers.figma_get_images({
         fileKey: 'ABC123',
         ids: '1:2',
@@ -159,7 +161,7 @@ describe('FigmaModule', () => {
         },
       ]);
 
-      const handlers = rawToolHandlers(mod, { figma: mockFigma as any });
+      const handlers = rawToolHandlers(mod, { figma: mockFigma });
       const result = await handlers.figma_get_comments({ fileKey: 'ABC123' });
 
       expect(mockFigma.getComments).toHaveBeenCalledWith('ABC123');
@@ -170,7 +172,7 @@ describe('FigmaModule', () => {
     it('figma_get_styles delegates to handler with parsed args', async () => {
       mockFigma.getStyles.mockResolvedValue([{ key: 'sk1', name: 'Primary', style_type: 'FILL', description: '' }]);
 
-      const handlers = rawToolHandlers(mod, { figma: mockFigma as any });
+      const handlers = rawToolHandlers(mod, { figma: mockFigma });
       const result = await handlers.figma_get_styles({ fileKey: 'ABC123' });
 
       expect(mockFigma.getStyles).toHaveBeenCalledWith('ABC123');
@@ -184,7 +186,7 @@ describe('FigmaModule', () => {
         meta: { variableCollections: {}, variables: {} },
       });
 
-      const handlers = rawToolHandlers(mod, { figma: mockFigma as any });
+      const handlers = rawToolHandlers(mod, { figma: mockFigma });
       const result = await handlers.figma_get_variables({ fileKey: 'ABC123' });
 
       expect(mockFigma.getVariables).toHaveBeenCalledWith('ABC123');
@@ -195,7 +197,7 @@ describe('FigmaModule', () => {
     it('figma_get_versions delegates to handler with parsed args', async () => {
       mockFigma.getVersions.mockResolvedValue([{ id: 'v1', created_at: '', user: { id: 'u1', handle: 'alice' } }]);
 
-      const handlers = rawToolHandlers(mod, { figma: mockFigma as any });
+      const handlers = rawToolHandlers(mod, { figma: mockFigma });
       const result = await handlers.figma_get_versions({ fileKey: 'ABC123' });
 
       expect(mockFigma.getVersions).toHaveBeenCalledWith('ABC123');
@@ -204,7 +206,7 @@ describe('FigmaModule', () => {
     });
 
     it('rejects invalid args through Zod validation', async () => {
-      const handlers = rawToolHandlers(mod, { figma: mockFigma as any });
+      const handlers = rawToolHandlers(mod, { figma: mockFigma });
       await expect(handlers.figma_get_file({ fileKey: '' })).rejects.toThrow();
     });
   });
@@ -247,7 +249,7 @@ describe('FigmaModule', () => {
 
     it('publishes figma_get_images bounds and defaults in its input schema', () => {
       const d = mod.getToolDescriptors().find((x) => x.name === 'figma_get_images')!;
-      const schema = inputJsonSchema(d) as any;
+      const schema = inputJsonSchema(d) as { properties: Record<string, unknown>; required?: string[] };
       expect(schema.required).toEqual(['fileKey', 'ids']);
       expect(schema.properties.format).toMatchObject({ enum: ['png', 'svg', 'pdf'], default: 'png' });
       expect(schema.properties.scale).toMatchObject({ minimum: 1, maximum: 4, default: 1 });

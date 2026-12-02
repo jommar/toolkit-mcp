@@ -11,7 +11,7 @@
  * - `axiosError` builds an upstream HTTP failure with a status and response body.
  * - `contentText` / `promptText` read one text part of a tool or prompt result, failing on any other part type.
  */
-import { AxiosError } from 'axios';
+import { AxiosError, AxiosHeaders } from 'axios';
 import { InMemoryTransport, type McpServer } from '@modelcontextprotocol/server';
 import { Client } from '@modelcontextprotocol/client';
 import type { IntegrationModule, ToolDescriptor, ToolHandlerFn } from '../integrations/index.js';
@@ -46,7 +46,7 @@ export async function closeTrackedClients(): Promise<void> {
 }
 
 /** The module's tool handlers, each parsing its raw arguments with the matching descriptor's schema first. */
-export function rawToolHandlers<M extends IntegrationModule<any>>(
+export function rawToolHandlers<M extends IntegrationModule>(
   mod: M,
   // Typed from `createToolHandlers` so optional clients count (inferring the module's generic picks a narrower method's clients).
   clients: Parameters<M['createToolHandlers']>[0],
@@ -66,9 +66,9 @@ export function rawToolHandlers<M extends IntegrationModule<any>>(
  * The input JSON Schema `tools/list` publishes for this descriptor: the SDK's Standard Schema
  * conversion with its `type: "object"` root, and no `$schema` key.
  */
-export function inputJsonSchema(descriptor: ToolDescriptor): Record<string, any> {
+export function inputJsonSchema(descriptor: ToolDescriptor): Record<string, unknown> {
   const converted = descriptor.inputSchema['~standard'].jsonSchema.input({ target: SDK_JSON_SCHEMA_TARGET });
-  const schema: Record<string, any> = { type: 'object', ...converted };
+  const schema: Record<string, unknown> = { type: 'object', ...converted };
   delete schema.$schema;
   return schema;
 }
@@ -80,8 +80,8 @@ export function axiosError(status: number, data: unknown): AxiosError {
     statusText: '',
     data,
     headers: {},
-    config: { headers: {} },
-  } as any);
+    config: { headers: new AxiosHeaders() },
+  });
 }
 
 /** The text of a tool result's `index`th content part; throws when that part is missing or not text. */

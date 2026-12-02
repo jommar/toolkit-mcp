@@ -6,7 +6,9 @@ import type { z } from 'zod';
  * defaults before the call) and returns an SDK CallToolResult. A throw becomes an
  * `isError` result in register.ts.
  */
-export type ToolHandlerFn = (args: any) => Promise<CallToolResult>;
+// The bivariant method signature lets the registry hold schema-specific handlers;
+// registration only invokes them after the matching schema has validated input.
+export type ToolHandlerFn = { handle(args: unknown): Promise<CallToolResult> }['handle'];
 
 /** The four hints every tool declares. All four are required. */
 export interface ToolAnnotations {
@@ -100,7 +102,7 @@ import { SlackModule } from './slack/index.js';
  * Module registry — explicitly import and export all module implementations.
  * Adding a new module requires creating its directory AND adding its import here.
  */
-export const modules: IntegrationModule<any>[] = [
+export const modules: IntegrationModule[] = [
   new JiraModule(),
   new GitHubModule(),
   new FigmaModule(),

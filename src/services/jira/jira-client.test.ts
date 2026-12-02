@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Mock } from 'vitest';
-import { JiraClient, describeError, MAX_INLINE_ATTACHMENT_BYTES } from './jira-client.js';
-import { toSlimComment } from '../slim.js';
+import { JiraClient, MAX_INLINE_ATTACHMENT_BYTES } from './jira-client.js';
+import type { JiraIssue } from './jira-client.js';
+import { toSlimIssue } from '../slim.js';
 
 // Mock axios.create — keep real AxiosError and isAxiosError
 const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
@@ -94,6 +95,13 @@ function expectNoBoilerplate(value: unknown) {
   expect(text).not.toContain('avatar');
   expect(text).not.toContain('"self"');
 }
+
+it('preserves arbitrary public JiraIssue field values when projecting an issue', () => {
+  const summary = { text: 'not a string' };
+  const issue: JiraIssue = { id: '1', key: 'TEST-1', fields: { summary } };
+
+  expect(toSlimIssue(issue).summary).toBe(summary);
+});
 
 describe('JiraClient', () => {
   let http: MockAxiosInstance;
@@ -1856,7 +1864,7 @@ describe('JiraClient', () => {
             total: 2,
             isLast: true,
             values: [
-              { id: 'c1', created: '2026-11-01T00:00:00.000+0000' } as any,
+              { id: 'c1', created: '2026-11-01T00:00:00.000+0000' },
               makeChangelogEntry(2, [{ field: 'status', fieldId: 'status', fromString: 'Open', toString: 'Done' }]),
             ],
           },

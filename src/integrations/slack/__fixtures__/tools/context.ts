@@ -11,8 +11,12 @@ export interface ToolContextParts {
 
 /**
  * The single bag every tool factory receives: `{ slack, oauth, gate, now }`.
- * Typed loosely on purpose; the factories' own types do not exist yet.
+ * This test double combines a partial Slack client, a fake OAuth implementation,
+ * and an optional gate across several factories with different nominal contexts.
+ * Keep the erased return at this boundary until those factories expose structural ports;
+ * asserting that the partial fake is a real SlackClient would be misleading.
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the heterogeneous test-double boundary is not a nominal client
 export function createToolContext(parts: ToolContextParts): any {
   return {
     slack: parts.slack.client,

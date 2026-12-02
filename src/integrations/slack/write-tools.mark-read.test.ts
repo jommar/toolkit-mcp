@@ -5,7 +5,12 @@ import { slackConfirmWriteHandler, slackPrepareWriteHandler } from './write-tool
 import { WriteGate } from './write-gate.js';
 import { createClock } from './__fixtures__/tools/clock.js';
 import { createToolContext } from './__fixtures__/tools/context.js';
-import { expectSlackError, parseResult } from './__fixtures__/tools/assertions.js';
+import {
+  expectSlackError,
+  parseResult,
+  type WriteConfirmation,
+  type WritePreview,
+} from './__fixtures__/tools/assertions.js';
 import { removeSandbox, resetSandbox, seedToken } from './__fixtures__/tools/home-sandbox.js';
 import { slackFailure } from './__fixtures__/tools/fake-slack.js';
 import { CHANNEL_ONE, CHANNEL_THREE, OTHER_TEAM, tsFor } from './__fixtures__/tools/ids.js';
@@ -64,7 +69,7 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
   it('previews and freezes a mention mark', async () => {
     const { slack, prepare, confirm } = setUp([mention, secondMention]);
 
-    const preview = parseResult(await prepare({ items: [markItem(mention.key)] }));
+    const preview = parseResult<WritePreview>(await prepare({ items: [markItem(mention.key)] }));
 
     expect(typeof preview.confirmation_token).toBe('string');
     const item = preview.items[0];
@@ -119,7 +124,9 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
     const { slack, prepare } = setUp(fourPagesOfOtherMentions);
     const absentKey = `at_user-${CHANNEL_ONE}-${tsFor(5)}`;
 
-    const preview = parseResult(await prepare({ items: [markItem('at_user C0EXAMPLE01'), markItem(absentKey)] }));
+    const preview = parseResult<WritePreview>(
+      await prepare({ items: [markItem('at_user C0EXAMPLE01'), markItem(absentKey)] }),
+    );
 
     expect(preview.confirmation_token).toBeUndefined();
     expect(preview.items.map((item: { error?: { code: string } }) => item.error?.code)).toEqual([
@@ -141,15 +148,17 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
     slack.addMessage(CHANNEL_ONE, tsFor(80), 'a threaded mention', tsFor(40));
     slack.addMessage(CHANNEL_ONE, tsFor(40), 'its thread root');
 
-    const onlyUnmarkable = parseResult(await prepare({ items: [markItem(thread.key)] }));
+    const onlyUnmarkable = parseResult<WritePreview>(await prepare({ items: [markItem(thread.key)] }));
     expect(onlyUnmarkable.confirmation_token).toBeUndefined();
-    expect(onlyUnmarkable.items[0].error.code).toBe('kind_not_markable');
+    expect(onlyUnmarkable.items[0].error?.code).toBe('kind_not_markable');
 
-    const onlyReaction = parseResult(await prepare({ items: [markItem(reaction.key)] }));
+    const onlyReaction = parseResult<WritePreview>(await prepare({ items: [markItem(reaction.key)] }));
     expect(onlyReaction.confirmation_token).toBeUndefined();
-    expect(onlyReaction.items[0].error.code).toBe('kind_not_markable');
+    expect(onlyReaction.items[0].error?.code).toBe('kind_not_markable');
 
-    const mixedRow = parseResult(await prepare({ items: [markItem(threadedMention.key, dedupedThread.key)] }));
+    const mixedRow = parseResult<WritePreview>(
+      await prepare({ items: [markItem(threadedMention.key, dedupedThread.key)] }),
+    );
     expect(typeof mixedRow.confirmation_token).toBe('string');
     expect(mixedRow.items[0].skipped_ids).toEqual([dedupedThread.key]);
     expect(mixedRow.items[0].warnings).toContain('kind_not_markable');
@@ -163,7 +172,7 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
     const readMention = mentionItem({ ts: MENTION_TS, unread: false });
     const { prepare } = setUp([readMention]);
 
-    const preview = parseResult(await prepare({ items: [markItem(readMention.key)] }));
+    const preview = parseResult<WritePreview>(await prepare({ items: [markItem(readMention.key)] }));
 
     expect(preview.items[0].error).toBeUndefined();
     expect(preview.items[0].warnings).toContain('already_read');
@@ -175,7 +184,7 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
     const { slack, prepare } = setUp([sharedMention]);
     slack.addMessage(CHANNEL_THREE, tsFor(300), 'a mention in a shared channel');
 
-    const preview = parseResult(await prepare({ items: [markItem(sharedMention.key)] }));
+    const preview = parseResult<WritePreview>(await prepare({ items: [markItem(sharedMention.key)] }));
 
     expect(preview.items[0].warnings).toContain('slack_connect');
   });
@@ -183,11 +192,11 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
   it('marks each frozen key once on confirm', async () => {
     const channelMention = mentionItem({ type: 'at_channel', ts: MENTION_TS, feedTs: MENTION_FEED_TS });
     const { slack, prepare, confirm } = setUp([mention, channelMention, secondMention]);
-    const preview = parseResult(
+    const preview = parseResult<WritePreview>(
       await prepare({ items: [markItem(mention.key, channelMention.key), markItem(secondMention.key)] }),
     );
 
-    const confirmed = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
+    const confirmed = parseResult<WriteConfirmation>(await confirm({ confirmation_token: preview.confirmation_token }));
 
     expect(markedKeys(slack)).toEqual([mention.key, channelMention.key, secondMention.key]);
     expect(confirmed.results).toHaveLength(2);
@@ -204,7 +213,7 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
       unread_after: false,
     });
 
-    const replay = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
+    const replay = parseResult<WriteConfirmation>(await confirm({ confirmation_token: preview.confirmation_token }));
 
     expect(replay.already_sent).toBe(true);
     expect(slack.client.markActivity).toHaveBeenCalledTimes(3);
@@ -217,13 +226,17 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
     ];
     for (const [label, change] of changes) {
       const { slack, prepare, confirm } = setUp([mention, secondMention]);
-      const preview = parseResult(await prepare({ items: [markItem(mention.key), markItem(secondMention.key)] }));
+      const preview = parseResult<WritePreview>(
+        await prepare({ items: [markItem(mention.key), markItem(secondMention.key)] }),
+      );
       slack.updateFeedItem(mention.key, change);
 
-      const confirmed = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
+      const confirmed = parseResult<WriteConfirmation>(
+        await confirm({ confirmation_token: preview.confirmation_token }),
+      );
 
       expect(confirmed.results[0].status, label).toBe('error');
-      expect(confirmed.results[0].error.code, label).toBe('changed');
+      expect(confirmed.results[0].error?.code, label).toBe('changed');
       expect(confirmed.results[1].status, label).toBe('ok');
       expect(markedKeys(slack), label).toEqual([secondMention.key]);
     }
@@ -231,13 +244,13 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
 
   it('refuses a mark that left the feed', async () => {
     const { slack, prepare, confirm } = setUp([mention, secondMention]);
-    const preview = parseResult(await prepare({ items: [markItem(mention.key)] }));
+    const preview = parseResult<WritePreview>(await prepare({ items: [markItem(mention.key)] }));
     slack.removeFeedItem(mention.key);
 
-    const confirmed = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
+    const confirmed = parseResult<WriteConfirmation>(await confirm({ confirmation_token: preview.confirmation_token }));
 
     expect(confirmed.results[0].status).toBe('error');
-    expect(confirmed.results[0].error.code).toBe('not_in_recent_feed');
+    expect(confirmed.results[0].error?.code).toBe('not_in_recent_feed');
     expect(slack.client.markActivity).not.toHaveBeenCalled();
   });
 
@@ -250,11 +263,15 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
       resetSandbox();
       seedSessionToken();
       const { slack, prepare, confirm } = setUp([mention, secondMention]);
-      const preview = parseResult(await prepare({ items: [markItem(mention.key), markItem(secondMention.key)] }));
+      const preview = parseResult<WritePreview>(
+        await prepare({ items: [markItem(mention.key), markItem(secondMention.key)] }),
+      );
       const feedReadsAtPrepare = slack.callsTo('activity.feed').length;
       switchLogin();
 
-      const confirmed = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
+      const confirmed = parseResult<WriteConfirmation>(
+        await confirm({ confirmation_token: preview.confirmation_token }),
+      );
 
       expect(
         confirmed.results.map((result: { error?: { code: string } }) => result.error?.code),
@@ -268,7 +285,7 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
   it('reports the keys marked before a failure', async () => {
     const channelMention = mentionItem({ type: 'at_channel', ts: MENTION_TS, feedTs: MENTION_FEED_TS });
     const { slack, prepare, confirm } = setUp([mention, channelMention]);
-    const preview = parseResult(await prepare({ items: [markItem(mention.key, channelMention.key)] }));
+    const preview = parseResult<WritePreview>(await prepare({ items: [markItem(mention.key, channelMention.key)] }));
     let marks = 0;
     slack.setActivityRoute('activity.markRead', () => {
       marks += 1;
@@ -276,7 +293,7 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
       return {};
     });
 
-    const confirmed = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
+    const confirmed = parseResult<WriteConfirmation>(await confirm({ confirmation_token: preview.confirmation_token }));
 
     expect(confirmed.results[0]).toMatchObject({
       status: 'error',
@@ -288,10 +305,10 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
   it('fails an item whose ids name different messages with target_mismatch', async () => {
     const { slack, prepare } = setUp([mention, secondMention]);
 
-    const preview = parseResult(await prepare({ items: [markItem(mention.key, secondMention.key)] }));
+    const preview = parseResult<WritePreview>(await prepare({ items: [markItem(mention.key, secondMention.key)] }));
 
     expect(preview.confirmation_token).toBeUndefined();
-    expect(preview.items[0].error.code).toBe('target_mismatch');
+    expect(preview.items[0].error?.code).toBe('target_mismatch');
     expect(slack.client.markActivity).not.toHaveBeenCalled();
   });
 
@@ -300,7 +317,7 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
     const { slack, prepare } = setUp([orphanedMention]);
     slack.addMessage(CHANNEL_ONE, tsFor(90), 'a reply whose root is gone', tsFor(30));
 
-    const preview = parseResult(await prepare({ items: [markItem(orphanedMention.key)] }));
+    const preview = parseResult<WritePreview>(await prepare({ items: [markItem(orphanedMention.key)] }));
 
     expect(preview.items[0].error).toBeUndefined();
     expect(preview.items[0].first_line).toBe('');
@@ -309,11 +326,11 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
 
   it('reads no feed and reports unread_after null on a repeat confirm', async () => {
     const { slack, prepare, confirm } = setUp([mention]);
-    const preview = parseResult(await prepare({ items: [markItem(mention.key)] }));
+    const preview = parseResult<WritePreview>(await prepare({ items: [markItem(mention.key)] }));
     await confirm({ confirmation_token: preview.confirmation_token });
     const feedReadsAfterFirstConfirm = slack.callsTo('activity.feed').length;
 
-    const replay = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
+    const replay = parseResult<WriteConfirmation>(await confirm({ confirmation_token: preview.confirmation_token }));
 
     expect(replay.already_sent).toBe(true);
     expect(slack.callsTo('activity.feed').length).toBe(feedReadsAfterFirstConfirm);

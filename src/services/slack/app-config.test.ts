@@ -26,6 +26,7 @@ describe('readAppConfig', () => {
 
     expect(outcome.threw).toBe(true);
     expect(outcome.error).toMatchObject({ code: 'app_not_configured' });
+    if (!(outcome.error instanceof Error)) throw new Error('expected an Error');
     expect(outcome.error.message).toContain(temp.paths.appFile);
     expect(outcome.error.message).toContain('docs/slack.md');
     expect(outcome.error.message).toContain('600');

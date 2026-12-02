@@ -1,4 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { ConfluenceClient } from '../../services/index.js';
+
+vi.mock('../../services/index.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/index.js')>()),
+  ConfluenceClient: class MockConfluenceClient {},
+}));
 import {
   buildCql,
   cqlQuote,
@@ -66,8 +72,10 @@ describe('schemas', () => {
 
 describe('handlers', () => {
   it('confluence_search forwards the built (escaped) CQL to the client', async () => {
-    const search = vi.fn().mockResolvedValue({ results: [], start: 0, limit: 25, size: 0, hasMore: false });
-    const clients = { confluence: { search } as any };
+    const search = vi
+      .fn<ConfluenceClient['search']>()
+      .mockResolvedValue({ results: [], start: 0, limit: 25, size: 0, hasMore: false });
+    const clients = { confluence: Object.assign(new ConfluenceClient(), { search }) };
 
     await confluenceSearchHandler(clients)({ query: 'say "hi"', space: 'STD', limit: 25, start: 0 });
 
@@ -75,8 +83,8 @@ describe('handlers', () => {
   });
 
   it('confluence_get_page raises InvalidParams when a title lookup finds nothing', async () => {
-    const getPageByTitle = vi.fn().mockResolvedValue(null);
-    const clients = { confluence: { getPageByTitle } as any };
+    const getPageByTitle = vi.fn<ConfluenceClient['getPageByTitle']>().mockResolvedValue(null);
+    const clients = { confluence: Object.assign(new ConfluenceClient(), { getPageByTitle }) };
 
     await expect(
       confluenceGetPageHandler(clients)({ space: 'STD', title: 'Nope', includeStorage: false }),
@@ -84,8 +92,10 @@ describe('handlers', () => {
   });
 
   it('confluence_create_page passes storage body through unchanged by default', async () => {
-    const createPage = vi.fn().mockResolvedValue({ id: '1', title: 'T', spaceKey: 'STD', url: 'https://x/1' });
-    const clients = { confluence: { createPage } as any };
+    const createPage = vi
+      .fn<ConfluenceClient['createPage']>()
+      .mockResolvedValue({ id: '1', title: 'T', type: 'page', spaceKey: 'STD', url: 'https://x/1' });
+    const clients = { confluence: Object.assign(new ConfluenceClient(), { createPage }) };
 
     const result = await confluenceCreatePageHandler(clients)({
       space: 'STD',
@@ -104,8 +114,10 @@ describe('handlers', () => {
   });
 
   it('confluence_create_page converts markdown before sending', async () => {
-    const createPage = vi.fn().mockResolvedValue({ id: '1', title: 'T', spaceKey: 'STD', url: 'https://x/1' });
-    const clients = { confluence: { createPage } as any };
+    const createPage = vi
+      .fn<ConfluenceClient['createPage']>()
+      .mockResolvedValue({ id: '1', title: 'T', type: 'page', spaceKey: 'STD', url: 'https://x/1' });
+    const clients = { confluence: Object.assign(new ConfluenceClient(), { createPage }) };
 
     await confluenceCreatePageHandler(clients)({ space: 'STD', title: 'T', body: '# Hi', format: 'markdown' });
 
@@ -118,8 +130,10 @@ describe('handlers', () => {
   });
 
   it('confluence_update_page fetches and increments the version via the client, then returns it', async () => {
-    const updatePage = vi.fn().mockResolvedValue({ id: '1', title: 'T', version: 4, url: 'https://x/1' });
-    const clients = { confluence: { updatePage } as any };
+    const updatePage = vi
+      .fn<ConfluenceClient['updatePage']>()
+      .mockResolvedValue({ id: '1', title: 'T', type: 'page', version: 4, url: 'https://x/1' });
+    const clients = { confluence: Object.assign(new ConfluenceClient(), { updatePage }) };
 
     const result = await confluenceUpdatePageHandler(clients)({
       pageId: '1',
@@ -137,8 +151,10 @@ describe('handlers', () => {
   });
 
   it('confluence_update_page converts markdown before sending', async () => {
-    const updatePage = vi.fn().mockResolvedValue({ id: '1', title: 'T', version: 2, url: 'https://x/1' });
-    const clients = { confluence: { updatePage } as any };
+    const updatePage = vi
+      .fn<ConfluenceClient['updatePage']>()
+      .mockResolvedValue({ id: '1', title: 'T', type: 'page', version: 2, url: 'https://x/1' });
+    const clients = { confluence: Object.assign(new ConfluenceClient(), { updatePage }) };
 
     await confluenceUpdatePageHandler(clients)({ pageId: '1', body: '- a\n- b', format: 'markdown' });
 
@@ -165,18 +181,18 @@ describe('schemas: create/update page', () => {
 });
 
 describe('confluenceWhoamiHandler', () => {
-  let mockConfluence: { whoami: ReturnType<typeof vi.fn> };
+  let mockConfluence: ConfluenceClient & { whoami: ReturnType<typeof vi.fn<ConfluenceClient['whoami']>> };
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockConfluence = { whoami: vi.fn() };
+    mockConfluence = Object.assign(new ConfluenceClient(), { whoami: vi.fn<ConfluenceClient['whoami']>() });
   });
 
   it('returns the authenticated user', async () => {
     const user = { accountId: 'abc', displayName: 'Test User', email: 'test@example.com' };
     mockConfluence.whoami.mockResolvedValue(user);
 
-    const handler = confluenceWhoamiHandler({ confluence: mockConfluence as any });
+    const handler = confluenceWhoamiHandler({ confluence: mockConfluence });
     const result = await handler({});
 
     expect(mockConfluence.whoami).toHaveBeenCalledTimes(1);
@@ -186,7 +202,7 @@ describe('confluenceWhoamiHandler', () => {
   it('rejects with the client error message', async () => {
     mockConfluence.whoami.mockRejectedValue(new Error('API error'));
 
-    const handler = confluenceWhoamiHandler({ confluence: mockConfluence as any });
+    const handler = confluenceWhoamiHandler({ confluence: mockConfluence });
     await expect(handler({})).rejects.toThrow('API error');
   });
 });
@@ -211,17 +227,21 @@ describe('confluenceToolDescriptors', () => {
 
 describe('ConfluenceModule handlers behind their descriptor schemas', () => {
   it('confluence_search enforces its refine before calling the client', async () => {
-    const search = vi.fn();
-    const handlers = rawToolHandlers(new ConfluenceModule(), { confluence: { search } as any });
+    const search = vi.fn<ConfluenceClient['search']>();
+    const handlers = rawToolHandlers(new ConfluenceModule(), {
+      confluence: Object.assign(new ConfluenceClient(), { search }),
+    });
 
     await expect(handlers.confluence_search({})).rejects.toThrow('Provide either query or cql');
     expect(search).not.toHaveBeenCalled();
   });
 
   it('confluence_get_page enforces its refine before calling the client', async () => {
-    const getPageById = vi.fn();
-    const getPageByTitle = vi.fn();
-    const handlers = rawToolHandlers(new ConfluenceModule(), { confluence: { getPageById, getPageByTitle } as any });
+    const getPageById = vi.fn<ConfluenceClient['getPageById']>();
+    const getPageByTitle = vi.fn<ConfluenceClient['getPageByTitle']>();
+    const handlers = rawToolHandlers(new ConfluenceModule(), {
+      confluence: Object.assign(new ConfluenceClient(), { getPageById, getPageByTitle }),
+    });
 
     await expect(handlers.confluence_get_page({ space: 'STD' })).rejects.toThrow(
       'Provide either id, or both space and title',
@@ -231,8 +251,12 @@ describe('ConfluenceModule handlers behind their descriptor schemas', () => {
   });
 
   it('confluence_search pages with the schema default limit of 25', async () => {
-    const search = vi.fn().mockResolvedValue({ results: [], start: 0, limit: 25, size: 0, hasMore: false });
-    const handlers = rawToolHandlers(new ConfluenceModule(), { confluence: { search } as any });
+    const search = vi
+      .fn<ConfluenceClient['search']>()
+      .mockResolvedValue({ results: [], start: 0, limit: 25, size: 0, hasMore: false });
+    const handlers = rawToolHandlers(new ConfluenceModule(), {
+      confluence: Object.assign(new ConfluenceClient(), { search }),
+    });
 
     await handlers.confluence_search({ query: 'x' });
 

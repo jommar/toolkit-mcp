@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { vi, describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest';
 import { ProtocolErrorCode } from '@modelcontextprotocol/server';
+import { z } from 'zod';
 
 vi.mock('axios', async () => {
   const actual = await vi.importActual<typeof import('axios')>('axios');
@@ -64,6 +65,27 @@ const PERSONAL_VALUES = [
 const PROFILE_KEYS = ['email', 'title', 'phone', 'real_name'];
 const PROFILE_VALUES = [FIXTURE_EMAIL_DOMAIN, PHONE_SENTINEL, TITLE_SENTINEL, REAL_NAME_SENTINEL];
 
+const readResultSchema = z.looseObject({
+  results: z.array(z.looseObject({ items: z.array(z.record(z.string(), z.unknown())) })),
+});
+const channelSchema = z.looseObject({ id: z.string(), name: z.string().optional() });
+const activityResultSchema = z.looseObject({ items: z.array(z.looseObject({ channel: channelSchema })) });
+const postPreviewSchema = z.looseObject({
+  confirmation_token: z.string(),
+  items: z.array(z.looseObject({ mentions: z.array(z.looseObject({ id: z.string(), display_name: z.string() })) })),
+});
+const uploadPreviewSchema = z.looseObject({
+  items: z.array(
+    z.looseObject({
+      file: z.looseObject({ sha256: z.string(), size: z.number(), name: z.string(), resolved_path: z.string() }),
+    }),
+  ),
+});
+const markReadPreviewSchema = z.looseObject({
+  confirmation_token: z.string(),
+  items: z.array(z.looseObject({ activity_ids: z.array(z.string()), channel: channelSchema })),
+});
+
 let handlers: ToolHandlers;
 let logs: ConsoleCapture;
 let observations: string[];
@@ -88,9 +110,9 @@ function expectNoKeys(value: unknown, forbidden: string[], label: string): void 
   }
 }
 
-function itemsOf(outcome: ToolOutcome): any[] {
-  const body = resultJson(outcome);
-  return body.results.flatMap((entry: { items: unknown[] }) => entry.items);
+function itemsOf(outcome: ToolOutcome): Record<string, unknown>[] {
+  const body = resultJson(readResultSchema, outcome);
+  return body.results.flatMap((entry) => entry.items);
 }
 
 beforeEach(() => {
@@ -117,7 +139,7 @@ describe('default read output', () => {
 
       const items = itemsOf(outcome);
       expect(items.length).toBeGreaterThan(0);
-      expectNoKeys(resultJson(outcome), PERSONAL_KEYS, tool);
+      expectNoKeys(resultJson(z.unknown(), outcome), PERSONAL_KEYS, tool);
       expectNoneOf([outcome.text], PERSONAL_VALUES, tool);
     });
   }
@@ -202,13 +224,13 @@ describe('default read output', () => {
         const items = itemsOf(outcome);
         expect(items).toHaveLength(2);
         const fileMessage = items.find((item) => item.ts === EXAMPLE.rootTs);
-        expect(fileMessage.hasAttachments, tool).toBe(true);
-        expect(fileMessage.attachments).toEqual([
+        expect(fileMessage?.hasAttachments, tool).toBe(true);
+        expect(fileMessage?.attachments).toEqual([
           { file_id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, type: 'text/plain' },
           { file_id: 'F0EXAMPLE02' },
         ]);
         const noFileMessage = items.find((item) => item.ts === EXAMPLE.replyTs);
-        expect(noFileMessage.hasAttachments, tool).toBe(false);
+        expect(noFileMessage?.hasAttachments, tool).toBe(false);
         expect(noFileMessage).not.toHaveProperty('attachments');
         if (fields === undefined) {
           expectNoKeys(items, ['text'], tool);
@@ -216,7 +238,11 @@ describe('default read output', () => {
         } else {
           expect(items.map((item) => item.text)).toEqual([MESSAGE_BODY_SENTINEL, MESSAGE_BODY_SENTINEL]);
         }
-        expectNoKeys(resultJson(outcome), [...forbiddenKeys, 'mrkdwn', 'author_name', 'channel_name'], tool);
+        expectNoKeys(
+          resultJson(z.unknown(), outcome),
+          [...forbiddenKeys, 'mrkdwn', 'author_name', 'channel_name'],
+          tool,
+        );
         expectNoneOf([observedText(outcome)], forbiddenValues, tool);
       }
     }
@@ -238,7 +264,7 @@ describe('the activity feed', () => {
 
     const outcome = await call('slack_get_activity', {});
 
-    const body = resultJson(outcome);
+    const body = resultJson(activityResultSchema, outcome);
     expect(body.items.length).toBeGreaterThan(0);
     expectNoKeys(body, [...PERSONAL_KEYS, 'author_name'], 'slack_get_activity');
     expectNoneOf([outcome.text], [...PERSONAL_VALUES, GROUP_DM_NAME_PREFIX], 'slack_get_activity');
@@ -250,8 +276,10 @@ describe('the activity feed', () => {
 
     const outcome = await call('slack_get_activity', { fields: ['text', 'author_name', 'channel_name'] });
 
-    const groupDm = resultJson(outcome).items.find((item: any) => item.channel.id === EXAMPLE.groupDmId);
-    expect(groupDm.channel.name).toBe('group DM');
+    const groupDm = resultJson(activityResultSchema, outcome).items.find(
+      (item) => item.channel.id === EXAMPLE.groupDmId,
+    );
+    expect(groupDm?.channel.name).toBe('group DM');
     expectNoneOf([outcome.text], [GROUP_DM_NAME_PREFIX, ...PROFILE_VALUES], 'slack_get_activity with names');
   });
 });
@@ -312,7 +340,7 @@ describe('write previews', () => {
       items: [postItem(`ping <@${EXAMPLE.peerId}>`)],
     });
 
-    const preview = resultJson(outcome);
+    const preview = resultJson(postPreviewSchema, outcome);
     expect(typeof preview.confirmation_token).toBe('string');
     expect(preview.items[0].mentions[0].id).toBe(EXAMPLE.peerId);
     expect(preview.items[0].mentions[0].display_name).toBe(EXAMPLE.peerHandle);
@@ -328,13 +356,13 @@ describe('write previews', () => {
       items: [uploadItem(path, 'see attached')],
     });
 
-    const file = resultJson(outcome).items[0].file;
+    const file = resultJson(uploadPreviewSchema, outcome).items[0].file;
     expect(file.sha256).toBe(createHash('sha256').update(content).digest('hex'));
     expect(file.size).toBe(Buffer.byteLength(content));
     expect(file.name).toBe('note.txt');
     expect(file.resolved_path.endsWith('/note.txt')).toBe(true);
     expectNoneOf([outcome.text], [FILE_BYTES_SENTINEL, 'second line of the note'], 'upload preview');
-    expectNoKeys(resultJson(outcome), PROFILE_KEYS, 'upload preview');
+    expectNoKeys(resultJson(z.unknown(), outcome), PROFILE_KEYS, 'upload preview');
   });
 });
 
@@ -346,7 +374,7 @@ describe('mark_read previews', () => {
 
     const outcome = await call('slack_prepare_write', { items: [{ action: 'mark_read', activity_ids: [key] }] });
 
-    const preview = resultJson(outcome);
+    const preview = resultJson(markReadPreviewSchema, outcome);
     expect(typeof preview.confirmation_token).toBe('string');
     expect(preview.items[0].activity_ids).toEqual([key]);
     expect(preview.items[0].channel).toMatchObject({ id: EXAMPLE.groupDmId, name: 'group DM' });
@@ -371,7 +399,7 @@ describe('file downloads', () => {
       path: join(uploadDirectory, 'saved.txt'),
     });
 
-    const result = resultJson(outcome);
+    const result = resultJson(z.record(z.string(), z.unknown()), outcome);
     expect(Object.keys(result).sort()).toEqual(['name', 'path', 'sha256', 'size', 'type']);
     expectNoKeys(result, PERSONAL_KEYS, 'download result');
     expectNoneOf([outcome.text], DOWNLOAD_FORBIDDEN, 'download result');

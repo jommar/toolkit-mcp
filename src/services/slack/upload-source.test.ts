@@ -60,7 +60,7 @@ describe('inspectUploadFile', () => {
 
       expect(outcome.threw).toBe(true);
       expect(outcome.error).toMatchObject({ code: 'path_not_absolute' });
-      expect(outcome.error.message).toContain('relative/notes.txt');
+      expect(outcome.error).toHaveProperty('message', expect.stringContaining('relative/notes.txt'));
     });
 
     it('refuses a missing file with path_not_found and names the path', async () => {
@@ -69,7 +69,7 @@ describe('inspectUploadFile', () => {
       const outcome = await settle(() => inspectUploadFile(missing));
 
       expect(outcome.error).toMatchObject({ code: 'path_not_found' });
-      expect(outcome.error.message).toContain(missing);
+      expect(outcome.error).toHaveProperty('message', expect.stringContaining(missing));
     });
 
     it('refuses a directory with not_a_file and names the path', async () => {
@@ -79,7 +79,7 @@ describe('inspectUploadFile', () => {
       const outcome = await settle(() => inspectUploadFile(directory));
 
       expect(outcome.error).toMatchObject({ code: 'not_a_file' });
-      expect(outcome.error.message).toContain(directory);
+      expect(outcome.error).toHaveProperty('message', expect.stringContaining(directory));
     });
 
     it('refuses a symlink that points at a directory with not_a_file', async () => {
@@ -124,6 +124,7 @@ describe('inspectUploadFile', () => {
 
       for (const refusal of refusals) {
         expect(refusal.threw).toBe(true);
+        if (!(refusal.error instanceof Error)) throw new Error('expected an Error');
         expect(`${refusal.error.message} ${JSON.stringify(refusal.error)}`).not.toContain(FILE_BYTES_SENTINEL);
       }
     });

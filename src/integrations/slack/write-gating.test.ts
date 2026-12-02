@@ -1,5 +1,6 @@
 import { vi, describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest';
 import type { MockInstance } from 'vitest';
+import { z } from 'zod';
 
 vi.mock('axios', async () => {
   const actual = await vi.importActual<typeof import('axios')>('axios');
@@ -38,6 +39,8 @@ type WriteMethod = (typeof WRITE_METHODS)[number];
 type WriteCounts = Record<WriteMethod, number>;
 
 const TOKEN_LIFETIME_MS = 10 * 60 * 1000;
+const prepareResultSchema = z.looseObject({ confirmation_token: z.string() });
+const stateResultSchema = z.looseObject({ state: z.string() });
 
 let handlers: ToolHandlers;
 let client: SlackClient;
@@ -77,7 +80,7 @@ const uploadNote = () => uploadItem(writeUploadFile('note.txt', `${FILE_BYTES_SE
 
 async function prepare(items: Record<string, unknown>[]): Promise<string> {
   const outcome = await callTool(handlers, 'slack_prepare_write', { items });
-  const token = resultJson(outcome).confirmation_token;
+  const token = resultJson(prepareResultSchema, outcome).confirmation_token;
   expect(typeof token, 'a preview with no item error issues a token').toBe('string');
   return token;
 }
@@ -140,7 +143,7 @@ describe('before a token is redeemed', () => {
     resetSandbox();
     writeAppConfig();
     writeCapturedSession();
-    expect(resultJson(await callTool(handlers, 'slack_login', {})).state).toBe('connected');
+    expect(resultJson(stateResultSchema, await callTool(handlers, 'slack_login', {})).state).toBe('connected');
 
     for (const { label, tool, args } of READ_CALLS) {
       await callTool(handlers, tool, args);

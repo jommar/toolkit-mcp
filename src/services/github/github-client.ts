@@ -175,6 +175,15 @@ export interface PrFile {
   truncated?: boolean;
 }
 
+export interface PrCommit {
+  sha: string;
+  commit: {
+    message: string;
+    author: { name: string; email: string; date: string };
+  };
+  author: { login: string };
+}
+
 export interface ReviewThread {
   id: string;
   isResolved: boolean;
@@ -215,6 +224,113 @@ export interface PrSearchOptions {
   label?: string;
   reviewRequested?: string;
   base?: string;
+}
+
+// Shapes of the GitHub response fields consumed by this client. Axios does not
+// validate these at runtime; these types document the upstream API contract.
+interface GitHubUser {
+  login: string;
+}
+interface GitHubSearchItem {
+  number: number;
+  title: string;
+  body?: string | null;
+  state: string;
+  repository_url: string;
+  user?: GitHubUser | null;
+  created_at: string;
+  html_url: string;
+  pull_request?: { merged_at?: string | null } | null;
+}
+interface GitHubPull {
+  number: number;
+  title: string;
+  state: string;
+  user?: GitHubUser | null;
+  created_at: string;
+  html_url: string;
+  merged_at?: string | null;
+}
+interface GitHubReviewers {
+  requested_reviewers?: GitHubUser[] | null;
+  requested_teams?: { slug: string }[] | null;
+}
+interface GitHubPullDetail extends GitHubPull, GitHubReviewers {
+  body?: string | null;
+  draft?: boolean | null;
+  updated_at: string;
+  closed_at?: string | null;
+  mergeable?: boolean | null;
+  merged_by?: GitHubUser | null;
+  base?: { ref: string } | null;
+  head?: { ref: string; sha: string } | null;
+  changed_files?: number | null;
+  additions?: number | null;
+  deletions?: number | null;
+  labels?: { name: string }[] | null;
+  assignees?: GitHubUser[] | null;
+}
+interface GitHubComment {
+  id: number;
+  html_url: string;
+  body: string;
+  user?: GitHubUser | null;
+  created_at: string;
+}
+interface GitHubReviewComment extends GitHubComment {
+  path: string;
+  line: number;
+  start_line?: number | null;
+  commit_id: string;
+  side?: PrReviewComment['side'] | null;
+  start_side?: PrReviewComment['startSide'];
+  updated_at: string;
+  in_reply_to_id?: number | null;
+  original_line?: number | null;
+  original_start_line?: number | null;
+}
+interface GitHubReview {
+  id: number;
+  user?: GitHubUser | null;
+  state: PullRequestReview['state'];
+  body?: string | null;
+  submitted_at: string;
+  commit_id: string;
+}
+interface GitHubCommit {
+  sha: string;
+  commit?: {
+    message?: string | null;
+    author?: { name?: string | null; email?: string | null; date?: string | null } | null;
+  } | null;
+  author?: GitHubUser | null;
+}
+interface GitHubCheckRun {
+  name: string;
+  status: CheckRun['status'];
+  conclusion?: string | null;
+  html_url?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+}
+interface GraphQLPageInfo {
+  endCursor: string | null;
+  hasNextPage: boolean;
+}
+interface GraphQLThreads<T> {
+  repository: { pullRequest: { reviewThreads: { nodes: T[]; pageInfo: GraphQLPageInfo } } };
+}
+interface CopilotThread {
+  isResolved: boolean;
+  comments: { nodes: { body: string; author?: { __typename: string; login: string } | null }[] };
+}
+interface GraphQLReviewThread {
+  id: string;
+  isResolved: boolean;
+  isOutdated: boolean;
+  path: string;
+  line?: number | null;
+  originalLine?: number | null;
 }
 
 /**
@@ -274,7 +390,7 @@ export class GitHubClient {
     return (state === 'closed' && mergedAt ? 'merged' : state) as PullRequestDetail['state'];
   }
 
-  private mapPullRequestDetail(data: any, repo: string): PullRequestDetail {
+  private mapPullRequestDetail(data: GitHubPullDetail, repo: string): PullRequestDetail {
     return {
       number: data.number,
       title: data.title,
@@ -296,20 +412,23 @@ export class GitHubClient {
       changedFiles: data.changed_files ?? 0,
       additions: data.additions ?? 0,
       deletions: data.deletions ?? 0,
-      requestedReviewers: data.requested_reviewers?.map((r: any) => r.login) ?? [],
-      requestedTeams: data.requested_teams?.map((t: any) => t.slug) ?? [],
-      labels: data.labels?.map((l: any) => l.name) ?? [],
-      assignees: data.assignees?.map((a: any) => a.login) ?? [],
+      requestedReviewers: data.requested_reviewers?.map((r) => r.login) ?? [],
+      requestedTeams: data.requested_teams?.map((t) => t.slug) ?? [],
+      labels: data.labels?.map((l) => l.name) ?? [],
+      assignees: data.assignees?.map((a) => a.login) ?? [],
     };
   }
 
   private async graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-    const { data } = await this.http.post<any>('/graphql', { query, variables });
+    const { data } = await this.http.post<{ data: T; errors?: { message: string }[] }>('/graphql', {
+      query,
+      variables,
+    });
     if (Array.isArray(data?.errors) && data.errors.length > 0) {
-      const messages = data.errors.map((e: any) => e.message).join('; ');
+      const messages = data.errors.map((e) => e.message).join('; ');
       throw new Error(`GitHub GraphQL error: ${messages}`);
     }
-    return data.data as T;
+    return data.data;
   }
 
   /**
@@ -336,12 +455,12 @@ export class GitHubClient {
         try {
           const stateFilter = _state === 'all' ? '' : `state:${_state}`;
           const q = ['type:pr', stateFilter, `repo:${repo}`, searchTerm].filter(Boolean).join(' ');
-          const result = await this.fetchAllPages<any>('/search/issues', {
+          const result = await this.fetchAllPages<GitHubSearchItem>('/search/issues', {
             q,
             per_page: 100,
           });
           return this.parseItems(result.items);
-        } catch (err) {
+        } catch {
           console.error(`Warning: search failed for ${repo}`);
           return [];
         }
@@ -426,7 +545,7 @@ export class GitHubClient {
     const settled = await Promise.allSettled(
       chunks.map(async (chunk) => {
         const query = [`(${chunk.join(' OR ')})`, 'type:pr', stateFilter, 'org:TransActComm'].filter(Boolean).join(' ');
-        const result = await this.fetchAllPages<any>('/search/issues', {
+        const result = await this.fetchAllPages<GitHubSearchItem>('/search/issues', {
           q: query,
           per_page: 100,
         });
@@ -439,7 +558,7 @@ export class GitHubClient {
     const failures = settled.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
     if (failures.length === settled.length) throw failures[0].reason;
 
-    const allItems: any[] = [];
+    const allItems: GitHubSearchItem[] = [];
     for (const result of settled) {
       if (result.status === 'fulfilled') {
         allItems.push(...result.value.items);
@@ -448,7 +567,7 @@ export class GitHubClient {
 
     // Deduplicate by htmlUrl (same PR could match multiple chunks)
     const seen = new Set<string>();
-    const uniqueItems: any[] = [];
+    const uniqueItems: GitHubSearchItem[] = [];
     for (const item of allItems) {
       if (!seen.has(item.html_url)) {
         seen.add(item.html_url);
@@ -515,7 +634,7 @@ export class GitHubClient {
     return grouped;
   }
 
-  private parseItems(items: any[]): PrSearchResult[] {
+  private parseItems(items: GitHubSearchItem[]): PrSearchResult[] {
     return items.map((item) => ({
       number: item.number,
       title: item.title,
@@ -530,7 +649,7 @@ export class GitHubClient {
 
   /** Parse pull request items from the `/pulls` endpoint (which lacks repository_url
    *  and has merged_at at top level, not inside pull_request). */
-  private parsePulls(items: any[], repo: string): PrSearchResult[] {
+  private parsePulls(items: GitHubPull[], repo: string): PrSearchResult[] {
     return items.map((item) => ({
       number: item.number,
       title: item.title,
@@ -624,14 +743,17 @@ export class GitHubClient {
     maintainerCanModify?: boolean;
   }): Promise<PrCreated> {
     this.assertRepo(input.repo);
-    const { data } = await this.http.post<any>(`/repos/${input.repo}/pulls`, {
-      title: input.title,
-      head: input.head,
-      base: input.base,
-      body: input.body,
-      draft: input.draft ?? false,
-      maintainer_can_modify: input.maintainerCanModify ?? true,
-    });
+    const { data } = await this.http.post<{ number: number; html_url: string; state: string }>(
+      `/repos/${input.repo}/pulls`,
+      {
+        title: input.title,
+        head: input.head,
+        base: input.base,
+        body: input.body,
+        draft: input.draft ?? false,
+        maintainer_can_modify: input.maintainerCanModify ?? true,
+      },
+    );
     return {
       number: data.number,
       htmlUrl: data.html_url,
@@ -646,7 +768,7 @@ export class GitHubClient {
    */
   async addPrComment(input: { repo: string; prNumber: number; body: string }): Promise<PrComment> {
     this.assertRepo(input.repo);
-    const { data } = await this.http.post<any>(`/repos/${input.repo}/issues/${input.prNumber}/comments`, {
+    const { data } = await this.http.post<GitHubComment>(`/repos/${input.repo}/issues/${input.prNumber}/comments`, {
       body: input.body,
     });
     return {
@@ -668,9 +790,13 @@ export class GitHubClient {
     opts?: { perPage?: number; page?: number },
   ): Promise<PageResult<PrComment>> {
     this.assertRepo(repo);
-    const { data, hasMore } = await this.getPage<any[]>(`/repos/${repo}/issues/${prNumber}/comments`, opts, 100);
+    const { data, hasMore } = await this.getPage<GitHubComment[]>(
+      `/repos/${repo}/issues/${prNumber}/comments`,
+      opts,
+      100,
+    );
     return {
-      items: data.map((c: any) => ({
+      items: data.map((c) => ({
         id: c.id,
         htmlUrl: c.html_url,
         body: c.body ?? '',
@@ -686,7 +812,7 @@ export class GitHubClient {
    */
   async updatePrComment(repo: string, commentId: number, body: string): Promise<PrComment> {
     this.assertRepo(repo);
-    const { data } = await this.http.patch<any>(`/repos/${repo}/issues/comments/${commentId}`, {
+    const { data } = await this.http.patch<GitHubComment>(`/repos/${repo}/issues/comments/${commentId}`, {
       body,
     });
     return {
@@ -703,9 +829,11 @@ export class GitHubClient {
    */
   async listBranches(repo: string, opts?: { perPage?: number; page?: number }): Promise<PageResult<BranchInfo>> {
     this.assertRepo(repo);
-    const { data, hasMore } = await this.getPage<any[]>(`/repos/${repo}/branches`, opts, 100);
+    const { data, hasMore } = await this.getPage<
+      { name: string; commit?: { sha: string } | null; protected?: boolean | null }[]
+    >(`/repos/${repo}/branches`, opts, 100);
     return {
-      items: data.map((b: any) => ({
+      items: data.map((b) => ({
         name: b.name,
         sha: b.commit?.sha ?? '',
         protected: b.protected ?? false,
@@ -723,7 +851,7 @@ export class GitHubClient {
    * Cache of git refs per repo to avoid re-fetching for repeated keys.
    * Keyed by repo name, stores the branch ref array.
    */
-  private readonly branchRefsCache = new Map<string, any[]>();
+  private readonly branchRefsCache = new Map<string, { ref: string }[]>();
 
   async searchPrsByBranchName(
     issueKey: string,
@@ -742,7 +870,7 @@ export class GitHubClient {
 
       try {
         // Fetch git refs (from cache if available)
-        let refsData: any[];
+        let refsData: { ref: string }[];
         if (this.branchRefsCache.has(repo)) {
           refsData = this.branchRefsCache.get(repo)!;
         } else {
@@ -750,7 +878,7 @@ export class GitHubClient {
           let page = 1;
           refsData = [];
           while (apiCallsMade < MAX_BRANCH_SEARCH_CALLS) {
-            const response = await this.http.get<any[]>(`/repos/${repo}/git/refs/heads`, {
+            const response = await this.http.get<{ ref: string }[]>(`/repos/${repo}/git/refs/heads`, {
               params: { per_page: 100, page },
             });
             apiCallsMade++;
@@ -762,7 +890,7 @@ export class GitHubClient {
         }
 
         // Filter branches containing issue key or its pre-rename alias (case-insensitive)
-        const matchingBranches = refsData.filter((ref: any) => {
+        const matchingBranches = refsData.filter((ref) => {
           const refUpper = ref.ref?.toUpperCase();
           return aliasesUpper.some((alias) => refUpper?.includes(alias));
         });
@@ -784,12 +912,12 @@ export class GitHubClient {
               params.state = effectiveState;
             }
 
-            const prResponse = await this.http.get<any[]>(`/repos/${repo}/pulls`, {
+            const prResponse = await this.http.get<GitHubPull[]>(`/repos/${repo}/pulls`, {
               params,
             });
             apiCallsMade++;
 
-            return prResponse.data.map((pr: any) => this.parsePulls([pr], repo)[0]);
+            return prResponse.data.map((pr) => this.parsePulls([pr], repo)[0]);
           }),
         );
 
@@ -802,7 +930,7 @@ export class GitHubClient {
             }
           }
         }
-      } catch (err) {
+      } catch {
         console.error(`Warning: branch search failed for ${repo}`);
       }
     }
@@ -829,7 +957,7 @@ export class GitHubClient {
 
   async getPullRequest(repo: string, prNumber: number): Promise<PullRequestDetail> {
     this.assertRepo(repo);
-    const { data } = await this.http.get<any>(`/repos/${repo}/pulls/${prNumber}`);
+    const { data } = await this.http.get<GitHubPullDetail>(`/repos/${repo}/pulls/${prNumber}`);
     return this.mapPullRequestDetail(data, repo);
   }
 
@@ -839,8 +967,10 @@ export class GitHubClient {
     opts?: { perPage?: number; page?: number; includePatch?: boolean },
   ): Promise<PageResult<PrFile>> {
     this.assertRepo(repo);
-    const { data, hasMore } = await this.getPage<any[]>(`/repos/${repo}/pulls/${prNumber}/files`, opts, 100);
-    const items = data.map((f: any) => {
+    const { data, hasMore } = await this.getPage<
+      (Omit<PrFile, 'previous_filename'> & { previous_filename?: string | null })[]
+    >(`/repos/${repo}/pulls/${prNumber}/files`, opts, 100);
+    const items = data.map((f) => {
       const file: PrFile = {
         filename: f.filename,
         status: f.status,
@@ -866,11 +996,11 @@ export class GitHubClient {
     repo: string,
     prNumber: number,
     opts?: { perPage?: number; page?: number },
-  ): Promise<PageResult<any>> {
+  ): Promise<PageResult<PrCommit>> {
     this.assertRepo(repo);
-    const { data, hasMore } = await this.getPage<any[]>(`/repos/${repo}/pulls/${prNumber}/commits`, opts, 100);
+    const { data, hasMore } = await this.getPage<GitHubCommit[]>(`/repos/${repo}/pulls/${prNumber}/commits`, opts, 100);
     return {
-      items: data.map((c: any) => ({
+      items: data.map((c) => ({
         sha: c.sha,
         commit: {
           message: c.commit?.message ?? '',
@@ -907,7 +1037,13 @@ export class GitHubClient {
     this.assertRepo(repo);
     const params: Record<string, string> = {};
     if (ref) params.ref = ref;
-    const { data } = await this.http.get<any>(`/repos/${repo}/contents/${path}`, { params });
+    const { data } = await this.http.get<{
+      path: string;
+      content: string;
+      encoding: string;
+      size: number;
+      sha?: string;
+    }>(`/repos/${repo}/contents/${path}`, { params });
 
     if (data.size > 100_000) {
       return {
@@ -943,9 +1079,9 @@ export class GitHubClient {
     opts?: { perPage?: number; page?: number },
   ): Promise<PageResult<PullRequestReview>> {
     this.assertRepo(repo);
-    const { data, hasMore } = await this.getPage<any[]>(`/repos/${repo}/pulls/${prNumber}/reviews`, opts, 100);
+    const { data, hasMore } = await this.getPage<GitHubReview[]>(`/repos/${repo}/pulls/${prNumber}/reviews`, opts, 100);
     return {
-      items: data.map((review: any) => ({
+      items: data.map((review) => ({
         id: review.id,
         user: review.user?.login ?? 'unknown',
         state: review.state,
@@ -982,13 +1118,13 @@ export class GitHubClient {
   async getPullRequestChecks(repo: string, prNumber: number): Promise<PullRequestChecks> {
     this.assertRepo(repo);
     const prDetail = await this.getPullRequest(repo, prNumber);
-    const allCheckRuns: any[] = [];
+    const allCheckRuns: GitHubCheckRun[] = [];
     let nextUrl: string | undefined = `/repos/${repo}/commits/${prDetail.headSha}/check-runs`;
     let pages = 0;
     const maxPages = 5;
 
     while (nextUrl && pages < maxPages) {
-      const response = await this.http.get<any>(nextUrl, {
+      const response = await this.http.get<{ check_runs?: GitHubCheckRun[] }>(nextUrl, {
         params: pages === 0 ? { per_page: 100 } : undefined,
       });
       allCheckRuns.push(...(response.data.check_runs ?? []));
@@ -999,7 +1135,7 @@ export class GitHubClient {
 
     return {
       totalCount: allCheckRuns.length,
-      checkRuns: allCheckRuns.map((cr: any) => ({
+      checkRuns: allCheckRuns.map((cr) => ({
         name: cr.name,
         status: cr.status,
         conclusion: cr.conclusion ?? null,
@@ -1038,7 +1174,7 @@ export class GitHubClient {
     if (updates.base !== undefined) body.base = updates.base;
     if (updates.maintainerCanModify !== undefined) body.maintainer_can_modify = updates.maintainerCanModify;
 
-    const { data } = await this.http.patch<any>(`/repos/${repo}/pulls/${prNumber}`, body);
+    const { data } = await this.http.patch<GitHubPullDetail>(`/repos/${repo}/pulls/${prNumber}`, body);
     return this.mapPullRequestDetail(data, repo);
   }
 
@@ -1049,7 +1185,7 @@ export class GitHubClient {
    */
   async setPullRequestDraft(repo: string, prNumber: number, draft: boolean): Promise<PullRequestDetail> {
     this.assertRepo(repo);
-    const { data: pr } = await this.http.get<any>(`/repos/${repo}/pulls/${prNumber}`);
+    const { data: pr } = await this.http.get<{ node_id?: string }>(`/repos/${repo}/pulls/${prNumber}`);
     const nodeId: string | undefined = pr.node_id;
     if (!nodeId) {
       throw new Error(`Could not resolve node id for ${repo}#${prNumber}`);
@@ -1132,7 +1268,11 @@ export class GitHubClient {
       if (viewer && continuation && continuation.viewer !== viewer.viewer.login)
         throw new Error('Invalid cursor: viewer changed.');
       const states = opts.state === 'all' ? null : opts.state === 'closed' ? ['CLOSED', 'MERGED'] : ['OPEN'];
-      const discovery = await this.graphql<any>(
+      const discovery = await this.graphql<{
+        repository: {
+          pullRequests: { nodes: { number: number; author?: GitHubUser | null }[]; pageInfo: GraphQLPageInfo };
+        };
+      }>(
         `query($owner: String!, $name: String!, $limit: Int!, $states: [PullRequestState!], $cursor: String) {
           repository(owner: $owner, name: $name) {
             pullRequests(first: $limit, after: $cursor, states: $states, orderBy: {field: CREATED_AT, direction: ASC}) {
@@ -1144,8 +1284,8 @@ export class GitHubClient {
         { owner, name, limit, states, cursor: continuation?.position ?? null },
       );
       prNumbers = discovery.repository.pullRequests.nodes
-        .filter((pr: any) => !viewer || pr.author?.login === viewer.viewer.login)
-        .map((pr: any) => pr.number);
+        .filter((pr) => !viewer || pr.author?.login === viewer.viewer.login)
+        .map((pr) => pr.number);
       if (discovery.repository.pullRequests.pageInfo.hasNextPage) {
         const endCursor = discovery.repository.pullRequests.pageInfo.endCursor;
         if (typeof endCursor !== 'string' || !endCursor.trim() || endCursor === continuation?.position) {
@@ -1168,7 +1308,7 @@ export class GitHubClient {
         let cursor: string | null = null;
         const seenCursors = new Set<string>();
         do {
-          const result: any = await this.graphql(
+          const result: GraphQLThreads<CopilotThread> = await this.graphql(
             `query($owner: String!, $name: String!, $prNumber: Int!, $cursor: String) {
               repository(owner: $owner, name: $name) {
                 pullRequest(number: $prNumber) {
@@ -1181,7 +1321,7 @@ export class GitHubClient {
             }`,
             { owner, name, prNumber, cursor },
           );
-          const threads: any = result.repository.pullRequest.reviewThreads;
+          const threads = result.repository.pullRequest.reviewThreads;
           for (const thread of threads.nodes) {
             const comment = thread.comments.nodes[0];
             const author = comment?.author;
@@ -1225,7 +1365,7 @@ export class GitHubClient {
     let cursor: string | null = null;
 
     do {
-      const result: any = await this.graphql(
+      const result: GraphQLThreads<GraphQLReviewThread> = await this.graphql(
         `query($owner: String!, $name: String!, $prNumber: Int!, $cursor: String) {
           repository(owner: $owner, name: $name) {
             pullRequest(number: $prNumber) {
@@ -1238,7 +1378,7 @@ export class GitHubClient {
         }`,
         { owner, name, prNumber, cursor },
       );
-      const reviewThreads: any = result.repository.pullRequest.reviewThreads;
+      const reviewThreads = result.repository.pullRequest.reviewThreads;
       for (const node of reviewThreads.nodes) {
         threads.push({
           id: node.id,
@@ -1260,7 +1400,7 @@ export class GitHubClient {
    */
   async resolveReviewThread(repo: string, threadId: string): Promise<{ isResolved: boolean }> {
     this.assertRepo(repo);
-    const result = await this.graphql<any>(
+    const result = await this.graphql<{ resolveReviewThread: { thread: { isResolved: boolean } } }>(
       'mutation($threadId: ID!) { resolveReviewThread(input: { threadId: $threadId }) { thread { isResolved } } }',
       { threadId },
     );
@@ -1272,7 +1412,7 @@ export class GitHubClient {
    */
   async unresolveReviewThread(repo: string, threadId: string): Promise<{ isResolved: boolean }> {
     this.assertRepo(repo);
-    const result = await this.graphql<any>(
+    const result = await this.graphql<{ unresolveReviewThread: { thread: { isResolved: boolean } } }>(
       'mutation($threadId: ID!) { unresolveReviewThread(input: { threadId: $threadId }) { thread { isResolved } } }',
       { threadId },
     );
@@ -1300,15 +1440,19 @@ export class GitHubClient {
     try {
       const body: Record<string, unknown> = { merge_method: opts?.mergeMethod ?? 'merge' };
       if (opts?.sha) body.sha = opts.sha;
-      const { data } = await this.http.put<any>(`/repos/${repo}/pulls/${prNumber}/merge`, body);
+      const { data } = await this.http.put<MergeResult>(`/repos/${repo}/pulls/${prNumber}/merge`, body);
       return { merged: data.merged, message: data.message, sha: data.sha };
     } catch (err) {
       if (isAxiosError(err)) {
         const status = err.response?.status;
         if (status === 405) {
+          // Do not expose the Axios error (which may contain authorization headers) as a cause.
+          // eslint-disable-next-line preserve-caught-error
           throw new Error(`PR #${prNumber} is not mergeable. It may have conflicts or require review.`);
         }
         if (status === 409) {
+          // Do not expose the Axios error (which may contain authorization headers) as a cause.
+          // eslint-disable-next-line preserve-caught-error
           throw new Error(
             `SHA mismatch for PR #${prNumber}. The branch has new commits; provide an updated SHA or omit it.`,
           );
@@ -1330,10 +1474,13 @@ export class GitHubClient {
     this.assertRepo(repo);
     const body: Record<string, unknown> = { reviewers };
     if (teamReviewers) body.team_reviewers = teamReviewers;
-    const { data } = await this.http.post<any>(`/repos/${repo}/pulls/${prNumber}/requested_reviewers`, body);
+    const { data } = await this.http.post<GitHubReviewers>(
+      `/repos/${repo}/pulls/${prNumber}/requested_reviewers`,
+      body,
+    );
     return {
-      requestedReviewers: data.requested_reviewers?.map((r: any) => r.login) ?? [],
-      requestedTeams: data.requested_teams?.map((t: any) => t.slug) ?? [],
+      requestedReviewers: data.requested_reviewers?.map((r) => r.login) ?? [],
+      requestedTeams: data.requested_teams?.map((t) => t.slug) ?? [],
     };
   }
 
@@ -1349,12 +1496,12 @@ export class GitHubClient {
     this.assertRepo(repo);
     const body: Record<string, unknown> = { reviewers };
     if (teamReviewers) body.team_reviewers = teamReviewers;
-    const { data } = await this.http.delete<any>(`/repos/${repo}/pulls/${prNumber}/requested_reviewers`, {
+    const { data } = await this.http.delete<GitHubReviewers>(`/repos/${repo}/pulls/${prNumber}/requested_reviewers`, {
       data: body,
     });
     return {
-      requestedReviewers: data.requested_reviewers?.map((r: any) => r.login) ?? [],
-      requestedTeams: data.requested_teams?.map((t: any) => t.slug) ?? [],
+      requestedReviewers: data.requested_reviewers?.map((r) => r.login) ?? [],
+      requestedTeams: data.requested_teams?.map((t) => t.slug) ?? [],
     };
   }
 
@@ -1363,8 +1510,8 @@ export class GitHubClient {
    */
   async updateLabels(repo: string, prNumber: number, labels: string[]): Promise<string[]> {
     this.assertRepo(repo);
-    const { data } = await this.http.put<any>(`/repos/${repo}/issues/${prNumber}/labels`, { labels });
-    return data.map((l: any) => l.name);
+    const { data } = await this.http.put<{ name: string }[]>(`/repos/${repo}/issues/${prNumber}/labels`, { labels });
+    return data.map((l) => l.name);
   }
 
   /**
@@ -1372,8 +1519,11 @@ export class GitHubClient {
    */
   async updateAssignees(repo: string, prNumber: number, assignees: string[]): Promise<string[]> {
     this.assertRepo(repo);
-    const { data } = await this.http.post<any>(`/repos/${repo}/issues/${prNumber}/assignees`, { assignees });
-    return data.assignees?.map((a: any) => a.login) ?? [];
+    const { data } = await this.http.post<{ assignees?: GitHubUser[] | null }>(
+      `/repos/${repo}/issues/${prNumber}/assignees`,
+      { assignees },
+    );
+    return data.assignees?.map((a) => a.login) ?? [];
   }
 
   /**
@@ -1386,7 +1536,7 @@ export class GitHubClient {
     message: string,
   ): Promise<{ success: boolean; message: string }> {
     this.assertRepo(repo);
-    await this.http.put<any>(`/repos/${repo}/pulls/${prNumber}/reviews/${reviewId}/dismissals`, { message });
+    await this.http.put(`/repos/${repo}/pulls/${prNumber}/reviews/${reviewId}/dismissals`, { message });
     return { success: true, message: 'Review dismissed' };
   }
 
@@ -1422,7 +1572,7 @@ export class GitHubClient {
       parts.push(`base:${opts.base}`);
     }
     const q = parts.join(' ');
-    const { data, hasMore } = await this.getPage<{ items: any[] }>('/search/issues', opts, 20, { q });
+    const { data, hasMore } = await this.getPage<{ items: GitHubSearchItem[] }>('/search/issues', opts, 20, { q });
     const items = this.parseItems(data.items ?? []).map(({ reviewStatus: _placeholder, ...pr }) => pr);
     return { items, hasMore };
   }
@@ -1451,7 +1601,7 @@ export class GitHubClient {
     if (input.inReplyTo !== undefined) {
       body.in_reply_to = input.inReplyTo;
     }
-    const { data } = await this.http.post<any>(`/repos/${repo}/pulls/${prNumber}/comments`, body);
+    const { data } = await this.http.post<GitHubReviewComment>(`/repos/${repo}/pulls/${prNumber}/comments`, body);
     return mapToPrReviewComment(data);
   }
 
@@ -1466,9 +1616,12 @@ export class GitHubClient {
     body: string,
   ): Promise<PrReviewComment> {
     this.assertRepo(repo);
-    const { data } = await this.http.post<any>(`/repos/${repo}/pulls/${prNumber}/comments/${commentId}/replies`, {
-      body,
-    });
+    const { data } = await this.http.post<GitHubReviewComment>(
+      `/repos/${repo}/pulls/${prNumber}/comments/${commentId}/replies`,
+      {
+        body,
+      },
+    );
     return mapToPrReviewComment(data);
   }
 
@@ -1478,13 +1631,17 @@ export class GitHubClient {
     opts?: { perPage?: number; page?: number },
   ): Promise<PageResult<PrReviewComment>> {
     this.assertRepo(repo);
-    const { data, hasMore } = await this.getPage<any[]>(`/repos/${repo}/pulls/${prNumber}/comments`, opts, 100);
+    const { data, hasMore } = await this.getPage<GitHubReviewComment[]>(
+      `/repos/${repo}/pulls/${prNumber}/comments`,
+      opts,
+      100,
+    );
     return { items: data.map(mapToPrReviewComment), hasMore };
   }
 
   async updatePrReviewComment(repo: string, commentId: number, body: string): Promise<PrReviewComment> {
     this.assertRepo(repo);
-    const { data } = await this.http.patch<any>(`/repos/${repo}/pulls/comments/${commentId}`, { body });
+    const { data } = await this.http.patch<GitHubReviewComment>(`/repos/${repo}/pulls/comments/${commentId}`, { body });
     return mapToPrReviewComment(data);
   }
 
@@ -1515,7 +1672,13 @@ export class GitHubClient {
         ...(c.startSide !== undefined ? { start_side: c.startSide } : {}),
       }));
     }
-    const { data } = await this.http.post<any>(`/repos/${repo}/pulls/${prNumber}/reviews`, body);
+    const { data } = await this.http.post<{
+      id: number;
+      state: string;
+      body?: string | null;
+      commit_id: string;
+      html_url: string;
+    }>(`/repos/${repo}/pulls/${prNumber}/reviews`, body);
     return {
       id: data.id,
       state: data.state,
@@ -1556,7 +1719,7 @@ function sliceLines(content: string, startLine = 1, endLine?: number): { content
   return { content: lines.slice(startLine - 1, endLine).join('\n'), totalLines: lines.length };
 }
 
-function mapToPrReviewComment(data: any): PrReviewComment {
+function mapToPrReviewComment(data: GitHubReviewComment): PrReviewComment {
   return {
     id: data.id,
     path: data.path,

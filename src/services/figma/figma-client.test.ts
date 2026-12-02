@@ -107,7 +107,7 @@ describe('FigmaClient', () => {
       const c = await createClient();
       const result = await c.getFile('ABC123');
 
-      expect((result.document as any)._truncated).toBe(true);
+      expect(result.document._truncated).toBe(true);
     });
 
     it('does not truncate small document', async () => {
@@ -121,7 +121,7 @@ describe('FigmaClient', () => {
       const c = await createClient();
       const result = await c.getFile('ABC123');
 
-      expect((result.document as any)._truncated).toBeUndefined();
+      expect(result.document._truncated).toBeUndefined();
       expect(result.document).toEqual(smallDoc);
     });
   });
@@ -293,7 +293,7 @@ describe('FigmaClient', () => {
     it('includes parentId when provided', async () => {
       fetchMock.mockResolvedValueOnce({
         ok: true,
-        json: () => Promise.resolve({ id: 'r1', message: 'Reply' } as any),
+        json: () => Promise.resolve({ id: 'r1', message: 'Reply' }),
       });
 
       const c = await createClient();

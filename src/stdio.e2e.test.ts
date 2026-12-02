@@ -31,10 +31,30 @@ const REPLY_TIMEOUT_MS = 15_000;
 const EXIT_WITHIN_MS = 2_000;
 const TEST_TIMEOUT_MS = 30_000;
 
-interface JsonRpcMessage {
+interface RpcResults {
+  initialize: {
+    protocolVersion: string;
+    serverInfo: { name: string; version: string };
+    capabilities: { tools?: unknown; resources?: unknown; prompts?: unknown };
+  };
+  'tools/list': {
+    tools: Array<{ name: string }>;
+    ttlMs?: number;
+    cacheScope?: string;
+    _meta?: Record<string, unknown>;
+  };
+  'tools/call': { content: Array<{ text: string }>; isError?: boolean };
+  'resources/list': { resources: Array<{ uri: string }> };
+  'resources/templates/list': { resourceTemplates: Array<{ uriTemplate: string }> };
+  'resources/read': { contents: Array<{ text: string }> };
+  'server/discover': { supportedVersions: string[]; capabilities: { extensions: Record<string, unknown> } };
+  'skills/list': { skills: Array<{ uri: string; frontmatter: { name: string } }> };
+}
+
+interface JsonRpcMessage<Result = unknown> {
   jsonrpc: string;
   id?: number;
-  result?: any;
+  result?: Result;
   error?: { code: number; message: string; data?: unknown };
 }
 
@@ -42,7 +62,11 @@ interface Session {
   child: ChildProcess;
   stdoutLines: string[];
   stderr: () => string;
-  request(id: number, method: string, params?: unknown): Promise<JsonRpcMessage>;
+  request<Method extends keyof RpcResults>(
+    id: number,
+    method: Method,
+    params?: unknown,
+  ): Promise<JsonRpcMessage<RpcResults[Method]>>;
   notify(method: string, params?: unknown): void;
   exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
 }
@@ -94,15 +118,15 @@ function spawnServer(): Session {
     exited,
     notify: (method, params) =>
       send(params === undefined ? { jsonrpc: '2.0', method } : { jsonrpc: '2.0', method, params }),
-    request: (id, method, params) => {
-      const reply = new Promise<JsonRpcMessage>((resolve, reject) => {
+    request: <Method extends keyof RpcResults>(id: number, method: Method, params?: unknown) => {
+      const reply = new Promise<JsonRpcMessage<RpcResults[Method]>>((resolve, reject) => {
         const timer = setTimeout(
           () => reject(new Error(`no reply to ${method} (id ${id}) within ${REPLY_TIMEOUT_MS} ms; stderr:\n${stderr}`)),
           REPLY_TIMEOUT_MS,
         );
         waiters.set(id, (message) => {
           clearTimeout(timer);
-          resolve(message);
+          resolve(message as JsonRpcMessage<RpcResults[Method]>);
         });
         exited.then(({ code, signal }) => {
           clearTimeout(timer);
@@ -119,7 +143,10 @@ function spawnServer(): Session {
   };
 }
 
-async function initializeLegacy(session: Session, protocolVersion = LEGACY_VERSION): Promise<JsonRpcMessage> {
+async function initializeLegacy(
+  session: Session,
+  protocolVersion = LEGACY_VERSION,
+): Promise<JsonRpcMessage<RpcResults['initialize']>> {
   const reply = await session.request(1, 'initialize', {
     protocolVersion,
     capabilities: {},
@@ -133,7 +160,7 @@ function exitWithin(session: Session, ms: number) {
   return Promise.race([session.exited, new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), ms))]);
 }
 
-const healthBody = (reply: JsonRpcMessage) => JSON.parse(reply.result.content[0].text);
+const healthBody = (reply: JsonRpcMessage<RpcResults['tools/call']>) => JSON.parse(reply.result!.content[0].text);
 
 afterEach(() => {
   for (const { child, dir } of live.splice(0)) {
@@ -150,27 +177,25 @@ describe('legacy client', () => {
       const init = await initializeLegacy(session, version);
 
       expect(init.error).toBeUndefined();
-      expect(init.result.protocolVersion).toBe(version);
-      expect(init.result.serverInfo).toMatchObject({ name: 'toolkit-mcp', version: PKG.version });
-      expect(init.result.capabilities.tools).toBeDefined();
+      expect(init.result!.protocolVersion).toBe(version);
+      expect(init.result!.serverInfo).toMatchObject({ name: 'toolkit-mcp', version: PKG.version });
+      expect(init.result!.capabilities.tools).toBeDefined();
       // The Skills extension serves its files as resources, so even a legacy client sees the resources capability.
-      expect(init.result.capabilities.resources).toBeDefined();
-      expect(init.result.capabilities.prompts).toBeUndefined();
+      expect(init.result!.capabilities.resources).toBeDefined();
+      expect(init.result!.capabilities.prompts).toBeUndefined();
 
       const list = await session.request(2, 'tools/list');
       expect(list.error).toBeUndefined();
-      expect(list.result.tools.map((t: { name: string }) => t.name)).toEqual(['mcp_get_health']);
+      expect(list.result!.tools.map((t) => t.name)).toEqual(['mcp_get_health']);
       expect(list.result).not.toHaveProperty('ttlMs');
 
       // The skill's files are resources: SKILL.md is listed, and every file reads through the skill template.
       const resources = await session.request(3, 'resources/list');
-      expect(resources.result.resources.map((r: { uri: string }) => r.uri)).toEqual(['skill://toolkit-mcp/SKILL.md']);
+      expect(resources.result!.resources.map((r) => r.uri)).toEqual(['skill://toolkit-mcp/SKILL.md']);
       const templates = await session.request(4, 'resources/templates/list');
-      expect(templates.result.resourceTemplates.map((t: { uriTemplate: string }) => t.uriTemplate)).toEqual([
-        'skill://{+path}',
-      ]);
+      expect(templates.result!.resourceTemplates.map((t) => t.uriTemplate)).toEqual(['skill://{+path}']);
       const read = await session.request(5, 'resources/read', { uri: 'skill://toolkit-mcp/references/slack.md' });
-      expect(read.result.contents[0].text).toContain('slack_prepare_write');
+      expect(read.result!.contents[0].text).toContain('slack_prepare_write');
     },
     TEST_TIMEOUT_MS,
   );
@@ -184,14 +209,14 @@ describe('modern client', () => {
 
       const discover = await session.request(1, 'server/discover', { _meta: MODERN_META });
       expect(discover.error).toBeUndefined();
-      expect(discover.result.supportedVersions).toContain(MODERN_VERSION);
+      expect(discover.result!.supportedVersions).toContain(MODERN_VERSION);
 
       const list = await session.request(2, 'tools/list', { _meta: MODERN_META });
       expect(list.error).toBeUndefined();
-      expect(list.result.tools.map((t: { name: string }) => t.name)).toContain('mcp_get_health');
-      expect(list.result.ttlMs).toBe(3_600_000);
-      expect(list.result.cacheScope).toBe('private');
-      expect(list.result._meta['io.modelcontextprotocol/serverInfo']).toMatchObject({
+      expect(list.result!.tools.map((t) => t.name)).toContain('mcp_get_health');
+      expect(list.result!.ttlMs).toBe(3_600_000);
+      expect(list.result!.cacheScope).toBe('private');
+      expect(list.result!._meta!['io.modelcontextprotocol/serverInfo']).toMatchObject({
         name: 'toolkit-mcp',
         version: PKG.version,
       });
@@ -209,19 +234,19 @@ describe('modern client', () => {
       };
 
       const discover = await session.request(1, 'server/discover', { _meta: meta });
-      expect(discover.result.capabilities.extensions).toHaveProperty(['io.modelcontextprotocol/skills']);
+      expect(discover.result!.capabilities.extensions).toHaveProperty(['io.modelcontextprotocol/skills']);
 
       const list = await session.request(2, 'skills/list', { _meta: meta });
       expect(list.error).toBeUndefined();
-      expect(list.result.skills.map((s: { uri: string }) => s.uri)).toEqual(['skill://toolkit-mcp/SKILL.md']);
-      expect(list.result.skills[0].frontmatter.name).toBe('toolkit-mcp');
+      expect(list.result!.skills.map((s) => s.uri)).toEqual(['skill://toolkit-mcp/SKILL.md']);
+      expect(list.result!.skills[0].frontmatter.name).toBe('toolkit-mcp');
 
       const read = await session.request(3, 'resources/read', {
         uri: 'skill://toolkit-mcp/references/jira.md',
         _meta: meta,
       });
       expect(read.error).toBeUndefined();
-      expect(read.result.contents[0].text).toContain('jira_get_issues');
+      expect(read.result!.contents[0].text).toContain('jira_get_issues');
     },
     TEST_TIMEOUT_MS,
   );
@@ -249,7 +274,7 @@ describe('health', () => {
 
       const refused = await session.request(3, 'tools/call', { name: 'mcp_get_health', arguments: { a: 1 } });
       expect(refused.error).toBeUndefined();
-      expect(refused.result.isError).toBe(true);
+      expect(refused.result!.isError).toBe(true);
     },
     TEST_TIMEOUT_MS,
   );
@@ -274,7 +299,7 @@ describe('health', () => {
         _meta: MODERN_META,
       });
       expect(refused.error).toBeUndefined();
-      expect(refused.result.isError).toBe(true);
+      expect(refused.result!.isError).toBe(true);
     },
     TEST_TIMEOUT_MS,
   );
@@ -403,12 +428,13 @@ describe('stdout drain on stdin end', () => {
           throw new Error(
             `stdout line ${i + 1} of ${lines.length} is not complete JSON (${Buffer.byteLength(line)} bytes, ` +
               `${Buffer.byteLength(stdout)} stdout bytes in total): ${(err as Error).message}`,
+            { cause: err },
           );
         }
       });
       const list = replies.find((reply) => reply.id === 2);
       expect(list, `no tools/list reply in ${Buffer.byteLength(stdout)} stdout bytes`).toBeDefined();
-      expect(list!.result.tools.length).toBeGreaterThan(1);
+      expect((list!.result as RpcResults['tools/list']).tools.length).toBeGreaterThan(1);
       // Guards the premise: a reply that fits one pipe buffer would pass even with the bug.
       expect(Buffer.byteLength(lines.find((line) => line.includes('"id":2'))!)).toBeGreaterThan(PIPE_BUFFER_BYTES);
     },

@@ -16,6 +16,7 @@ const childProcessSpies = vi.hoisted(() => ({
 vi.mock('node:child_process', () => ({ ...childProcessSpies, default: childProcessSpies }));
 
 import { createSlackLogin } from './slack-oauth.js';
+import type { CallbackListenerOptions } from './oauth-callback-server.js';
 import { OAUTH_REDIRECT_URL, TOOL_SCOPES } from './slack-app.js';
 import { axiosHarness, forbidFetch, slackFailure, slackOk, type HarnessReply } from './__fixtures__/axios-harness.js';
 import { createTempHome, permissionBits, writeAppConfigFile, type TempHome } from './__fixtures__/temp-home.js';
@@ -34,9 +35,8 @@ import {
 const LOGIN_TTL_MS = 10 * 60 * 1000;
 const FROZEN_NOW = '2026-10-30T12:00:00.000Z';
 
-type CallbackParams = { code?: string; state?: string; error?: string };
 interface StartedListener {
-  options: { ttlMs?: number; onCallback: (params: CallbackParams) => Promise<{ ok: boolean; code?: string }> };
+  options: CallbackListenerOptions;
   close: ReturnType<typeof vi.fn>;
 }
 
@@ -129,7 +129,7 @@ describe('slack login by link', () => {
 
   function newLogin(listenerOptions: { busy?: boolean } = {}) {
     const listeners = fakeListeners(listenerOptions);
-    const login = createSlackLogin({ paths: temp.paths, startListener: listeners.startListener } as any);
+    const login = createSlackLogin({ paths: temp.paths, startListener: listeners.startListener });
     return { login, ...listeners };
   }
 
@@ -435,7 +435,8 @@ describe('slack login by link', () => {
       return { ...harness, outcome };
     }
 
-    function exposedText(error: any): string {
+    function exposedText(error: unknown): string {
+      if (!(error instanceof Error)) throw new Error('expected an Error');
       return [error.message, JSON.stringify(error)].join('\n');
     }
 
@@ -459,7 +460,7 @@ describe('slack login by link', () => {
         const { outcome } = await completeWithIdentityCheck(reply);
 
         expect(outcome.error).toMatchObject({ code: 'exchange_failed', revoked: true });
-        expect(outcome.error.next_step).toEqual(expect.stringContaining('slack_login'));
+        expect(outcome.error).toHaveProperty('next_step', expect.stringContaining('slack_login'));
         expect(exposedText(outcome.error)).not.toContain(TOKEN_SENTINEL);
         expect(exposedText(outcome.error)).not.toContain(AUTH_CODE_SENTINEL);
       },
@@ -492,7 +493,7 @@ describe('slack login by link', () => {
           const { outcome } = await completeWithIdentityCheck(slackFailure('invalid_auth'), reply);
 
           expect(outcome.error).toMatchObject({ code: 'exchange_failed', revoked: false });
-          expect(outcome.error.next_step).toEqual(expect.stringMatching(/remove/i));
+          expect(outcome.error).toHaveProperty('next_step', expect.stringMatching(/remove/i));
           expect(axiosHarness.requestsFor('auth.revoke')).not.toHaveLength(0);
           expect(fs.existsSync(temp.paths.tokenFile)).toBe(false);
           expect(fs.readdirSync(temp.paths.dir)).toEqual(['app.json']);
@@ -533,7 +534,8 @@ describe('slack login by link', () => {
       return { ...harness, outcome };
     }
 
-    function textExposedBy(error: any): string {
+    function textExposedBy(error: unknown): string {
+      if (!(error instanceof Error)) throw new Error('expected an Error');
       return [error.message, JSON.stringify(error)].join('\n');
     }
 
@@ -559,8 +561,8 @@ describe('slack login by link', () => {
           const { outcome } = await completeApprovedBy(OTHER_TEAM, workspace);
 
           expect(codeOf(outcome.error)).toBe('wrong_workspace');
-          expect(outcome.error.message).toContain(namedInError);
-          expect(outcome.error.message).toContain('other-team');
+          expect(outcome.error).toHaveProperty('message', expect.stringContaining(namedInError));
+          expect(outcome.error).toHaveProperty('message', expect.stringContaining('other-team'));
           expect(textExposedBy(outcome.error)).not.toContain(TOKEN_SENTINEL);
           expect(textExposedBy(outcome.error)).not.toContain(AUTH_CODE_SENTINEL);
         },

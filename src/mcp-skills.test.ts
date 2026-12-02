@@ -29,6 +29,14 @@ const registeredTools = () => [
 const guideText = () => SKILL_FILES.map((file) => readFileSync(path.join(SKILL_DIR, file), 'utf8')).join('\n');
 const logger = () => ({ info: vi.fn(), error: vi.fn(), debug: vi.fn() });
 
+function guideParameterGaps(rows: string[], tools: Array<{ name: string; parameters: string[] }>): string[] {
+  return tools.flatMap(({ name, parameters }) => {
+    const row = rows.find((line) => line.match(/^\|\s*`([^`]+)`\s*\|/)?.[1] === name);
+    if (!row) return [`${name}: no table row`];
+    return parameters.filter((param) => !new RegExp(`\`${param}\\b`).test(row)).map((param) => `${name}: ${param}`);
+  });
+}
+
 const temps: string[] = [];
 afterEach(() => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -72,18 +80,27 @@ describe('the guide matches the registered tools', () => {
   });
 
   it('gives every tool a table row in references/ that names each of its top-level parameters', () => {
-    const rows = SKILL_FILES.filter((file) => file.startsWith('references/'))
-      .flatMap((file) => readFileSync(path.join(SKILL_DIR, file), 'utf8').split('\n'))
-      .filter((line) => line.startsWith('| `'));
-    const gaps = descriptors().flatMap((descriptor) => {
-      const row = rows.find((line) => line.startsWith(`| \`${descriptor.name}\` |`));
-      if (!row) return [`${descriptor.name}: no table row`];
-      return Object.keys(descriptor.inputSchema.shape)
-        .filter((param) => !new RegExp(`\`${param}\\b`).test(row))
-        .map((param) => `${descriptor.name}: ${param}`);
-    });
+    const rows = SKILL_FILES.filter((file) => file.startsWith('references/')).flatMap((file) =>
+      readFileSync(path.join(SKILL_DIR, file), 'utf8').split('\n'),
+    );
+    const tools = descriptors().map((descriptor) => ({
+      name: descriptor.name,
+      parameters: Object.keys(descriptor.inputSchema.shape),
+    }));
+    const gaps = guideParameterGaps(rows, tools);
 
     expect(gaps).toEqual([]);
+  });
+
+  it('detects missing rows and parameters in normal and aligned table rows', () => {
+    const tools = [{ name: 'jira_get_issues', parameters: ['key', 'jql'] }];
+    expect(guideParameterGaps(['| `jira_get_issues` | `key`, `jql` |'], tools)).toEqual([]);
+    expect(guideParameterGaps(['| `jira_get_issues`    | `key`, `jql` |'], tools)).toEqual([]);
+    expect(guideParameterGaps(['| `jira_get_issues_extra` | `key`, `jql` |'], tools)).toEqual([
+      'jira_get_issues: no table row',
+    ]);
+    expect(guideParameterGaps(['| `jira_get_issues`    | `key` |'], tools)).toEqual(['jira_get_issues: jql']);
+    expect(guideParameterGaps(['| `jira_get_issues` | `keyboard`, `jql` |'], tools)).toEqual(['jira_get_issues: key']);
   });
 });
 

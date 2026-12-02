@@ -15,6 +15,7 @@ import {
 import { installRetry } from '../http-retry.js';
 import { markdownToAdf, splitMentions } from './markdown-to-adf.js';
 import type { AdfDocument } from './markdown-to-adf.js';
+import type { RawJiraLinkType, RawJiraTransition, RawJiraUser } from '../slim.js';
 
 export type CommentFormat = 'text' | 'markdown' | 'adf' | 'wiki';
 
@@ -183,7 +184,8 @@ export class JiraClient {
   async getIssueSlim(key: string): Promise<SlimIssue> {
     const issue = await this.getIssue(key, [...DEV_FIELDS]);
     const slim = toSlimIssue(issue);
-    const cf = (issue.fields as any).comment as { total?: number; comments?: unknown[] } | undefined;
+    // Jira's requested comment field has this pagination shape; keep arbitrary issue fields public.
+    const cf = issue.fields.comment as { total?: number; comments?: unknown[] } | undefined;
     if (cf && (cf.total ?? 0) > (cf.comments?.length ?? 0)) {
       const all = await this.getComments(key);
       slim.comments = all.map(toSlimComment);
@@ -416,7 +418,9 @@ export class JiraClient {
 
   /** List the transitions available from the issue's current status (id, name, destination status name). */
   async listTransitions(key: string): Promise<JiraTransition[]> {
-    const { data } = await this.http.get<{ transitions: unknown[] }>(`/issue/${encodeURIComponent(key)}/transitions`);
+    const { data } = await this.http.get<{ transitions: RawJiraTransition[] }>(
+      `/issue/${encodeURIComponent(key)}/transitions`,
+    );
     return data.transitions.map(toSlimTransition);
   }
 
@@ -449,7 +453,7 @@ export class JiraClient {
 
   /** Search for users by display name or email (uses GET /rest/api/3/user/search); returns accountId, displayName, and active/emailAddress when Jira gives them. */
   async searchUsers(query: string): Promise<JiraUser[]> {
-    const { data } = await this.http.get<unknown[]>('/user/search', {
+    const { data } = await this.http.get<RawJiraUser[]>('/user/search', {
       params: { query },
     });
     return data.map((u) => toSlimUser(u, { details: true }));
@@ -463,7 +467,7 @@ export class JiraClient {
 
   /** List the available issue link types (id, name + inward/outward labels). */
   async listIssueLinkTypes(): Promise<IssueLinkType[]> {
-    const { data } = await this.http.get<{ issueLinkTypes: unknown[] }>('/issueLinkType');
+    const { data } = await this.http.get<{ issueLinkTypes: RawJiraLinkType[] }>('/issueLinkType');
     return data.issueLinkTypes.map(toSlimLinkType);
   }
 
