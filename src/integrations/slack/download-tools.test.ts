@@ -36,7 +36,13 @@ import {
   streamOf,
   type Reply,
 } from './__fixtures__/wiring/fake-slack-api.js';
-import { callTool, observedText, resultJson, type ToolHandlers, type ToolOutcome } from './__fixtures__/wiring/harness.js';
+import {
+  callTool,
+  observedText,
+  resultJson,
+  type ToolHandlers,
+  type ToolOutcome,
+} from './__fixtures__/wiring/harness.js';
 import {
   ALL_USER_SCOPES,
   CAPTURED_COOKIE_SENTINEL,
@@ -123,7 +129,9 @@ describe('slack_download_file: saving a file', () => {
     fakeSlackApi.onMethod('conversations.history', () => ({
       data: {
         ok: true,
-        messages: [{ ...rawMessage({ ts: EXAMPLE.rootTs, user: EXAMPLE.peerId }), subtype: 'file_share', files: [file] }],
+        messages: [
+          { ...rawMessage({ ts: EXAMPLE.rootTs, user: EXAMPLE.peerId }), subtype: 'file_share', files: [file] },
+        ],
       },
     }));
     fakeSlackApi.onMethod('files.info', () => ({ data: { ok: true, file } }));
@@ -132,7 +140,9 @@ describe('slack_download_file: saving a file', () => {
     const read = await callTool(handlers, 'slack_get_messages', { messages: [{ channel: EXAMPLE.channelId }] });
 
     expect(read.thrown, observedText(read)).toBeUndefined();
-    expect(fakeSlackApi.requests.map((request) => request.apiMethod ?? request.host)).toEqual(['conversations.history']);
+    expect(fakeSlackApi.requests.map((request) => request.apiMethod ?? request.host)).toEqual([
+      'conversations.history',
+    ]);
     expect(fakeSlackApi.requestsFor('files.info')).toEqual([]);
     expect(fakeSlackApi.fileHostRequests()).toEqual([]);
     const message = resultJson(read).results[0].items[0];
@@ -167,7 +177,9 @@ describe('slack_download_file: saving a file', () => {
   });
 
   it('saves a hosted file by id and returns only its path, name, size, type and sha256', async () => {
-    const chunks = [`${FILE_BYTES_SENTINEL}-first part\n`, 'second part\n', 'third part\n'].map((text) => Buffer.from(text));
+    const chunks = [`${FILE_BYTES_SENTINEL}-first part\n`, 'second part\n', 'third part\n'].map((text) =>
+      Buffer.from(text),
+    );
     const content = Buffer.concat(chunks);
     answerInfo({ size: content.length });
     serve(() => streamOf(...chunks));
@@ -351,34 +363,43 @@ describe('slack_download_file: the target path', () => {
 
 describe('slack_download_file: a transfer that goes wrong', () => {
   const TRANSFER_FAILURES: Array<[string, () => ReturnType<typeof streamOf>]> = [
-    ['an error after the first chunk', () => streamFailingAfter(Buffer.alloc(8, 'a'), new Error('transfer interrupted'))],
+    [
+      'an error after the first chunk',
+      () => streamFailingAfter(Buffer.alloc(8, 'a'), new Error('transfer interrupted')),
+    ],
     ['a body shorter than the reported size', () => streamOf(Buffer.alloc(8, 'a'), Buffer.alloc(4, 'b'))],
     ['a body longer than the reported size', () => streamOf(Buffer.alloc(16, 'a'), Buffer.alloc(16, 'b'))],
   ];
 
-  it.each(TRANSFER_FAILURES)('leaves no file behind when the transfer fails or the size is wrong (%s)', async (_label, body) => {
-    answerInfo({ size: REPORTED_SIZE });
-    serve(body);
-    const path = pathInDirectory('partial.bin');
+  it.each(TRANSFER_FAILURES)(
+    'leaves no file behind when the transfer fails or the size is wrong (%s)',
+    async (_label, body) => {
+      answerInfo({ size: REPORTED_SIZE });
+      serve(body);
+      const path = pathInDirectory('partial.bin');
 
-    const outcome = await download({ file: EXAMPLE.fileId, path });
+      const outcome = await download({ file: EXAMPLE.fileId, path });
 
-    expectRefusal(outcome, 'download_failed');
-    expect(existsSync(path)).toBe(false);
-    expect(filesInDirectory()).toEqual([]);
-  });
+      expectRefusal(outcome, 'download_failed');
+      expect(existsSync(path)).toBe(false);
+      expect(filesInDirectory()).toEqual([]);
+    },
+  );
 
-  it.each(TRANSFER_FAILURES)('keeps the original file when an overwriting download fails (%s)', async (_label, body) => {
-    answerInfo({ size: REPORTED_SIZE });
-    serve(body);
-    const path = writeUploadFile('keep-me.bin', 'original bytes');
+  it.each(TRANSFER_FAILURES)(
+    'keeps the original file when an overwriting download fails (%s)',
+    async (_label, body) => {
+      answerInfo({ size: REPORTED_SIZE });
+      serve(body);
+      const path = writeUploadFile('keep-me.bin', 'original bytes');
 
-    const outcome = await download({ file: EXAMPLE.fileId, path, overwrite: true });
+      const outcome = await download({ file: EXAMPLE.fileId, path, overwrite: true });
 
-    expectRefusal(outcome, 'download_failed');
-    expect(readFileSync(path, 'utf8')).toBe('original bytes');
-    expect(filesInDirectory()).toEqual(['keep-me.bin']);
-  });
+      expectRefusal(outcome, 'download_failed');
+      expect(readFileSync(path, 'utf8')).toBe('original bytes');
+      expect(filesInDirectory()).toEqual(['keep-me.bin']);
+    },
+  );
 
   it('rejects a sign-in page served in place of the file', async () => {
     answerInfo({ mimetype: 'image/png', size: Buffer.byteLength(SIGN_IN_PAGE) });
@@ -440,7 +461,9 @@ describe('slack_download_file: where the token may go', () => {
       'file_not_downloadable',
       0,
       () =>
-        answerInfo(addressOf('https://files.slack.com.example.invalid/files-pri/T0EXAMPLE1-F0EXAMPLE01/download/example.txt')),
+        answerInfo(
+          addressOf('https://files.slack.com.example.invalid/files-pri/T0EXAMPLE1-F0EXAMPLE01/download/example.txt'),
+        ),
     ],
   ])(
     'refuses a download address or redirect outside the Slack file hosts without sending the token there (%s)',

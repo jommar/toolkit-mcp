@@ -326,7 +326,9 @@ describe('slack login by link', () => {
     it('fails state_mismatch and exchanges nothing for a pasted address with another state', async () => {
       const { login } = await startedLogin();
 
-      const outcome = await settle(() => login.completeLogin({ redirected_url: redirectedUrl('not-the-pending-state') }));
+      const outcome = await settle(() =>
+        login.completeLogin({ redirected_url: redirectedUrl('not-the-pending-state') }),
+      );
 
       expect(codeOf(outcome.error)).toBe('state_mismatch');
       expect(axiosHarness.requestsFor('oauth.v2.access')).toHaveLength(0);
@@ -367,7 +369,7 @@ describe('slack login by link', () => {
 
   describe('exchange failures', () => {
     it.each(['invalid_code', 'bad_redirect_uri'])(
-      'rejects exchange_failed carrying Slack\'s %s code and writes no token',
+      "rejects exchange_failed carrying Slack's %s code and writes no token",
       async (slackCode) => {
         const { login, state } = await startedLogin();
         axiosHarness.respondBySlackMethod({ 'oauth.v2.access': slackFailure(slackCode) });
@@ -437,16 +439,19 @@ describe('slack login by link', () => {
       return [error.message, JSON.stringify(error)].join('\n');
     }
 
-    it.each(IDENTITY_CHECK_FAILURES)('revokes the new token once and stores nothing when $failure', async ({ reply }) => {
-      await completeWithIdentityCheck(reply);
+    it.each(IDENTITY_CHECK_FAILURES)(
+      'revokes the new token once and stores nothing when $failure',
+      async ({ reply }) => {
+        await completeWithIdentityCheck(reply);
 
-      const revokes = axiosHarness.requestsFor('auth.revoke');
-      expect(revokes).toHaveLength(1);
-      expect(revokes[0].url).toBe('https://slack.com/api/auth.revoke');
-      expect(revokes[0].headers.authorization).toBe(`Bearer ${TOKEN_SENTINEL}`);
-      expect(fs.existsSync(temp.paths.tokenFile)).toBe(false);
-      expect(fs.readdirSync(temp.paths.dir)).toEqual(['app.json']);
-    });
+        const revokes = axiosHarness.requestsFor('auth.revoke');
+        expect(revokes).toHaveLength(1);
+        expect(revokes[0].url).toBe('https://slack.com/api/auth.revoke');
+        expect(revokes[0].headers.authorization).toBe(`Bearer ${TOKEN_SENTINEL}`);
+        expect(fs.existsSync(temp.paths.tokenFile)).toBe(false);
+        expect(fs.readdirSync(temp.paths.dir)).toEqual(['app.json']);
+      },
+    );
 
     it.each(IDENTITY_CHECK_FAILURES)(
       'fails exchange_failed with revoked true and a next step to log in again, naming no secret, when $failure',
@@ -662,10 +667,13 @@ describe('slack login by link', () => {
       for (const spy of Object.values(childProcessSpies)) expect(spy).not.toHaveBeenCalled();
     });
 
-    it.each(['slack-oauth.ts', 'oauth-callback-server.ts', 'app-config.ts'])('%s does not import node:child_process', (file) => {
-      const source = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
+    it.each(['slack-oauth.ts', 'oauth-callback-server.ts', 'app-config.ts'])(
+      '%s does not import node:child_process',
+      (file) => {
+        const source = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
 
-      expect(source).not.toMatch(/(?:from\s*|import\s*\(\s*|require\s*\(\s*)['"](?:node:)?child_process['"]/);
-    });
+        expect(source).not.toMatch(/(?:from\s*|import\s*\(\s*|require\s*\(\s*)['"](?:node:)?child_process['"]/);
+      },
+    );
   });
 });

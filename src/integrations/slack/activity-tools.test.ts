@@ -104,7 +104,12 @@ describe('slack_get_activity', () => {
   const followedThread = threadItem({ channel: CHANNEL_TWO, threadTs: tsFor(10), latestTs: tsFor(40) });
   const reaction = reactionItem({ channel: CHANNEL_THREE, ts: tsFor(30), feedTs: tsFor(35), by: USER_PARTNER });
   const splitPageReplies = activityRepliesRoute(
-    { [`${CHANNEL_TWO}:${tsFor(10)}`]: [topLevel(tsFor(10), { reply_count: 1 }), topLevel(tsFor(40), { thread_ts: tsFor(10) })] },
+    {
+      [`${CHANNEL_TWO}:${tsFor(10)}`]: [
+        topLevel(tsFor(10), { reply_count: 1 }),
+        topLevel(tsFor(40), { thread_ts: tsFor(10) }),
+      ],
+    },
     { [`${CHANNEL_ONE}:${tsFor(50)}`]: topLevel(tsFor(50)), [`${CHANNEL_THREE}:${tsFor(30)}`]: topLevel(tsFor(30)) },
   );
 
@@ -117,7 +122,11 @@ describe('slack_get_activity', () => {
     const body = await readActivity(slack, { unread_only: false });
 
     expect(body.items.map((item: any) => [item.kind, item.activity_ids, item.unread])).toEqual([
-      ['mention', [mentionKey('at_user', CHANNEL_ONE, tsFor(50)), mentionKey('at_channel', CHANNEL_ONE, tsFor(50))], true],
+      [
+        'mention',
+        [mentionKey('at_user', CHANNEL_ONE, tsFor(50)), mentionKey('at_channel', CHANNEL_ONE, tsFor(50))],
+        true,
+      ],
       ['thread', [threadKey(CHANNEL_TWO, tsFor(10))], true],
       ['reaction', [reactionKey(CHANNEL_THREE, tsFor(30))], true],
     ]);
@@ -127,7 +136,12 @@ describe('slack_get_activity', () => {
     const olderReadMention = mentionItem({ channel: CHANNEL_ONE, ts: tsFor(20), unread: false });
     const page = [readMention, unreadChannelMention, followedThread, reaction, olderReadMention];
     const replies = activityRepliesRoute(
-      { [`${CHANNEL_TWO}:${tsFor(10)}`]: [topLevel(tsFor(10), { reply_count: 1 }), topLevel(tsFor(40), { thread_ts: tsFor(10) })] },
+      {
+        [`${CHANNEL_TWO}:${tsFor(10)}`]: [
+          topLevel(tsFor(10), { reply_count: 1 }),
+          topLevel(tsFor(40), { thread_ts: tsFor(10) }),
+        ],
+      },
       {
         [`${CHANNEL_ONE}:${tsFor(50)}`]: topLevel(tsFor(50)),
         [`${CHANNEL_ONE}:${tsFor(20)}`]: topLevel(tsFor(20)),
@@ -146,7 +160,9 @@ describe('slack_get_activity', () => {
       .filter((call) => call.params.ts === tsFor(20) || call.params.oldest === tsFor(20));
     expect(readOnOlder).toEqual([]);
 
-    const everything = await readActivity(activitySlack({ feed: () => feedPage(page), replies }), { unread_only: false });
+    const everything = await readActivity(activitySlack({ feed: () => feedPage(page), replies }), {
+      unread_only: false,
+    });
     expect(everything.items.flatMap((item: any) => item.activity_ids)).toContain(olderReadMention.key);
   });
 
@@ -159,7 +175,10 @@ describe('slack_get_activity', () => {
     expect(body.items.map((item: any) => item.kind)).toEqual(['thread']);
     const mentionReads = slack
       .callsTo('conversations.replies')
-      .filter((call) => call.params.channel === CHANNEL_ONE && (call.params.ts === tsFor(50) || call.params.oldest === tsFor(50)));
+      .filter(
+        (call) =>
+          call.params.channel === CHANNEL_ONE && (call.params.ts === tsFor(50) || call.params.oldest === tsFor(50)),
+      );
     expect(mentionReads).toEqual([]);
   });
 
@@ -167,7 +186,10 @@ describe('slack_get_activity', () => {
     const thread = threadItem({ channel: CHANNEL_ONE, threadTs: tsFor(10), latestTs: tsFor(40) });
     const mention = mentionItem({ channel: CHANNEL_ONE, ts: tsFor(40), threadTs: tsFor(10) });
     const replies = activityRepliesRoute({
-      [`${CHANNEL_ONE}:${tsFor(10)}`]: [topLevel(tsFor(10), { reply_count: 1 }), topLevel(tsFor(40), { thread_ts: tsFor(10) })],
+      [`${CHANNEL_ONE}:${tsFor(10)}`]: [
+        topLevel(tsFor(10), { reply_count: 1 }),
+        topLevel(tsFor(40), { thread_ts: tsFor(10) }),
+      ],
     });
     const page = () => feedPage([thread, mention]);
 
@@ -217,7 +239,12 @@ describe('slack_get_activity', () => {
       loaded: true,
       replies: 3,
     });
-    expect((byKey.get(thread.key) as any).parent).toMatchObject({ channel: CHANNEL_TWO, ts: tsFor(20), loaded: true, replies: 2 });
+    expect((byKey.get(thread.key) as any).parent).toMatchObject({
+      channel: CHANNEL_TWO,
+      ts: tsFor(20),
+      loaded: true,
+      replies: 2,
+    });
     expect(byKey.get(topLevelMention.key)).not.toHaveProperty('parent');
     expect(repliesCallsIn(slack, CHANNEL_ONE).map((call) => call.params)).toEqual([
       expect.objectContaining({ ts: tsFor(10), oldest: tsFor(40), latest: tsFor(40), inclusive: true, limit: 2 }),
@@ -232,7 +259,10 @@ describe('slack_get_activity', () => {
   it("finds a reaction's parent from its own read", async () => {
     const onReply = reactionItem({ channel: CHANNEL_ONE, ts: tsFor(40), feedTs: tsFor(60), by: USER_PARTNER });
     const thread = {
-      [`${CHANNEL_ONE}:${tsFor(10)}`]: [topLevel(tsFor(10), { reply_count: 1 }), topLevel(tsFor(40), { thread_ts: tsFor(10) })],
+      [`${CHANNEL_ONE}:${tsFor(10)}`]: [
+        topLevel(tsFor(10), { reply_count: 1 }),
+        topLevel(tsFor(40), { thread_ts: tsFor(10) }),
+      ],
     };
     const read = activitySlack({ feed: () => feedPage([onReply]), replies: activityRepliesRoute(thread) });
 
@@ -242,8 +272,12 @@ describe('slack_get_activity', () => {
     expect(found.items[0]).not.toHaveProperty('parent_known');
     expect(repliesCallsIn(read, CHANNEL_ONE).map((call) => call.params.ts)).toEqual([tsFor(40), tsFor(10)]);
 
-    const newerMentions = Array.from({ length: 24 }, (_, index) => mentionItem({ channel: CHANNEL_TWO, ts: tsFor(200 - index) }));
-    const singles = Object.fromEntries(newerMentions.map((item) => [`${CHANNEL_TWO}:${item.item.message.ts}`, topLevel(item.item.message.ts)]));
+    const newerMentions = Array.from({ length: 24 }, (_, index) =>
+      mentionItem({ channel: CHANNEL_TWO, ts: tsFor(200 - index) }),
+    );
+    const singles = Object.fromEntries(
+      newerMentions.map((item) => [`${CHANNEL_TWO}:${item.item.message.ts}`, topLevel(item.item.message.ts)]),
+    );
     const skipped = activitySlack({
       feed: () => feedPage([...newerMentions, onReply]),
       replies: activityRepliesRoute(thread, singles),
@@ -258,7 +292,10 @@ describe('slack_get_activity', () => {
 
   it('keeps the parent when the root is gone', async () => {
     const threadedMention = mentionItem({ channel: CHANNEL_ONE, ts: tsFor(40), threadTs: tsFor(10) });
-    const replies = activityRepliesRoute({}, { [`${CHANNEL_ONE}:${tsFor(40)}`]: topLevel(tsFor(40), { thread_ts: tsFor(10) }) });
+    const replies = activityRepliesRoute(
+      {},
+      { [`${CHANNEL_ONE}:${tsFor(40)}`]: topLevel(tsFor(40), { thread_ts: tsFor(10) }) },
+    );
     const slack = activitySlack({ feed: () => feedPage([threadedMention]), replies });
 
     const body = await readActivity(slack);
@@ -299,7 +336,9 @@ describe('slack_get_activity', () => {
   });
 
   describe('stops every read on a rate limit', () => {
-    const mentions = Array.from({ length: 30 }, (_, index) => mentionItem({ channel: CHANNEL_ONE, ts: tsFor(300 - index) }));
+    const mentions = Array.from({ length: 30 }, (_, index) =>
+      mentionItem({ channel: CHANNEL_ONE, ts: tsFor(300 - index) }),
+    );
 
     it.each([
       ['rate_limited', slackFailure('rate_limited', { retry_after_s: 30 })],
@@ -433,7 +472,12 @@ describe('slack_get_activity', () => {
   });
 
   it('flags a page it cannot parse', async () => {
-    const unknownKind = (n: number) => ({ key: `unknown_kind-${CHANNEL_ONE}-${tsFor(n)}`, feed_ts: tsFor(n), is_unread: true, item: { type: 'unknown_kind' } });
+    const unknownKind = (n: number) => ({
+      key: `unknown_kind-${CHANNEL_ONE}-${tsFor(n)}`,
+      feed_ts: tsFor(n),
+      is_unread: true,
+      item: { type: 'unknown_kind' },
+    });
     const withoutChannel = mentionItem({ channel: CHANNEL_ONE, ts: tsFor(30) });
     delete (withoutChannel.item.message as { channel?: string }).channel;
     const slack = activitySlack({ feed: () => feedPage([unknownKind(50), unknownKind(40), withoutChannel]) });

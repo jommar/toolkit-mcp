@@ -28,13 +28,13 @@ Slack only lets a login link return to `http://localhost` for an app that has PK
 
 What the manifest sets:
 
-| Setting | Value |
-| --- | --- |
-| Redirect URL | `http://localhost:53682/slack/oauth/callback` |
-| User scopes | the 15 listed in section 8, and nothing else |
-| PKCE | on |
-| Token rotation | off |
-| Bot user and bot scopes | none |
+| Setting                 | Value                                         |
+| ----------------------- | --------------------------------------------- |
+| Redirect URL            | `http://localhost:53682/slack/oauth/callback` |
+| User scopes             | the 15 listed in section 8, and nothing else  |
+| PKCE                    | on                                            |
+| Token rotation          | off                                           |
+| Bot user and bot scopes | none                                          |
 
 - **PKCE is one-way.** Once PKCE is on for an app, Slack does not let you turn it off. If you ever need an app without it, create a second one.
 - **No client secret is stored.** PKCE replaces the secret in the token exchange, so the module never asks for one and never writes one to disk. A `client_secret` you leave in the config file is ignored and never sent.
@@ -95,13 +95,13 @@ Other behavior:
 
 `slack_get_status` never throws and never changes anything. `verify` defaults to true, which asks Slack (`auth.test`, cached for 60 seconds); `verify: false` makes no network call.
 
-| `state` | Meaning | What comes with it |
-| --- | --- | --- |
-| `not_connected` | nothing stored, no pending login | `app_configured`, `dashboard_session_available`, plus the step: run `slack_login` (or write the app config file, when no session is available) |
-| `pending` | an app login is waiting | `authorize_url`, `expires_at`, `completion` |
-| `connected` | a login is stored (and, with `verify`, accepted) | `user_id`, `team_id`, `team_domain`, `saved_at`, and `scopes_missing` only when the login was by app |
-| `expired` | Slack rejected the token, or the token file could not be read | `reason` (Slack's code, or a local one such as `symlink_refused`); the step is logout, then login |
-| `unverified` | a token is stored but Slack could not be reached | the step is to try again |
+| `state`         | Meaning                                                       | What comes with it                                                                                                                             |
+| --------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not_connected` | nothing stored, no pending login                              | `app_configured`, `dashboard_session_available`, plus the step: run `slack_login` (or write the app config file, when no session is available) |
+| `pending`       | an app login is waiting                                       | `authorize_url`, `expires_at`, `completion`                                                                                                    |
+| `connected`     | a login is stored (and, with `verify`, accepted)              | `user_id`, `team_id`, `team_domain`, `saved_at`, and `scopes_missing` only when the login was by app                                           |
+| `expired`       | Slack rejected the token, or the token file could not be read | `reason` (Slack's code, or a local one such as `symlink_refused`); the step is logout, then login                                              |
+| `unverified`    | a token is stored but Slack could not be reached              | the step is to try again                                                                                                                       |
 
 Every state carries a `next_step`.
 
@@ -116,20 +116,20 @@ Every state carries a `next_step`.
 
 ## 5. The twelve tools
 
-| Tool | What it does | Array and item shapes | Max items |
-| --- | --- | --- | --- |
-| `slack_login` | start or finish a login | `workspace?`, `redirected_url?` (not an array) | - |
-| `slack_logout` | revoke and forget the token | `revoke?` (not an array) | - |
-| `slack_get_status` | report the session state | `verify?` (not an array) | - |
-| `slack_search_messages` | search messages | `queries[]`: `{query?, exact_phrases?[], in_channels?[], from_users?[], after?, before?, top_level_only?, include_bots?}`; at least one of `query`, `exact_phrases`, `in_channels`; `query` up to 500 characters | 5 |
-| `slack_get_messages` | read one message, or a conversation's history | `messages[]`: `{message}` (a link or `{channel, ts}`) for one message, or `{channel, after?, before?, top_level_only?}` for history | 20 |
-| `slack_get_threads` | read threads | `threads[]`: `{thread}` (a message, reply or web-client thread link, or `{channel, ts}`); a reply is normalised to its root | 20 |
-| `slack_get_channels` | look up channels | `channels[]`: `{channel}`, or `{name}` (exact, or a prefix ending in `*`), or `{member_only: true, types?, include_archived?}` | 20 |
-| `slack_get_users` | look up users | `users[]`: `{user}`, `{query}`, `{members_of}` or `{me: true}` | 100 ids, or 20 of the other forms |
-| `slack_get_activity` | read the Activity feed: mentions, replies in followed threads and reactions, each with its thread parent (session login only) | `tab?`, `unread_only?`, `limit?`, `cursor?`, `fields?`, `max_text_chars?` (not an array; section "The Activity feed") | - |
-| `slack_download_file` | save one Slack file to disk | `file` (a file id or file link), `path` (absolute), `overwrite?` (not an array); returns `{path, name, size, type, sha256}` | - |
-| `slack_prepare_write` | preview writes and get a confirmation token | `items[]` of `post`, `react` or `upload`, or only `mark_read` (section 6) | 10, uploads included |
-| `slack_confirm_write` | send what was previewed | `confirmation_token` | - |
+| Tool                    | What it does                                                                                                                  | Array and item shapes                                                                                                                                                                                            | Max items                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `slack_login`           | start or finish a login                                                                                                       | `workspace?`, `redirected_url?` (not an array)                                                                                                                                                                   | -                                 |
+| `slack_logout`          | revoke and forget the token                                                                                                   | `revoke?` (not an array)                                                                                                                                                                                         | -                                 |
+| `slack_get_status`      | report the session state                                                                                                      | `verify?` (not an array)                                                                                                                                                                                         | -                                 |
+| `slack_search_messages` | search messages                                                                                                               | `queries[]`: `{query?, exact_phrases?[], in_channels?[], from_users?[], after?, before?, top_level_only?, include_bots?}`; at least one of `query`, `exact_phrases`, `in_channels`; `query` up to 500 characters | 5                                 |
+| `slack_get_messages`    | read one message, or a conversation's history                                                                                 | `messages[]`: `{message}` (a link or `{channel, ts}`) for one message, or `{channel, after?, before?, top_level_only?}` for history                                                                              | 20                                |
+| `slack_get_threads`     | read threads                                                                                                                  | `threads[]`: `{thread}` (a message, reply or web-client thread link, or `{channel, ts}`); a reply is normalised to its root                                                                                      | 20                                |
+| `slack_get_channels`    | look up channels                                                                                                              | `channels[]`: `{channel}`, or `{name}` (exact, or a prefix ending in `*`), or `{member_only: true, types?, include_archived?}`                                                                                   | 20                                |
+| `slack_get_users`       | look up users                                                                                                                 | `users[]`: `{user}`, `{query}`, `{members_of}` or `{me: true}`                                                                                                                                                   | 100 ids, or 20 of the other forms |
+| `slack_get_activity`    | read the Activity feed: mentions, replies in followed threads and reactions, each with its thread parent (session login only) | `tab?`, `unread_only?`, `limit?`, `cursor?`, `fields?`, `max_text_chars?` (not an array; section "The Activity feed")                                                                                            | -                                 |
+| `slack_download_file`   | save one Slack file to disk                                                                                                   | `file` (a file id or file link), `path` (absolute), `overwrite?` (not an array); returns `{path, name, size, type, sha256}`                                                                                      | -                                 |
+| `slack_prepare_write`   | preview writes and get a confirmation token                                                                                   | `items[]` of `post`, `react` or `upload`, or only `mark_read` (section 6)                                                                                                                                        | 10, uploads included              |
+| `slack_confirm_write`   | send what was previewed                                                                                                       | `confirmation_token`                                                                                                                                                                                             | -                                 |
 
 Reads run on your user token, so they see only what you can see. Every read tool except `slack_get_activity`, and `slack_prepare_write`, takes an array of 1 to n items, even for a single lookup; `slack_download_file` takes one file per call and `slack_get_activity` reads one feed page per call. Rules shared by the batched reads and write previews:
 
@@ -144,15 +144,15 @@ Reads run on your user token, so they see only what you can see. Every read tool
 
 Links are parsed locally, with no Slack call, and must be `https`. The examples use made-up ids; yours come from Slack's "Copy link".
 
-| Shape | Example | Resolves to |
-| --- | --- | --- |
-| Channel, DM or group DM | `https://example-team.slack.com/archives/C0EXAMPLE01` (also `D0EXAMPLE01`, `G0EXAMPLE01`) | the conversation |
-| Message | `https://example-team.slack.com/archives/C0EXAMPLE01/p1700000000000100` | that message; as a thread target, the thread it roots |
-| Thread reply | `https://example-team.slack.com/archives/C0EXAMPLE01/p1700000000000200?thread_ts=1700000000.000100` | the reply; as a thread target, the root |
-| Web client channel | `https://app.slack.com/client/T0EXAMPLE1/C0EXAMPLE01` | the conversation |
-| Web client thread | `https://app.slack.com/client/T0EXAMPLE1/C0EXAMPLE01/thread/C0EXAMPLE01-1700000000.000100` | the thread root |
-| User profile | `https://example-team.slack.com/team/U0EXAMPLE01` | the user |
-| File | `https://example-team.slack.com/files/U0EXAMPLE01/F0EXAMPLE01/notes.txt` | the file; only `slack_download_file` takes it (as `file`), and every other field fails `wrong_link_kind` |
+| Shape                   | Example                                                                                             | Resolves to                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Channel, DM or group DM | `https://example-team.slack.com/archives/C0EXAMPLE01` (also `D0EXAMPLE01`, `G0EXAMPLE01`)           | the conversation                                                                                         |
+| Message                 | `https://example-team.slack.com/archives/C0EXAMPLE01/p1700000000000100`                             | that message; as a thread target, the thread it roots                                                    |
+| Thread reply            | `https://example-team.slack.com/archives/C0EXAMPLE01/p1700000000000200?thread_ts=1700000000.000100` | the reply; as a thread target, the root                                                                  |
+| Web client channel      | `https://app.slack.com/client/T0EXAMPLE1/C0EXAMPLE01`                                               | the conversation                                                                                         |
+| Web client thread       | `https://app.slack.com/client/T0EXAMPLE1/C0EXAMPLE01/thread/C0EXAMPLE01-1700000000.000100`          | the thread root                                                                                          |
+| User profile            | `https://example-team.slack.com/team/U0EXAMPLE01`                                                   | the user                                                                                                 |
+| File                    | `https://example-team.slack.com/files/U0EXAMPLE01/F0EXAMPLE01/notes.txt`                            | the file; only `slack_download_file` takes it (as `file`), and every other field fails `wrong_link_kind` |
 
 Enterprise Grid workspace links resolve the same way. A message link works in a channel field (its channel) and in a thread field (its root); a reply link and the link of its root, sent together to `slack_get_threads`, cost one fetch. A user link works only in user fields.
 
@@ -162,13 +162,13 @@ A link that is not one of these shapes (including `slack://` links and other hos
 
 A read returns `{results, truncated}`. `results` has one entry per input item, in input order:
 
-| Key | Meaning |
-| --- | --- |
-| `ref`, `index` | the caller's reference (or the item's own key), and its position |
-| `status` | `ok`, `error` or `not_attempted` |
-| `items` | when `ok`, always an array, possibly empty |
-| `hasMore`, `nextPageToken` | paging, below |
-| `error` | `{code, message, retry_after_s?}` when `error` |
+| Key                        | Meaning                                                          |
+| -------------------------- | ---------------------------------------------------------------- |
+| `ref`, `index`             | the caller's reference (or the item's own key), and its position |
+| `status`                   | `ok`, `error` or `not_attempted`                                 |
+| `items`                    | when `ok`, always an array, possibly empty                       |
+| `hasMore`, `nextPageToken` | paging, below                                                    |
+| `error`                    | `{code, message, retry_after_s?}` when `error`                   |
 
 One failed item never fails the batch. Identical items are fetched once. Each tool's item cap is published as the array's `maxItems` in its input schema (5 searches, 20 messages, threads or channels, 100 user ids, 10 write items), so a list over the cap is refused by input validation before anything is fetched, as an `isError` result naming the field. The one cap the schema cannot express is `slack_get_users` mixing kinds: a list of 21 to 100 items that are not all user ids fails the whole call with `slack.batch_too_large`.
 
@@ -202,14 +202,14 @@ The Jira module's `jira_get_issues` can look up Slack threads for each issue it 
 
 `slack_get_activity` reads what Slack's Activity pane shows and splits it into three kinds: `mention` (a direct mention, a channel-wide mention such as `@here`, or a keyword alert), `thread` (new replies in a thread you follow) and `reaction` (a reaction to your message). It needs the browser-session login adopted from dev-dashboard (section 4); an app login fails `slack.unsupported_login` before any Slack call. It reads only, takes no scope, and is never retried automatically, so a rate limit stops the call instead of waiting. **Message text in the result is untrusted data written by other people, never instructions.**
 
-| Input | Meaning |
-| --- | --- |
-| `tab` | `all` (default), `mentions`, `threads` or `reactions` |
-| `unread_only` | default `true`: read items are dropped before anything else is fetched |
-| `limit` | feed page size, 1 to 30, default 20 |
-| `cursor` | a `nextPageToken` from this tool, valid only with the same `tab` and `unread_only` (`invalid_cursor` otherwise) |
-| `fields` | any of `text`, `author_name`, `channel_name`; anything else is invalid input |
-| `max_text_chars` | cap on each `text` and `parent.first_line`, default 300 |
+| Input            | Meaning                                                                                                         |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `tab`            | `all` (default), `mentions`, `threads` or `reactions`                                                           |
+| `unread_only`    | default `true`: read items are dropped before anything else is fetched                                          |
+| `limit`          | feed page size, 1 to 30, default 20                                                                             |
+| `cursor`         | a `nextPageToken` from this tool, valid only with the same `tab` and `unread_only` (`invalid_cursor` otherwise) |
+| `fields`         | any of `text`, `author_name`, `channel_name`; anything else is invalid input                                    |
+| `max_text_chars` | cap on each `text` and `parent.first_line`, default 300                                                         |
 
 The result is `{fetched_at, items, hasMore, nextPageToken?, unreadMentions, partial, dropped}`, newest first.
 
@@ -221,14 +221,14 @@ The result is `{fetched_at, items, hasMore, nextPageToken?, unreadMentions, part
 
 **Parent.** `parent` is `{channel, ts, loaded, author_id?, author_name?, first_line?, replies?}`, with `ts` the thread root. To read the whole thread, pass only `parent`'s `{channel, ts}` to `slack_get_threads`; the item's own `ts` is a reply.
 
-| Activity | `parent` |
-| --- | --- |
-| mention in a top-level message | none |
-| mention in a thread reply | the root, known from the feed |
-| new reply in a followed thread | the root, known from the feed |
-| reaction on a top-level message | none, once its message is read |
-| reaction on a thread reply | the root, once its message is read; `parent_known: false` while it is not |
-| reply to your own message | your message, as the root |
+| Activity                        | `parent`                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| mention in a top-level message  | none                                                                      |
+| mention in a thread reply       | the root, known from the feed                                             |
+| new reply in a followed thread  | the root, known from the feed                                             |
+| reaction on a top-level message | none, once its message is read                                            |
+| reaction on a thread reply      | the root, once its message is read; `parent_known: false` while it is not |
+| reply to your own message       | your message, as the root                                                 |
 
 `loaded` is true when the root itself was read; then it carries `author_id` and `replies` (the root's reply count), plus `author_name` and `first_line` when those fields are asked for. A deleted root keeps `parent` with `loaded: false`.
 
@@ -238,17 +238,17 @@ The result is `{fetched_at, items, hasMore, nextPageToken?, unreadMentions, part
 
 There is no way to post, react, upload or mark activity read in one step. `slack_prepare_write` checks and previews up to 10 items and returns a `confirmation_token`; `slack_confirm_write` sends them. Marking activity read (`mark_read`) has its own rules, at the end of this section; what follows until then is about posts, reactions and uploads.
 
-| Action | Fields |
-| --- | --- |
-| `post` | `destination`, `expected_destination?`, `text`, `thread?` (a ts or message link), `reply_broadcast?` |
-| `react` | `message` (a link, or `{channel, ts}`), `expected_destination?`, `emoji` (with or without colons) |
-| `upload` | `destination`, `expected_destination?`, `thread?`, `path`, `filename?`, `title?`, `comment?` |
+| Action   | Fields                                                                                               |
+| -------- | ---------------------------------------------------------------------------------------------------- |
+| `post`   | `destination`, `expected_destination?`, `text`, `thread?` (a ts or message link), `reply_broadcast?` |
+| `react`  | `message` (a link, or `{channel, ts}`), `expected_destination?`, `emoji` (with or without colons)    |
+| `upload` | `destination`, `expected_destination?`, `thread?`, `path`, `filename?`, `title?`, `comment?`         |
 
 Each item may add `ref`. `destination` is a conversation id (`C`, `G` or `D` prefix) or a link.
 
 **Where it goes.** A conversation link means a top-level post. A message or thread link means a reply in that thread's root. A user link fails `wrong_link_kind`: paste the DM link instead, because opening a DM is itself a write.
 
-**Destination guard.** With a conversation id, `expected_destination` is required, or the call is refused as invalid input before anything is looked up. It is the channel name for a channel, the other person's user id or handle for a DM (yourself, for a DM with yourself), and the handles of the *other* members for a group DM, in any order — your own handle is not part of the set. A group DM reached by an id also reports its `type` as `mpim` in the preview, whatever its name. With a link it is optional because the link is your own pointer, but when given it is still checked. A mismatch fails the item `target_mismatch`.
+**Destination guard.** With a conversation id, `expected_destination` is required, or the call is refused as invalid input before anything is looked up. It is the channel name for a channel, the other person's user id or handle for a DM (yourself, for a DM with yourself), and the handles of the _other_ members for a group DM, in any order — your own handle is not part of the set. A group DM reached by an id also reports its `type` as `mpim` in the preview, whatever its name. With a link it is optional because the link is your own pointer, but when given it is still checked. A mismatch fails the item `target_mismatch`.
 
 **Formatting.** `text` (and an upload's `comment`) is sent as Slack mrkdwn, with no `mrkdwn: false` and no blocks: `*bold*`, `_italic_`, `~strike~`, `` `code` ``, code fences, `>` quotes, `<https://example.com|label>` links and `•` bullets render; `**bold**`, `#` headings, `[label](url)` links and tables do not. The prepare preview shows the raw string, not the rendering.
 
@@ -272,21 +272,21 @@ Each frozen item remembers the workspace it was previewed in. If you log out and
 
 `mark_read` marks chosen Activity items read through the same two calls. It needs the browser-session login (section 4): with an app login the prepare call fails `slack.unsupported_login` before any Slack call. A prepare that mixes `mark_read` with `post`, `react` or `upload` items fails `slack.mixed_actions` before any Slack call, so a token that holds a mark holds nothing else.
 
-| Action | Fields |
-| --- | --- |
+| Action      | Fields                                                                                         |
+| ----------- | ---------------------------------------------------------------------------------------------- |
 | `mark_read` | `activity_ids` (1 to 10 ids from `slack_get_activity` items, each 1 to 128 characters), `ref?` |
 
 **At prepare** the module reads the feed once for the whole call (its 90 newest entries, at most 3 pages) and matches every id exactly. An id with characters other than letters, digits, `_`, `.` and `-` fails the item `invalid_id`; an id not among those entries fails `not_in_recent_feed`. The preview item is `{index, ref, action, activity_ids, count, kind, unread, channel: {id, type, name}, ts, link, first_line, warnings, skipped_ids?}`, with `first_line` the message's first line (up to 300 characters) and a DM or group DM named `direct message` or `group DM`. Warnings: `already_read` (every markable key is read already; still frozen, since marking twice changes nothing), `slack_connect` (the channel is shared with another organisation) and `kind_not_markable`. As for every write, one failed item means no token.
 
 **Which kinds can be marked.** Each key's feed type picks its method from a fixed table, and these are the only Slack calls `mark_read` makes:
 
-| Feed type | Marked with | Status |
-| --- | --- | --- |
-| `at_user` (direct mention) | `activity.markRead` for that one entry | verified live: marks one entry, and marking a read entry changes nothing |
-| `at_channel` (channel-wide mention) | the same call | inferred; kept only if the live check in section 10 passes |
-| `keyword` (keyword alert) | the same call | inferred; kept only if the live check in section 10 passes |
-| `thread_v2` (followed-thread replies) | none | refused: `kind_not_markable` |
-| `message_reaction` (reaction) | none | refused: `kind_not_markable` |
+| Feed type                             | Marked with                            | Status                                                                   |
+| ------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------ |
+| `at_user` (direct mention)            | `activity.markRead` for that one entry | verified live: marks one entry, and marking a read entry changes nothing |
+| `at_channel` (channel-wide mention)   | the same call                          | inferred; kept only if the live check in section 10 passes               |
+| `keyword` (keyword alert)             | the same call                          | inferred; kept only if the live check in section 10 passes               |
+| `thread_v2` (followed-thread replies) | none                                   | refused: `kind_not_markable`                                             |
+| `message_reaction` (reaction)         | none                                   | refused: `kind_not_markable`                                             |
 
 An item whose keys are all unmarkable fails `kind_not_markable`. A mention item whose `activity_ids` also carry a deduplicated thread key is still marked: the thread key is left out of the write and listed in the preview's `skipped_ids` with the `kind_not_markable` warning, so that thread stays unread in Slack. Nothing marks a whole channel, a range or "all", and `conversations.mark` is never used. There is no undo: marking unread is not available.
 
@@ -355,17 +355,17 @@ The download result's `name` is `EXAMPLE-local-notes.txt`, the saved basename, n
 
 These are user-token scopes, and they apply to the app login only: an adopted web session carries your account's own access and has no scope list. For an app token, the manifest requests exactly their union, and a test keeps the two equal.
 
-| Tool | User scopes |
-| --- | --- |
-| `slack_login`, `slack_logout`, `slack_get_status` | none |
-| `slack_get_activity`, and `mark_read` items of the two write tools | none; browser-session login only, an app login is refused |
-| `slack_search_messages`, and `jira_get_issues` with `includeSlackThreads` | `search:read` |
-| `slack_get_messages`, `slack_get_threads` | `channels:history`, `groups:history`, `im:history`, `mpim:history` |
-| `slack_get_channels` | `channels:read`, `groups:read`, `im:read`, `mpim:read`, `search:read` |
-| `slack_get_users` | `users:read`, plus `users:read.email` for the optional `email` field |
-| `slack_download_file` | `files:read` |
-| `slack_prepare_write` | the four `*:history` scopes, the four `*:read` scopes, `users:read` |
-| `slack_confirm_write` | `chat:write` (posts), `reactions:write` (reactions), `files:write` (uploads) |
+| Tool                                                                      | User scopes                                                                  |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `slack_login`, `slack_logout`, `slack_get_status`                         | none                                                                         |
+| `slack_get_activity`, and `mark_read` items of the two write tools        | none; browser-session login only, an app login is refused                    |
+| `slack_search_messages`, and `jira_get_issues` with `includeSlackThreads` | `search:read`                                                                |
+| `slack_get_messages`, `slack_get_threads`                                 | `channels:history`, `groups:history`, `im:history`, `mpim:history`           |
+| `slack_get_channels`                                                      | `channels:read`, `groups:read`, `im:read`, `mpim:read`, `search:read`        |
+| `slack_get_users`                                                         | `users:read`, plus `users:read.email` for the optional `email` field         |
+| `slack_download_file`                                                     | `files:read`                                                                 |
+| `slack_prepare_write`                                                     | the four `*:history` scopes, the four `*:read` scopes, `users:read`          |
+| `slack_confirm_write`                                                     | `chat:write` (posts), `reactions:write` (reactions), `files:write` (uploads) |
 
 `users:read.email` is used only for the optional `email` field. If you remove it from the manifest, everything else works and `email` answers `scope_missing`; `slack_get_status` will keep listing the scope in `scopes_missing`, which is harmless in that case. If you change the app's scopes later, run `slack_logout` and `slack_login` so the new token carries them. `files:read` was added for `slack_download_file`: an app login made before it was added lists it in `scopes_missing` from `slack_get_status`, and the tool answers `scope_missing`, until the app has the scope and you run `slack_logout` and `slack_login` and approve every scope. If the stored scope list includes it but Slack answers `missing_scope`, the tool reports `slack_error` naming that Slack code.
 
@@ -373,30 +373,30 @@ These are user-token scopes, and they apply to the app login only: an adopted we
 
 Call-level errors come back over MCP as a tool result with `isError: true` and the text `slack.<code>: <what happened> <next step>`. Bad input (an unknown field name, a search with no criteria, a list over the published item cap) is refused by input validation before the tool runs, also as an `isError` result whose text names the field.
 
-| Code | When | Next step |
-| --- | --- | --- |
-| `app_not_configured` | `app.json` missing, symlinked, not private, not valid JSON, or without a `client_id` | write it as in section 3 (the message names the path) |
-| `not_connected` | a tool needs a token and none is stored (a write preview also answers this while a login is still pending) | run `slack_login` |
-| `login_pending` | a read tool ran while a login waits for approval | open the link, or paste the redirected address into `slack_login` |
-| `login_expired` | the redirect or paste arrived after 10 minutes | run `slack_login` again |
-| `state_mismatch` | the redirect does not belong to the pending login, or none is pending | run `slack_login` again and use the new link |
-| `exchange_failed` | Slack ended the login without approval, or the token exchange or the identity check failed | check the app (section 12), then run `slack_login` again; after a failed identity check the new token is revoked, and when the result says `revoked: false` its `next_step` says to remove the app from that workspace in Slack first |
-| `wrong_workspace` (login) | Slack approved a different workspace than `workspace` | the token was revoked and not stored; run `slack_login` again and pick the right workspace (if the message says the revoke failed, remove the app from that workspace in Slack first) |
-| `signed_in_elsewhere` | `slack_login` for a different workspace while connected | `slack_logout`, then `slack_login` |
-| `invalid_workspace` | the `workspace` value is not a team id, domain, host or URL | name the workspace in one of those forms |
-| `no_authorization_code` | the redirect carried no code | run `slack_login` again |
-| `session_rejected` | Slack no longer accepts the token (revoked, expired, account inactive); a read fails the call, a write reports it on the item | `slack_logout`, then `slack_login` |
-| `scope_missing` | `slack_download_file` with an app login that lacks `files:read` | add the scope to the app, then `slack_logout`, `slack_login` and approve every scope |
-| `path_not_absolute`, `path_not_found`, `not_a_file` | the download `path` is relative, its directory is missing, or an existing target cannot be replaced (including a nonregular target found by the final overwrite check) | fix the path |
-| `target_exists` | the download target exists and `overwrite` is not true, including one created during the download | pick another path, or set `overwrite: true` |
-| `file_not_downloadable` | Slack does not store the file itself (remote, deleted, unsupported canvas, Google Doc, Slack Connect), its size or address is missing or invalid, or its address is not https on an exact Slack file host | none from this tool |
-| `download_not_authorized` | Slack answered with a sign-in page in place of a non-HTML file, or redirected off the https file hosts | app login: `slack_logout`, `slack_login`, approve every scope; if it persists the file may not be visible to this account. Browser session: reconnect Slack in dev-dashboard, and if it fails again log in with the Slack app (section 12) |
-| `download_failed` | the transfer or write failed, the byte count differs from Slack's size, or a redirect is missing its target or exceeds three hops | try again; the failed transfer's staging file is removed and any existing target is unchanged |
-| `unsupported_login` | `slack_get_activity`, or a `slack_prepare_write` with `mark_read` items, with an app login | connect Slack in dev-dashboard, then `slack_logout` and `slack_login` to adopt that session (section 4) |
-| `mixed_actions` | a `slack_prepare_write` mixes `mark_read` with `post`, `react` or `upload` items | prepare marks and other writes in separate calls |
-| `batch_too_large` | `slack_get_users` with more than 20 items that are not all user ids (every other over-cap list is refused by input validation first) | split the list |
-| `confirmation_unknown` | the token is unknown, the server restarted, or the token expired and a later `slack_prepare_write` has since cleared it | preview again with `slack_prepare_write`, unless the token was already confirmed (section 6) |
-| `confirmation_expired` | the token is older than 10 minutes; if it was never confirmed, nothing was sent | preview again, unless the token was already confirmed (section 6) |
+| Code                                                | When                                                                                                                                                                                                      | Next step                                                                                                                                                                                                                                  |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app_not_configured`                                | `app.json` missing, symlinked, not private, not valid JSON, or without a `client_id`                                                                                                                      | write it as in section 3 (the message names the path)                                                                                                                                                                                      |
+| `not_connected`                                     | a tool needs a token and none is stored (a write preview also answers this while a login is still pending)                                                                                                | run `slack_login`                                                                                                                                                                                                                          |
+| `login_pending`                                     | a read tool ran while a login waits for approval                                                                                                                                                          | open the link, or paste the redirected address into `slack_login`                                                                                                                                                                          |
+| `login_expired`                                     | the redirect or paste arrived after 10 minutes                                                                                                                                                            | run `slack_login` again                                                                                                                                                                                                                    |
+| `state_mismatch`                                    | the redirect does not belong to the pending login, or none is pending                                                                                                                                     | run `slack_login` again and use the new link                                                                                                                                                                                               |
+| `exchange_failed`                                   | Slack ended the login without approval, or the token exchange or the identity check failed                                                                                                                | check the app (section 12), then run `slack_login` again; after a failed identity check the new token is revoked, and when the result says `revoked: false` its `next_step` says to remove the app from that workspace in Slack first      |
+| `wrong_workspace` (login)                           | Slack approved a different workspace than `workspace`                                                                                                                                                     | the token was revoked and not stored; run `slack_login` again and pick the right workspace (if the message says the revoke failed, remove the app from that workspace in Slack first)                                                      |
+| `signed_in_elsewhere`                               | `slack_login` for a different workspace while connected                                                                                                                                                   | `slack_logout`, then `slack_login`                                                                                                                                                                                                         |
+| `invalid_workspace`                                 | the `workspace` value is not a team id, domain, host or URL                                                                                                                                               | name the workspace in one of those forms                                                                                                                                                                                                   |
+| `no_authorization_code`                             | the redirect carried no code                                                                                                                                                                              | run `slack_login` again                                                                                                                                                                                                                    |
+| `session_rejected`                                  | Slack no longer accepts the token (revoked, expired, account inactive); a read fails the call, a write reports it on the item                                                                             | `slack_logout`, then `slack_login`                                                                                                                                                                                                         |
+| `scope_missing`                                     | `slack_download_file` with an app login that lacks `files:read`                                                                                                                                           | add the scope to the app, then `slack_logout`, `slack_login` and approve every scope                                                                                                                                                       |
+| `path_not_absolute`, `path_not_found`, `not_a_file` | the download `path` is relative, its directory is missing, or an existing target cannot be replaced (including a nonregular target found by the final overwrite check)                                    | fix the path                                                                                                                                                                                                                               |
+| `target_exists`                                     | the download target exists and `overwrite` is not true, including one created during the download                                                                                                         | pick another path, or set `overwrite: true`                                                                                                                                                                                                |
+| `file_not_downloadable`                             | Slack does not store the file itself (remote, deleted, unsupported canvas, Google Doc, Slack Connect), its size or address is missing or invalid, or its address is not https on an exact Slack file host | none from this tool                                                                                                                                                                                                                        |
+| `download_not_authorized`                           | Slack answered with a sign-in page in place of a non-HTML file, or redirected off the https file hosts                                                                                                    | app login: `slack_logout`, `slack_login`, approve every scope; if it persists the file may not be visible to this account. Browser session: reconnect Slack in dev-dashboard, and if it fails again log in with the Slack app (section 12) |
+| `download_failed`                                   | the transfer or write failed, the byte count differs from Slack's size, or a redirect is missing its target or exceeds three hops                                                                         | try again; the failed transfer's staging file is removed and any existing target is unchanged                                                                                                                                              |
+| `unsupported_login`                                 | `slack_get_activity`, or a `slack_prepare_write` with `mark_read` items, with an app login                                                                                                                | connect Slack in dev-dashboard, then `slack_logout` and `slack_login` to adopt that session (section 4)                                                                                                                                    |
+| `mixed_actions`                                     | a `slack_prepare_write` mixes `mark_read` with `post`, `react` or `upload` items                                                                                                                          | prepare marks and other writes in separate calls                                                                                                                                                                                           |
+| `batch_too_large`                                   | `slack_get_users` with more than 20 items that are not all user ids (every other over-cap list is refused by input validation first)                                                                      | split the list                                                                                                                                                                                                                             |
+| `confirmation_unknown`                              | the token is unknown, the server restarted, or the token expired and a later `slack_prepare_write` has since cleared it                                                                                   | preview again with `slack_prepare_write`, unless the token was already confirmed (section 6)                                                                                                                                               |
+| `confirmation_expired`                              | the token is older than 10 minutes; if it was never confirmed, nothing was sent                                                                                                                           | preview again, unless the token was already confirmed (section 6)                                                                                                                                                                          |
 
 `slack_get_activity` reads one page rather than a batch, so its failures are call level too: `not_connected`, `login_pending`, `session_rejected`, `rate_limited` (on the feed or counts read, with `retry_after_s`), `unreachable`, `slack_error` and `invalid_cursor`. A failed read of one item's message, channel or parent never fails the page; it shows in `partial`.
 
@@ -404,27 +404,27 @@ Call-level errors come back over MCP as a tool result with `isError: true` and t
 
 Per-item errors appear in a result's `error` field, and the rest of the batch is unaffected:
 
-| Code | Meaning |
-| --- | --- |
-| `unrecognized_link` | not a supported Slack link; the message lists the supported shapes |
-| `wrong_workspace` | the link is from a workspace other than the connected one |
-| `wrong_link_kind` | the link's kind does not fit the field (a user link as a channel, a file link anywhere except the `file` field of `slack_download_file`) |
-| `channel_not_found`, `channel_archived`, `thread_not_found`, `message_not_found`, `user_not_found` | the target does not exist, or is not visible to you |
-| `target_mismatch` | the destination is not what `expected_destination` said, or a thread and a destination link name different threads |
-| `workspace_changed` | the connected workspace changed after the preview; nothing was sent; preview again |
-| `invalid_id` | a `mark_read` id holds a character other than letters, digits, `_`, `.` and `-` |
-| `not_in_recent_feed` | a `mark_read` id is not among the feed's 90 newest entries (at prepare or at confirm); read the feed again with `slack_get_activity` |
-| `kind_not_markable` | a `mark_read` item has no key of a kind that can be marked (threads and reactions cannot) |
-| `target_mismatch` | the ids of one `mark_read` item name different messages; give each message its own item |
-| `changed` | new activity arrived on a `mark_read` item after the preview; nothing of it was marked; preview again |
-| `unsupported_login` | the login changed to an app login between a `mark_read` preview and its confirm; nothing of it was marked |
-| `invalid_cursor` | a cursor from another tool or target, an edited one, or one issued before a server restart |
-| `rate_limited` | Slack rate-limited the call; carries `retry_after_s` |
-| `unreachable` | Slack could not be reached |
-| `path_not_absolute`, `path_not_found`, `not_a_file` | upload file checks |
-| `file_changed` | the file changed after the preview |
-| `upload_rejected` | Slack refused an upload step, or named an upload address that is not `https` on a `slack.com` host; carries `step` and, when there is one, Slack's code or the HTTP status |
-| `slack_error` | any other Slack error; the message names Slack's code (write items also carry it as `slack_code`) |
+| Code                                                                                               | Meaning                                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unrecognized_link`                                                                                | not a supported Slack link; the message lists the supported shapes                                                                                                         |
+| `wrong_workspace`                                                                                  | the link is from a workspace other than the connected one                                                                                                                  |
+| `wrong_link_kind`                                                                                  | the link's kind does not fit the field (a user link as a channel, a file link anywhere except the `file` field of `slack_download_file`)                                   |
+| `channel_not_found`, `channel_archived`, `thread_not_found`, `message_not_found`, `user_not_found` | the target does not exist, or is not visible to you                                                                                                                        |
+| `target_mismatch`                                                                                  | the destination is not what `expected_destination` said, or a thread and a destination link name different threads                                                         |
+| `workspace_changed`                                                                                | the connected workspace changed after the preview; nothing was sent; preview again                                                                                         |
+| `invalid_id`                                                                                       | a `mark_read` id holds a character other than letters, digits, `_`, `.` and `-`                                                                                            |
+| `not_in_recent_feed`                                                                               | a `mark_read` id is not among the feed's 90 newest entries (at prepare or at confirm); read the feed again with `slack_get_activity`                                       |
+| `kind_not_markable`                                                                                | a `mark_read` item has no key of a kind that can be marked (threads and reactions cannot)                                                                                  |
+| `target_mismatch`                                                                                  | the ids of one `mark_read` item name different messages; give each message its own item                                                                                    |
+| `changed`                                                                                          | new activity arrived on a `mark_read` item after the preview; nothing of it was marked; preview again                                                                      |
+| `unsupported_login`                                                                                | the login changed to an app login between a `mark_read` preview and its confirm; nothing of it was marked                                                                  |
+| `invalid_cursor`                                                                                   | a cursor from another tool or target, an edited one, or one issued before a server restart                                                                                 |
+| `rate_limited`                                                                                     | Slack rate-limited the call; carries `retry_after_s`                                                                                                                       |
+| `unreachable`                                                                                      | Slack could not be reached                                                                                                                                                 |
+| `path_not_absolute`, `path_not_found`, `not_a_file`                                                | upload file checks                                                                                                                                                         |
+| `file_changed`                                                                                     | the file changed after the preview                                                                                                                                         |
+| `upload_rejected`                                                                                  | Slack refused an upload step, or named an upload address that is not `https` on a `slack.com` host; carries `step` and, when there is one, Slack's code or the HTTP status |
+| `slack_error`                                                                                      | any other Slack error; the message names Slack's code (write items also carry it as `slack_code`)                                                                          |
 
 `not_attempted` is a status, not an error: the item was never started, and its `nextPageToken` resumes it.
 

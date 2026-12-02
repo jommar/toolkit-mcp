@@ -54,7 +54,12 @@ beforeEach(async () => {
     const chunks: Buffer[] = [];
     req.on('data', (chunk: Buffer) => chunks.push(chunk));
     req.on('end', () => {
-      const request = { method: req.method ?? '', url: req.url ?? '', headers: req.headers, body: Buffer.concat(chunks) };
+      const request = {
+        method: req.method ?? '',
+        url: req.url ?? '',
+        headers: req.headers,
+        body: Buffer.concat(chunks),
+      };
       seen.push(request);
       const nth = (perUrl.get(request.url) ?? 0) + 1;
       perUrl.set(request.url, nth);
@@ -76,7 +81,9 @@ function client(): JiraClient {
 
 /** Parses the multipart body the server received, using the boundary from its content type. */
 async function fileParts(request: SeenRequest): Promise<File[]> {
-  const form = await new Response(new Uint8Array(request.body), { headers: { 'content-type': String(request.headers['content-type']) } }).formData();
+  const form = await new Response(new Uint8Array(request.body), {
+    headers: { 'content-type': String(request.headers['content-type']) },
+  }).formData();
   expect([...form.keys()].every((name) => name === 'file')).toBe(true);
   return form.getAll('file') as File[];
 }
@@ -162,7 +169,10 @@ describe('JiraClient.addAttachments over HTTP', () => {
       .addAttachments('PROJ-404', [{ filename: 'shot.png', mimeType: 'image/png', content: PNG_BYTES }])
       .then(
         () => ({ threw: false as const }),
-        (error: { isAxiosError?: boolean; response?: { status?: number; data?: unknown } }) => ({ threw: true as const, error }),
+        (error: { isAxiosError?: boolean; response?: { status?: number; data?: unknown } }) => ({
+          threw: true as const,
+          error,
+        }),
       );
 
     expect(outcome.threw).toBe(true);
@@ -186,7 +196,11 @@ describe('other POSTs still retry after the socket drops', () => {
 });
 
 describe('wiki comments over HTTP', () => {
-  const ack = (id: string) => ({ id, created: '2026-11-30T10:00:00.000+0000', updated: '2026-11-30T10:00:00.000+0000' });
+  const ack = (id: string) => ({
+    id,
+    created: '2026-11-30T10:00:00.000+0000',
+    updated: '2026-11-30T10:00:00.000+0000',
+  });
 
   /** The parsed JSON body: an object whose only key is `body`, holding the exact string sent. */
   const expectStringBody = (request: SeenRequest, body: string) => {

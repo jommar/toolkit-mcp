@@ -83,14 +83,29 @@ describe('Module Registry', () => {
 // ---------------------------------------------------------------------------
 
 /** Read-only: never destructive, idempotent, open world unless the tool calls no outside service. */
-const READ_ONLY: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+const READ_ONLY: ToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+};
 const READ_ONLY_LOCAL: ToolAnnotations = { ...READ_ONLY, openWorldHint: false };
 /** Write, additive (table B). */
-const WRITE: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
+const WRITE: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: true,
+};
 /** Write, idempotent (table B). */
 const WRITE_IDEMPOTENT: ToolAnnotations = { ...WRITE, idempotentHint: true };
 /** Destructive, idempotent (table C: overwrite in place, delete or revoke). */
-const DESTRUCTIVE_IDEMPOTENT: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true };
+const DESTRUCTIVE_IDEMPOTENT: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: true,
+  openWorldHint: true,
+};
 /** Destructive, not idempotent (table C: new version per call, irreversible). */
 const DESTRUCTIVE: ToolAnnotations = { ...DESTRUCTIVE_IDEMPOTENT, idempotentHint: false };
 
@@ -197,7 +212,8 @@ const EXPECTED_ANNOTATIONS: Record<string, ToolAnnotations> = {
 async function healthDescriptor(): Promise<ToolDescriptor | undefined> {
   const health = await import('../mcp-health.js');
   return Object.values(health).find(
-    (value): value is ToolDescriptor => !!value && typeof value === 'object' && (value as ToolDescriptor).name === 'mcp_get_health',
+    (value): value is ToolDescriptor =>
+      !!value && typeof value === 'object' && (value as ToolDescriptor).name === 'mcp_get_health',
   );
 }
 
@@ -229,7 +245,9 @@ describe('tool annotations', () => {
     const mismatches = (await descriptors())
       .filter((d) => d.name in EXPECTED_ANNOTATIONS)
       .filter((d) => JSON.stringify(sortKeys(d.annotations)) !== JSON.stringify(sortKeys(EXPECTED_ANNOTATIONS[d.name])))
-      .map((d) => `${d.name}: got ${JSON.stringify(d.annotations)}, want ${JSON.stringify(EXPECTED_ANNOTATIONS[d.name])}`);
+      .map(
+        (d) => `${d.name}: got ${JSON.stringify(d.annotations)}, want ${JSON.stringify(EXPECTED_ANNOTATIONS[d.name])}`,
+      );
     expect(mismatches).toEqual([]);
   });
 

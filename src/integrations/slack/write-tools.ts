@@ -2,7 +2,12 @@ import { stat } from 'node:fs/promises';
 import os from 'node:os';
 import { ProtocolErrorCode, ProtocolError } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { conversationSummary, readFeedPages, type FeedEntry, type FeedPage } from '../../services/slack/activity-feed.js';
+import {
+  conversationSummary,
+  readFeedPages,
+  type FeedEntry,
+  type FeedPage,
+} from '../../services/slack/activity-feed.js';
 import { describeFailure } from '../../services/slack/batch-runner.js';
 import { readToken, slackPaths, type TokenRecord } from '../../services/slack/credential-store.js';
 import { matchesWorkspace, resolveLink, type ResolvedLink } from '../../services/slack/link-resolver.js';
@@ -51,7 +56,13 @@ const postItemSchema = z.object({
   ref: refField,
   destination: destinationField,
   expected_destination: expectedDestinationField,
-  text: z.string().min(1).max(40_000).describe('Message text in Slack mrkdwn (*bold*, _italic_, `code`, <url|label>, "•" bullets; not **bold**, # headings or [x](url)), sent with link_names off.'),
+  text: z
+    .string()
+    .min(1)
+    .max(40_000)
+    .describe(
+      'Message text in Slack mrkdwn (*bold*, _italic_, `code`, <url|label>, "•" bullets; not **bold**, # headings or [x](url)), sent with link_names off.',
+    ),
   thread: threadField,
   reply_broadcast: z.boolean().optional().describe('Also show a thread reply in the channel.'),
 });
@@ -96,7 +107,11 @@ const writeItemSchema = z
   .describe('One write, sent only after its preview is confirmed. Every item may add ref and expected_destination.');
 
 export const slackPrepareWriteSchema = z.object({
-  items: z.array(writeItemSchema).min(1).max(MAX_WRITE_ITEMS).describe('1 to 10 write items, all sent under one confirmation token.'),
+  items: z
+    .array(writeItemSchema)
+    .min(1)
+    .max(MAX_WRITE_ITEMS)
+    .describe('1 to 10 write items, all sent under one confirmation token.'),
 });
 
 export const slackConfirmWriteSchema = z.object({
@@ -267,7 +282,10 @@ export const slackPrepareWriteHandler = (context: WriteToolContext) => async (ar
 
   const token = await connectedWorkspace();
   if (marks && !token.cookie) {
-    throw callError('unsupported_login', `Activity items are marked read only through a web session. ${APP_LOGIN_NEXT_STEP}`);
+    throw callError(
+      'unsupported_login',
+      `Activity items are marked read only through a web session. ${APP_LOGIN_NEXT_STEP}`,
+    );
   }
   const scope: PrepareScope = {
     slack: context.slack,
@@ -357,7 +375,9 @@ function createFeedRead(slack: SlackClient): () => Promise<Map<string, FeedEntry
 }
 
 function readRecentFeed(slack: SlackClient): Promise<Map<string, FeedEntry>> {
-  const reader = { activityFeed: async (params: Record<string, unknown>) => (await slack.activityFeed(params)) as FeedPage };
+  const reader = {
+    activityFeed: async (params: Record<string, unknown>) => (await slack.activityFeed(params)) as FeedPage,
+  };
   return readFeedPages(reader, { maxPages: FEED_PAGES_READ });
 }
 
@@ -482,20 +502,21 @@ async function prepareUpload(item: UploadItem, index: number, ref: string, scope
   };
 }
 
-async function prepareMarkRead(
-  item: MarkReadItem,
-  index: number,
-  ref: string,
-  scope: PrepareScope,
-): Promise<Prepared> {
+async function prepareMarkRead(item: MarkReadItem, index: number, ref: string, scope: PrepareScope): Promise<Prepared> {
   if (!item.activity_ids.every((id) => ACTIVITY_ID.test(id))) {
-    throw itemError('invalid_id', 'An activity id holds characters no Slack activity id has. Copy it from slack_get_activity.');
+    throw itemError(
+      'invalid_id',
+      'An activity id holds characters no Slack activity id has. Copy it from slack_get_activity.',
+    );
   }
   const activityIds = [...new Set(item.activity_ids)];
   const feed = await scope.recentFeed();
   const resolved = activityIds.map((id) => feed.get(id));
   if (!resolved.every((entry): entry is FeedEntry => entry !== undefined)) {
-    throw itemError('not_in_recent_feed', 'An activity id is not among the 90 newest Activity items. Read slack_get_activity again.');
+    throw itemError(
+      'not_in_recent_feed',
+      'An activity id is not among the 90 newest Activity items. Read slack_get_activity again.',
+    );
   }
   const [first] = resolved;
   if (resolved.some((entry) => entry.channel !== first.channel || entry.ts !== first.ts)) {
@@ -689,7 +710,10 @@ async function expectationHolds(
 ): Promise<boolean> {
   if (type === 'public_channel' || type === 'private_channel') return stripMarker(expected) === channel.name;
 
-  const wanted = expected.split(/[\s,]+/).map(stripMarker).filter(Boolean);
+  const wanted = expected
+    .split(/[\s,]+/)
+    .map(stripMarker)
+    .filter(Boolean);
   if (type === 'im') {
     const [partner] = participantIds;
     if (!partner) return false;
@@ -800,10 +824,16 @@ async function markRead(
 
 function assertMarkUnchanged(mark: FrozenMark, current: FeedEntry | undefined): void {
   if (!current) {
-    throw itemError('not_in_recent_feed', 'The activity left the 90 newest Activity items, so nothing of it was marked.');
+    throw itemError(
+      'not_in_recent_feed',
+      'The activity left the 90 newest Activity items, so nothing of it was marked.',
+    );
   }
   if (current.feedTs !== mark.feedTs || current.version !== mark.version || current.latestTs !== mark.latestTs) {
-    throw itemError('changed', 'New activity arrived after the preview, so nothing of it was marked. Preview it again.');
+    throw itemError(
+      'changed',
+      'New activity arrived after the preview, so nothing of it was marked. Preview it again.',
+    );
   }
 }
 

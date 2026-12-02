@@ -75,7 +75,9 @@ export interface ConsoleCapture {
 export function captureConsole(): ConsoleCapture {
   const captured: string[] = [];
   const record = (...parts: unknown[]) => {
-    captured.push(parts.map((part) => (typeof part === 'string' ? part : inspect(part, { depth: INSPECT_DEPTH }))).join(' '));
+    captured.push(
+      parts.map((part) => (typeof part === 'string' ? part : inspect(part, { depth: INSPECT_DEPTH }))).join(' '),
+    );
   };
   const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
     vi.spyOn(console, method).mockImplementation(record),
@@ -125,7 +127,11 @@ export function loopbackRequest(port: number, pathWithQuery: string, method = 'G
   });
 }
 
-export async function eventually<T>(read: () => Promise<T>, accept: (value: T) => boolean, timeoutMs = 3000): Promise<T> {
+export async function eventually<T>(
+  read: () => Promise<T>,
+  accept: (value: T) => boolean,
+  timeoutMs = 3000,
+): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   let latest = await read();
   while (!accept(latest) && Date.now() < deadline) {

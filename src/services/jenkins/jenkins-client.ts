@@ -150,16 +150,14 @@ export class JenkinsClient {
     const total = all.length;
     const offset = clamp(opts?.offset ?? 0, 0, total);
     const limit = clamp(opts?.limit ?? 20, 1, 100);
-    const items = all.slice(offset, offset + limit).map(
-      (j): JenkinsJob => ({
-        name: j.name,
-        url: j.url,
-        status: colorToStatus(j.color),
-        color: j.color ?? null,
-        lastBuildNumber: j.lastBuild?.number ?? null,
-        lastResult: j.lastBuild?.result ?? null,
-      }),
-    );
+    const items = all.slice(offset, offset + limit).map((j): JenkinsJob => ({
+      name: j.name,
+      url: j.url,
+      status: colorToStatus(j.color),
+      color: j.color ?? null,
+      lastBuildNumber: j.lastBuild?.number ?? null,
+      lastResult: j.lastBuild?.result ?? null,
+    }));
     const nextOffset = offset + items.length;
     const hasMore = nextOffset < total;
     return { items, total, hasMore, nextOffset: hasMore ? nextOffset : undefined };

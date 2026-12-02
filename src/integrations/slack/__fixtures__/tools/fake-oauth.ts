@@ -118,7 +118,8 @@ export function createFakeOAuth(options: { clock?: FakeClock } = {}) {
       loginsStarted += 1;
       pending = {
         state: 'pending',
-        authorize_url: view.authorize_url ?? 'https://slack.com/oauth/v2/authorize?client_id=CLIENT-ID-FIXTURE&state=state-preset',
+        authorize_url:
+          view.authorize_url ?? 'https://slack.com/oauth/v2/authorize?client_id=CLIENT-ID-FIXTURE&state=state-preset',
         expires_at: view.expires_at ?? new Date(clock.now() + LOGIN_TTL_MS).toISOString(),
         completion: view.completion ?? 'callback',
       };

@@ -90,7 +90,9 @@ describe('resolveLink', () => {
 
     it('resolves a web-client thread link to the root message with the team id', () => {
       expect(
-        resolvedLink(`https://app.slack.com/client/${OTHER_TEAM.team_id}/${CHANNEL_ID}/thread/${CHANNEL_ID}-${ROOT_TS}`),
+        resolvedLink(
+          `https://app.slack.com/client/${OTHER_TEAM.team_id}/${CHANNEL_ID}/thread/${CHANNEL_ID}-${ROOT_TS}`,
+        ),
       ).toMatchObject({
         kind: 'message',
         team_id: OTHER_TEAM.team_id,
@@ -127,7 +129,10 @@ describe('resolveLink', () => {
     ['plain text', 'not a url'],
     ['a foreign host', `https://example.com/archives/${CHANNEL_ID}`],
     ['a custom scheme', `slack://channel?team=${EXAMPLE_TEAM.team_id}&id=${CHANNEL_ID}`],
-    ['a lookalike host that only starts with a Slack domain', `https://example-team.slack.com.attacker.example/archives/${CHANNEL_ID}`],
+    [
+      'a lookalike host that only starts with a Slack domain',
+      `https://example-team.slack.com.attacker.example/archives/${CHANNEL_ID}`,
+    ],
     ['a workspace root with no path', 'https://example-team.slack.com/'],
     ['an archives path with no id', 'https://example-team.slack.com/archives'],
   ])('%s', (_label, input) => {

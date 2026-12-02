@@ -223,9 +223,7 @@ type ChannelTarget =
   | { kind: 'member_only'; types: string; include_archived: boolean };
 
 type UserTarget =
-  | { kind: 'user'; user: string }
-  | { kind: 'query'; query: string }
-  | { kind: 'members'; channel: string };
+  { kind: 'user'; user: string } | { kind: 'query'; query: string } | { kind: 'members'; channel: string };
 
 // The cursor payload's `target` is one of the targets above, serialized; `position` is the upstream page token.
 interface Start {
@@ -291,28 +289,48 @@ export function slackSearchMessagesHandler(ctx: ReadToolContext) {
   return async (args: SearchArgs): Promise<CallToolResult> => {
     const run = readRun(ctx, await connectedTeam(ctx), args, allowedFields(args.fields, MESSAGE_FIELDS));
     const upper = frozenUpper(ctx.now());
-    return jsonResult(await runPlanned(args.queries.map((input) => planSearch(input, run, upper)), run));
+    return jsonResult(
+      await runPlanned(
+        args.queries.map((input) => planSearch(input, run, upper)),
+        run,
+      ),
+    );
   };
 }
 
 export function slackGetMessagesHandler(ctx: ReadToolContext) {
   return async (args: MessagesArgs): Promise<CallToolResult> => {
     const run = readRun(ctx, await connectedTeam(ctx), args, allowedFields(args.fields, MESSAGE_FIELDS));
-    return jsonResult(await runPlanned(args.messages.map((input) => planMessageItem(input, run)), run));
+    return jsonResult(
+      await runPlanned(
+        args.messages.map((input) => planMessageItem(input, run)),
+        run,
+      ),
+    );
   };
 }
 
 export function slackGetThreadsHandler(ctx: ReadToolContext) {
   return async (args: ThreadsArgs): Promise<CallToolResult> => {
     const run = readRun(ctx, await connectedTeam(ctx), args, allowedFields(args.fields, MESSAGE_FIELDS));
-    return jsonResult(await runPlanned(args.threads.map((input) => planThreadItem(input, run)), run));
+    return jsonResult(
+      await runPlanned(
+        args.threads.map((input) => planThreadItem(input, run)),
+        run,
+      ),
+    );
   };
 }
 
 export function slackGetChannelsHandler(ctx: ReadToolContext) {
   return async (args: ChannelsArgs): Promise<CallToolResult> => {
     const run = readRun(ctx, await connectedTeam(ctx), args, []);
-    return jsonResult(await runPlanned(args.channels.map((input) => planChannelItem(input, run)), run));
+    return jsonResult(
+      await runPlanned(
+        args.channels.map((input) => planChannelItem(input, run)),
+        run,
+      ),
+    );
   };
 }
 
@@ -324,7 +342,12 @@ export function slackGetUsersHandler(ctx: ReadToolContext) {
     assertBatchSize(args.users.length, allUserIds ? USER_ID_CAP : USER_OTHER_CAP);
     const fields = allowedFields(args.fields, USER_FIELDS);
     const run = readRun(ctx, await connectedTeam(ctx), args, fields, userIdItems > DIRECT_USER_LOOKUP_LIMIT);
-    return jsonResult(await runPlanned(args.users.map((input) => planUserItem(input, run)), run));
+    return jsonResult(
+      await runPlanned(
+        args.users.map((input) => planUserItem(input, run)),
+        run,
+      ),
+    );
   };
 }
 

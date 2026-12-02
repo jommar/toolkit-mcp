@@ -6,13 +6,7 @@ import type {
   SlackClient,
   SlackResponse,
 } from '../../../../services/slack/slack-client.js';
-import {
-  BOT_ONE,
-  FILE_ONE,
-  MESSAGE_TEXT_MARKER,
-  USER_ME,
-  tsFor,
-} from './ids.js';
+import { BOT_ONE, FILE_ONE, MESSAGE_TEXT_MARKER, USER_ME, tsFor } from './ids.js';
 
 // ---------------------------------------------------------------------------
 // Failures the client port rejects with
@@ -344,11 +338,12 @@ export function createFakeSlack(options: FakeSlackOptions = {}) {
     return { ok: true, ...body };
   }
 
-  const routedTo = (slackMethod: string) => (params: SlackArguments = {}) => callRoute(slackMethod, params);
+  const routedTo =
+    (slackMethod: string) =>
+    (params: SlackArguments = {}) =>
+      callRoute(slackMethod, params);
 
-  const authTest = vi.fn<SlackClient['authTest']>(
-    async () => (await callRoute('auth.test')) as AuthTestResponse,
-  );
+  const authTest = vi.fn<SlackClient['authTest']>(async () => (await callRoute('auth.test')) as AuthTestResponse);
 
   const authRevoke = vi.fn<SlackClient['authRevoke']>(async () => ({ ok: true, revoked: true }));
 

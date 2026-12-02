@@ -127,12 +127,7 @@ async function attempt<I, T>(item: I, exec: (item: I) => Promise<BatchPage<T>>):
   }
 }
 
-function entryFor<T>(
-  index: number,
-  ref: string,
-  outcome: Outcome<T> | undefined,
-  resumeAt: ResumeAt,
-): BatchEntry<T> {
+function entryFor<T>(index: number, ref: string, outcome: Outcome<T> | undefined, resumeAt: ResumeAt): BatchEntry<T> {
   if (outcome === undefined) return notAttempted(ref, index, resumeAt(index, 0));
   if (!outcome.ok) return { ref, index, status: 'error', error: outcome.error };
   const { items, hasMore, nextPageToken } = outcome.page;

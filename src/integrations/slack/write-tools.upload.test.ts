@@ -55,9 +55,7 @@ describe('slack_prepare_write and slack_confirm_write: uploading a file', () => 
     const target = workdir.file('preview-note.txt', HELLO_CONTENT);
     const link = workdir.link('preview-note-link.txt', target);
 
-    const preview = parseResult(
-      await prepare({ items: [uploadItem(target, { comment: COMMENT }), uploadItem(link)] }),
-    );
+    const preview = parseResult(await prepare({ items: [uploadItem(target, { comment: COMMENT }), uploadItem(link)] }));
 
     expect(typeof preview.confirmation_token).toBe('string');
     expect(preview.items[0].file).toEqual({
@@ -77,9 +75,7 @@ describe('slack_prepare_write and slack_confirm_write: uploading a file', () => 
     });
     expect(preview.items[0].destination.thread_root.ts).toBe(ROOT_TS);
     expect(preview.items[1].destination.thread_root.ts).toBe(ROOT_TS);
-    expect(preview.items[0].mentions).toEqual([
-      { kind: 'user', id: USER_PARTNER, display_name: PARTNER_NAME },
-    ]);
+    expect(preview.items[0].mentions).toEqual([{ kind: 'user', id: USER_PARTNER, display_name: PARTNER_NAME }]);
     expect(JSON.stringify(preview)).not.toContain('hello upload');
   });
 

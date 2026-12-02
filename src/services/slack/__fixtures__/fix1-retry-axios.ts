@@ -8,8 +8,7 @@ export interface AdapterCall {
 }
 
 export type AdapterReply =
-  | { networkError: string }
-  | { status?: number; headers?: Record<string, string>; data?: unknown };
+  { networkError: string } | { status?: number; headers?: Record<string, string>; data?: unknown };
 
 const RETRY_CLOCK_STEP_MS = 1000;
 const RETRY_CLOCK_REAL_TIME_BUDGET_MS = 4000;
@@ -30,7 +29,8 @@ export async function useRealAxiosInstances(respond: (call: AdapterCall) => Adap
     calls.push(call);
 
     const reply = respond(call);
-    if ('networkError' in reply) throw new actual.AxiosError(`connect ${reply.networkError}`, reply.networkError, config);
+    if ('networkError' in reply)
+      throw new actual.AxiosError(`connect ${reply.networkError}`, reply.networkError, config);
 
     const status = reply.status ?? 200;
     const response: AxiosResponse = {

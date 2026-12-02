@@ -66,11 +66,14 @@ describe('readAppConfig', () => {
     await expectNotConfigured();
   });
 
-  it.each([0o640, 0o644, 0o660])('is not configured when app.json has mode %o (group or world accessible)', async (mode) => {
-    writeAppConfigFile(temp, { client_id: CLIENT_ID_FIXTURE, client_secret: CLIENT_SECRET_SENTINEL }, { file: mode });
+  it.each([0o640, 0o644, 0o660])(
+    'is not configured when app.json has mode %o (group or world accessible)',
+    async (mode) => {
+      writeAppConfigFile(temp, { client_id: CLIENT_ID_FIXTURE, client_secret: CLIENT_SECRET_SENTINEL }, { file: mode });
 
-    await expectNotConfigured();
-  });
+      await expectNotConfigured();
+    },
+  );
 
   it.each([0o750, 0o755])('is not configured when the directory has mode %o', async (mode) => {
     writeAppConfigFile(temp, { client_id: CLIENT_ID_FIXTURE }, { dir: mode });

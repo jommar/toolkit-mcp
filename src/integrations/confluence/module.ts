@@ -14,12 +14,16 @@ export const confluenceSearchSchema = z
       .string()
       .max(1000)
       .optional()
-      .describe('Free-text search, matched as CQL `text ~ "..."`. Ignored when `cql` is given. Returns slim results (id, title, space, excerpt, url).'),
+      .describe(
+        'Free-text search, matched as CQL `text ~ "..."`. Ignored when `cql` is given. Returns slim results (id, title, space, excerpt, url).',
+      ),
     cql: z
       .string()
       .max(4096)
       .optional()
-      .describe('Raw CQL (advanced) — overrides `query`/`space`. e.g. `type=page AND space=STD AND text ~ "approval"`.'),
+      .describe(
+        'Raw CQL (advanced) — overrides `query`/`space`. e.g. `type=page AND space=STD AND text ~ "approval"`.',
+      ),
     space: z.string().max(100).optional().describe('Restrict to a space by key (e.g. "STD"). Combined with `query`.'),
     limit: z.number().min(1).max(100).optional().default(25).describe('Max results (default 25).'),
     start: z.number().min(0).optional().default(0).describe('Offset for pagination (default 0).'),
@@ -35,7 +39,9 @@ export const confluenceGetPageSchema = z
       .boolean()
       .optional()
       .default(false)
-      .describe('Also return raw storage-format XHTML (default false — body is plain text). Returns metadata plus body as plain text.'),
+      .describe(
+        'Also return raw storage-format XHTML (default false — body is plain text). Returns metadata plus body as plain text.',
+      ),
   })
   .refine((d) => !!(d.id || (d.space && d.title)), { message: 'Provide either id, or both space and title' });
 
@@ -95,9 +101,9 @@ export function buildCql(args: { query?: string; cql?: string; space?: string })
 // ---------------------------------------------------------------------------
 // Handler Factories
 // ---------------------------------------------------------------------------
-type ToolHandler<T = unknown> = (
-  clients: { confluence: ConfluenceClient },
-) => (args: T) => Promise<{ content: { type: 'text'; text: string }[] }>;
+type ToolHandler<T = unknown> = (clients: {
+  confluence: ConfluenceClient;
+}) => (args: T) => Promise<{ content: { type: 'text'; text: string }[] }>;
 
 function toMcp(err: unknown): never {
   throw new ProtocolError(ProtocolErrorCode.InternalError, describeConfluenceError(err));
@@ -213,16 +219,14 @@ export const confluenceToolDescriptors: ToolDescriptor[] = [
   {
     name: 'confluence_search',
     title: 'Search Confluence',
-    description:
-      'Search Confluence content via free text or raw CQL.',
+    description: 'Search Confluence content via free text or raw CQL.',
     inputSchema: confluenceSearchSchema,
     annotations: READ_ONLY_HINTS,
   },
   {
     name: 'confluence_get_page',
     title: 'Get Confluence page',
-    description:
-      'Fetch a Confluence page by ID, or by space + exact title.',
+    description: 'Fetch a Confluence page by ID, or by space + exact title.',
     inputSchema: confluenceGetPageSchema,
     annotations: READ_ONLY_HINTS,
   },

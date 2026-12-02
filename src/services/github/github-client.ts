@@ -235,7 +235,12 @@ export class GitHubClient {
 
     // GH_REPOS evaluated at construction time, not module load time
     const env = process.env.GH_REPOS?.trim();
-    this.ghRepos = env ? env.split(',').map((s) => s.trim()).filter(Boolean) : ['TransActComm/TravelTracker', 'TransActComm/Portage-backend', 'TransActComm/Portage-frontend'];
+    this.ghRepos = env
+      ? env
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : ['TransActComm/TravelTracker', 'TransActComm/Portage-backend', 'TransActComm/Portage-frontend'];
 
     this.http = axios.create({
       baseURL: 'https://api.github.com',
@@ -420,9 +425,7 @@ export class GitHubClient {
 
     const settled = await Promise.allSettled(
       chunks.map(async (chunk) => {
-        const query = [`(${chunk.join(' OR ')})`, 'type:pr', stateFilter, 'org:TransActComm']
-          .filter(Boolean)
-          .join(' ');
+        const query = [`(${chunk.join(' OR ')})`, 'type:pr', stateFilter, 'org:TransActComm'].filter(Boolean).join(' ');
         const result = await this.fetchAllPages<any>('/search/issues', {
           q: query,
           per_page: 100,
@@ -591,7 +594,10 @@ export class GitHubClient {
         page: opts?.page ?? 1,
       },
     });
-    return { data: response.data, hasMore: this.parseNextLink(response.headers?.['link'] as string | undefined) !== undefined };
+    return {
+      data: response.data,
+      hasMore: this.parseNextLink(response.headers?.['link'] as string | undefined) !== undefined,
+    };
   }
 
   /**
@@ -695,10 +701,7 @@ export class GitHubClient {
   /**
    * List branches for a repository.
    */
-  async listBranches(
-    repo: string,
-    opts?: { perPage?: number; page?: number },
-  ): Promise<PageResult<BranchInfo>> {
+  async listBranches(repo: string, opts?: { perPage?: number; page?: number }): Promise<PageResult<BranchInfo>> {
     this.assertRepo(repo);
     const { data, hasMore } = await this.getPage<any[]>(`/repos/${repo}/branches`, opts, 100);
     return {
@@ -735,7 +738,7 @@ export class GitHubClient {
     let apiCallsMade = 0;
 
     for (const repo of this.ghRepos) {
-        this.assertRepo(repo);
+      this.assertRepo(repo);
 
       try {
         // Fetch git refs (from cache if available)
@@ -972,10 +975,7 @@ export class GitHubClient {
   async isPrApprovedByHuman(repo: string, prNumber: number, authorLogin: string): Promise<boolean> {
     const reviews = await this.getAllPullRequestReviews(repo, prNumber);
     return reviews.some(
-      (review) =>
-        review.state === 'APPROVED' &&
-        !review.user.endsWith('[bot]') &&
-        review.user !== authorLogin,
+      (review) => review.state === 'APPROVED' && !review.user.endsWith('[bot]') && review.user !== authorLogin,
     );
   }
 
@@ -1063,8 +1063,11 @@ export class GitHubClient {
 
   async getCopilotUnresolvedPrs(opts: CopilotUnresolvedPrsOptions): Promise<CopilotUnresolvedPrsResult> {
     this.assertRepo(opts.repo);
-    if (opts.prNumbers !== undefined && (!Array.isArray(opts.prNumbers)
-      || [...opts.prNumbers].some((number) => !Number.isInteger(number) || number < 1 || number > 2147483647))) {
+    if (
+      opts.prNumbers !== undefined &&
+      (!Array.isArray(opts.prNumbers) ||
+        [...opts.prNumbers].some((number) => !Number.isInteger(number) || number < 1 || number > 2147483647))
+    ) {
       throw new Error('Invalid prNumbers: expected positive GraphQL integers.');
     }
     const limit = opts.limit === undefined ? 20 : opts.limit;
@@ -1075,10 +1078,16 @@ export class GitHubClient {
       throw new Error('Invalid state: expected open, closed or all.');
     }
     const numbers = opts.prNumbers?.length ? [...new Set(opts.prNumbers)] : undefined;
-    const scope = createHash('sha256').update(JSON.stringify({
-      repo: opts.repo, selection: numbers ?? (opts.prNumbers === undefined ? 'viewer' : 'all'),
-      state: numbers ? null : opts.state ?? 'open', limit,
-    })).digest('hex');
+    const scope = createHash('sha256')
+      .update(
+        JSON.stringify({
+          repo: opts.repo,
+          selection: numbers ?? (opts.prNumbers === undefined ? 'viewer' : 'all'),
+          state: numbers ? null : (opts.state ?? 'open'),
+          limit,
+        }),
+      )
+      .digest('hex');
     let continuation: { scope: string; position: number | string; viewer?: string } | undefined;
     if (opts.cursor !== undefined) {
       try {
@@ -1087,10 +1096,17 @@ export class GitHubClient {
         if (decoded.toString('base64url') !== opts.cursor) throw new Error();
         const value = JSON.parse(decoded.toString());
         if (!value || value.scope !== scope) throw new Error();
-        if (numbers && (!Number.isSafeInteger(value.position) || value.position < 1
-          || value.position >= numbers.length || value.position % limit !== 0)) throw new Error();
+        if (
+          numbers &&
+          (!Number.isSafeInteger(value.position) ||
+            value.position < 1 ||
+            value.position >= numbers.length ||
+            value.position % limit !== 0)
+        )
+          throw new Error();
         if (!numbers && (typeof value.position !== 'string' || !value.position.trim())) throw new Error();
-        if (opts.prNumbers === undefined && (typeof value.viewer !== 'string' || !value.viewer.trim())) throw new Error();
+        if (opts.prNumbers === undefined && (typeof value.viewer !== 'string' || !value.viewer.trim()))
+          throw new Error();
         continuation = value;
       } catch {
         throw new Error('Invalid cursor.');
@@ -1107,11 +1123,14 @@ export class GitHubClient {
         nextPageToken = Buffer.from(JSON.stringify({ scope, position: end })).toString('base64url');
       }
     } else {
-      const viewer = opts.prNumbers === undefined
-        ? await this.graphql<{ viewer: { login: string } }>('query { viewer { login } }', {})
-        : undefined;
-      if (opts.prNumbers === undefined && !viewer?.viewer?.login) throw new Error('Unable to identify authenticated viewer.');
-      if (viewer && continuation && continuation.viewer !== viewer.viewer.login) throw new Error('Invalid cursor: viewer changed.');
+      const viewer =
+        opts.prNumbers === undefined
+          ? await this.graphql<{ viewer: { login: string } }>('query { viewer { login } }', {})
+          : undefined;
+      if (opts.prNumbers === undefined && !viewer?.viewer?.login)
+        throw new Error('Unable to identify authenticated viewer.');
+      if (viewer && continuation && continuation.viewer !== viewer.viewer.login)
+        throw new Error('Invalid cursor: viewer changed.');
       const states = opts.state === 'all' ? null : opts.state === 'closed' ? ['CLOSED', 'MERGED'] : ['OPEN'];
       const discovery = await this.graphql<any>(
         `query($owner: String!, $name: String!, $limit: Int!, $states: [PullRequestState!], $cursor: String) {
@@ -1132,9 +1151,13 @@ export class GitHubClient {
         if (typeof endCursor !== 'string' || !endCursor.trim() || endCursor === continuation?.position) {
           throw new Error('Incomplete pull request pagination.');
         }
-        nextPageToken = Buffer.from(JSON.stringify({
-          scope, position: endCursor, viewer: viewer?.viewer.login,
-        })).toString('base64url');
+        nextPageToken = Buffer.from(
+          JSON.stringify({
+            scope,
+            position: endCursor,
+            viewer: viewer?.viewer.login,
+          }),
+        ).toString('base64url');
       }
     }
     const items: CopilotUnresolvedPrsResult['items'] = [];
@@ -1162,8 +1185,11 @@ export class GitHubClient {
           for (const thread of threads.nodes) {
             const comment = thread.comments.nodes[0];
             const author = comment?.author;
-            if (thread.isResolved === false && author?.__typename === 'Bot'
-              && (author.login === 'copilot-pull-request-reviewer' || author.login === 'Copilot')) {
+            if (
+              thread.isResolved === false &&
+              author?.__typename === 'Bot' &&
+              (author.login === 'copilot-pull-request-reviewer' || author.login === 'Copilot')
+            ) {
               comments.push(comment.body);
             }
           }
@@ -1181,7 +1207,8 @@ export class GitHubClient {
       }
     }
     return {
-      items, hasMore: nextPageToken !== undefined,
+      items,
+      hasMore: nextPageToken !== undefined,
       ...(nextPageToken ? { nextPageToken } : {}),
       ...(errors.length ? { errors } : {}),
     };
@@ -1282,7 +1309,9 @@ export class GitHubClient {
           throw new Error(`PR #${prNumber} is not mergeable. It may have conflicts or require review.`);
         }
         if (status === 409) {
-          throw new Error(`SHA mismatch for PR #${prNumber}. The branch has new commits; provide an updated SHA or omit it.`);
+          throw new Error(
+            `SHA mismatch for PR #${prNumber}. The branch has new commits; provide an updated SHA or omit it.`,
+          );
         }
       }
       throw err;
@@ -1350,7 +1379,12 @@ export class GitHubClient {
   /**
    * Dismiss a pull request review.
    */
-  async dismissPrReview(repo: string, prNumber: number, reviewId: number, message: string): Promise<{ success: boolean; message: string }> {
+  async dismissPrReview(
+    repo: string,
+    prNumber: number,
+    reviewId: number,
+    message: string,
+  ): Promise<{ success: boolean; message: string }> {
     this.assertRepo(repo);
     await this.http.put<any>(`/repos/${repo}/pulls/${prNumber}/reviews/${reviewId}/dismissals`, { message });
     return { success: true, message: 'Review dismissed' };
@@ -1432,10 +1466,9 @@ export class GitHubClient {
     body: string,
   ): Promise<PrReviewComment> {
     this.assertRepo(repo);
-    const { data } = await this.http.post<any>(
-      `/repos/${repo}/pulls/${prNumber}/comments/${commentId}/replies`,
-      { body },
-    );
+    const { data } = await this.http.post<any>(`/repos/${repo}/pulls/${prNumber}/comments/${commentId}/replies`, {
+      body,
+    });
     return mapToPrReviewComment(data);
   }
 
@@ -1449,11 +1482,7 @@ export class GitHubClient {
     return { items: data.map(mapToPrReviewComment), hasMore };
   }
 
-  async updatePrReviewComment(
-    repo: string,
-    commentId: number,
-    body: string,
-  ): Promise<PrReviewComment> {
+  async updatePrReviewComment(repo: string, commentId: number, body: string): Promise<PrReviewComment> {
     this.assertRepo(repo);
     const { data } = await this.http.patch<any>(`/repos/${repo}/pulls/comments/${commentId}`, { body });
     return mapToPrReviewComment(data);
@@ -1464,11 +1493,7 @@ export class GitHubClient {
     await this.http.delete(`/repos/${repo}/pulls/comments/${commentId}`);
   }
 
-  async submitPrReview(
-    repo: string,
-    prNumber: number,
-    input: SubmitPrReviewInput,
-  ): Promise<PrReviewSubmitted> {
+  async submitPrReview(repo: string, prNumber: number, input: SubmitPrReviewInput): Promise<PrReviewSubmitted> {
     this.assertRepo(repo);
     const body: Record<string, unknown> = {
       event: input.event,

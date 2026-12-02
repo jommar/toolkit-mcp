@@ -119,7 +119,10 @@ function expectSecretsOnlyWhereTheyBelong(requests: RecordedRequest[]): void {
     const rendered = renderRequest(request);
 
     expect(`${request.url}\n${request.body}`.includes(TOKEN_SENTINEL), `${where}: token in url or body`).toBe(false);
-    expect(`${request.url}\n${request.body}`.includes(CAPTURED_TOKEN_SENTINEL), `${where}: captured token in url or body`).toBe(false);
+    expect(
+      `${request.url}\n${request.body}`.includes(CAPTURED_TOKEN_SENTINEL),
+      `${where}: captured token in url or body`,
+    ).toBe(false);
     const headersWithToken = Object.entries(request.headers)
       .filter(([, value]) => value.includes(TOKEN_SENTINEL) || value.includes(CAPTURED_TOKEN_SENTINEL))
       .map(([name]) => name);
@@ -139,9 +142,10 @@ function expectSecretsOnlyWhereTheyBelong(requests: RecordedRequest[]): void {
       expect(headersWithToken, `${where}: cookie without its token`).toEqual(['authorization']);
       expect(cookieHeaders, `${where}: cookie header`).toEqual([['cookie', `d=${CAPTURED_COOKIE_SENTINEL}`]]);
     }
-    expect(`${request.url}\n${request.body}`.includes(CAPTURED_COOKIE_SENTINEL), `${where}: cookie in url or body`).toBe(
-      false,
-    );
+    expect(
+      `${request.url}\n${request.body}`.includes(CAPTURED_COOKIE_SENTINEL),
+      `${where}: cookie in url or body`,
+    ).toBe(false);
 
     expect(rendered.includes(CLIENT_SECRET_SENTINEL), `${where}: client secret`).toBe(false);
     if (request.apiMethod !== 'oauth.v2.access') {
@@ -265,8 +269,7 @@ describe('login by link', () => {
   it('keeps secrets out of what the listener answers to a wrong state and to stray requests', async () => {
     const { state, redirect } = await startLogin();
     const port = Number(redirect.port);
-    const query = (stateValue: string) =>
-      `?${new URLSearchParams({ code: AUTH_CODE_SENTINEL, state: stateValue })}`;
+    const query = (stateValue: string) => `?${new URLSearchParams({ code: AUTH_CODE_SENTINEL, state: stateValue })}`;
 
     const otherPath = await loopbackRequest(port, `/elsewhere${query(state)}`);
     const otherMethod = await loopbackRequest(port, `${redirect.pathname}${query(state)}`, 'POST');
@@ -508,7 +511,10 @@ describe('reads', () => {
 
     expectAbsent(
       [...observations, ...logs.lines()],
-      [['private file address', PRIVATE_FILE_PATH], ['signed file address', signedUrl]],
+      [
+        ['private file address', PRIVATE_FILE_PATH],
+        ['signed file address', signedUrl],
+      ],
       'attachment reads',
     );
     expectCleanRun('attachment reads');
@@ -637,7 +643,11 @@ describe('downloads', () => {
     fakeSlackApi.onFileHost((_fields, request): Reply =>
       request.host === 'files.slack.com'
         ? { data: streamOf(), status: 302, headers: { location: EXAMPLE.fileRedirectUrl } }
-        : { data: streamOf(Buffer.from(FILE_BYTES_SENTINEL)), status: 200, headers: { 'content-type': 'application/octet-stream' } },
+        : {
+            data: streamOf(Buffer.from(FILE_BYTES_SENTINEL)),
+            status: 200,
+            headers: { 'content-type': 'application/octet-stream' },
+          },
     );
     const redirected = await downloadTo('redirected.bin');
 
@@ -672,7 +682,11 @@ describe('downloads', () => {
 
     fakeSlackApi.onFileHost(() => ({ data: streamOf(Buffer.from('gone')), status: 404, headers: {} }));
     outcomes.push(await downloadTo('http-404.bin'));
-    fakeSlackApi.onFileHost(() => ({ data: streamOf(Buffer.from('slow')), status: 429, headers: { 'retry-after': '7' } }));
+    fakeSlackApi.onFileHost(() => ({
+      data: streamOf(Buffer.from('slow')),
+      status: 429,
+      headers: { 'retry-after': '7' },
+    }));
     outcomes.push(await downloadTo('http-429.bin'));
     fakeSlackApi.onFileHost(() => ({
       data: streamFailingAfter(Buffer.from(FILE_BYTES_SENTINEL.slice(0, 8)), leakyError),
@@ -708,7 +722,11 @@ describe('downloads', () => {
     fakeSlackApi.onFileHost((_fields, request): Reply =>
       request.host === 'files.slack.com'
         ? { data: streamOf(), status: 302, headers: { location: EXAMPLE.fileRedirectUrl } }
-        : { data: streamOf(Buffer.from(FILE_BYTES_SENTINEL)), status: 200, headers: { 'content-type': 'application/octet-stream' } },
+        : {
+            data: streamOf(Buffer.from(FILE_BYTES_SENTINEL)),
+            status: 200,
+            headers: { 'content-type': 'application/octet-stream' },
+          },
     );
     const redirected = await downloadTo('session-redirected.bin');
     fakeSlackApi.onFileHost(() => ({

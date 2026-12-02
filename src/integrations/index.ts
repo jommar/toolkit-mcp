@@ -49,10 +49,7 @@ export interface PromptDescriptor {
 export type ResourceHandlerFn = (uri: string) => Promise<ReadResourceResult>;
 
 /** Returns a prompt's messages for a prompt name and its string arguments. */
-export type PromptHandlerFn = (
-  name: string,
-  args: Record<string, unknown> | undefined,
-) => Promise<GetPromptResult>;
+export type PromptHandlerFn = (name: string, args: Record<string, unknown> | undefined) => Promise<GetPromptResult>;
 
 /**
  * Interface for integration modules.

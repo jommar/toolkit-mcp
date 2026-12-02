@@ -137,7 +137,9 @@ async function dispatch(instance: any, createConfig: any, requested: any): Promi
     data: reply.data ?? { ok: true },
     status,
     statusText: '',
-    headers: Object.fromEntries(Object.entries(reply.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value])),
+    headers: Object.fromEntries(
+      Object.entries(reply.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]),
+    ),
     config,
     request: {},
   };

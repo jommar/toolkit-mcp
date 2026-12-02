@@ -48,7 +48,9 @@ describe('oauth callback listener', () => {
 
     expect(response.status).toBe(200);
     expect(onCallback).toHaveBeenCalledTimes(1);
-    expect(onCallback).toHaveBeenCalledWith(expect.objectContaining({ code: AUTH_CODE_SENTINEL, state: STATE_FIXTURE }));
+    expect(onCallback).toHaveBeenCalledWith(
+      expect.objectContaining({ code: AUTH_CODE_SENTINEL, state: STATE_FIXTURE }),
+    );
     await vi.waitFor(async () => expect(await canConnect('127.0.0.1', listener.port)).toBe(false), {
       timeout: 2000,
       interval: 20,

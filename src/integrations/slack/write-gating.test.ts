@@ -332,7 +332,10 @@ describe('write gate across connections', () => {
     const [first] = await connectTwice();
     resetSandbox();
 
-    const outcome = await first.callTool({ name: 'slack_prepare_write', arguments: { items: [postItem('reply text')] } });
+    const outcome = await first.callTool({
+      name: 'slack_prepare_write',
+      arguments: { items: [postItem('reply text')] },
+    });
 
     expect(outcome.isError).toBe(true);
     expect(contentText(outcome)).toMatch(/^slack\.not_connected: /);

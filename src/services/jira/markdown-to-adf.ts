@@ -190,10 +190,12 @@ function inlineNodes(tokens: Token[], marks: AdfMark[] = []): AdfNode[] {
 
 /** Text with each newline as a hardBreak and mention tokens as mention nodes (which cannot carry marks). */
 function textNodes(text: string, marks: AdfMark[]): AdfNode[] {
-  return text.split('\n').flatMap((line, index) => [
-    ...(index ? [hardBreak()] : []),
-    ...splitMentions(line).map((node) => (node.type === 'text' && marks.length ? { ...node, marks } : node)),
-  ]);
+  return text
+    .split('\n')
+    .flatMap((line, index) => [
+      ...(index ? [hardBreak()] : []),
+      ...splitMentions(line).map((node) => (node.type === 'text' && marks.length ? { ...node, marks } : node)),
+    ]);
 }
 
 /** ADF lets inline code combine only with a link, so other active marks are dropped. */

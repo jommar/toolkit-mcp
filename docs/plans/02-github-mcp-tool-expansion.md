@@ -162,10 +162,10 @@ export type { PullRequestDetail, PullRequestReview, CheckRun, PullRequestChecks 
 
 ### 1. `github_get_pr_details`
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `repo` | `string` | yes | Repository "owner/name" |
-| `prNumber` | `number` | yes | Pull request number |
+| Parameter  | Type     | Required | Description             |
+| ---------- | -------- | -------- | ----------------------- |
+| `repo`     | `string` | yes      | Repository "owner/name" |
+| `prNumber` | `number` | yes      | Pull request number     |
 
 **Response:** `PullRequestDetail` as JSON (single object, not in an envelope).
 
@@ -173,10 +173,10 @@ export type { PullRequestDetail, PullRequestReview, CheckRun, PullRequestChecks 
 
 ### 2. `github_get_pr_reviews`
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `repo` | `string` | yes | Repository "owner/name" |
-| `prNumber` | `number` | yes | Pull request number |
+| Parameter  | Type     | Required | Description             |
+| ---------- | -------- | -------- | ----------------------- |
+| `repo`     | `string` | yes      | Repository "owner/name" |
+| `prNumber` | `number` | yes      | Pull request number     |
 
 **Response:** `PullRequestReview[]` as JSON (array — no pagination needed; typical PRs have < 50 reviews).
 
@@ -184,10 +184,10 @@ export type { PullRequestDetail, PullRequestReview, CheckRun, PullRequestChecks 
 
 ### 3. `github_get_pr_checks`
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `repo` | `string` | yes | Repository "owner/name" |
-| `prNumber` | `number` | yes | Pull request number |
+| Parameter  | Type     | Required | Description             |
+| ---------- | -------- | -------- | ----------------------- |
+| `repo`     | `string` | yes      | Repository "owner/name" |
+| `prNumber` | `number` | yes      | Pull request number     |
 
 **Response:** `PullRequestChecks` as JSON (single object with `totalCount` and `checkRuns` array).
 
@@ -195,14 +195,14 @@ export type { PullRequestDetail, PullRequestReview, CheckRun, PullRequestChecks 
 
 ### 4. `github_search_prs`
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `query` | `string` | no | Additional free-text search terms |
-| `author` | `string` | no | GitHub username to filter by author |
-| `repo` | `string` | no | Repository "owner/name" to filter by |
-| `state` | `enum` | no | Default `"open"`. One of `"open"`, `"closed"`, `"all"`. |
-| `limit` | `number` | no | Default `20`. Max `100`. |
-| `cursor` | `string` | no | Opaque pagination token. |
+| Parameter | Type     | Required | Description                                             |
+| --------- | -------- | -------- | ------------------------------------------------------- |
+| `query`   | `string` | no       | Additional free-text search terms                       |
+| `author`  | `string` | no       | GitHub username to filter by author                     |
+| `repo`    | `string` | no       | Repository "owner/name" to filter by                    |
+| `state`   | `enum`   | no       | Default `"open"`. One of `"open"`, `"closed"`, `"all"`. |
+| `limit`   | `number` | no       | Default `20`. Max `100`.                                |
+| `cursor`  | `string` | no       | Opaque pagination token.                                |
 
 At least one of `query`, `author`, or `repo` must be provided.
 
@@ -216,23 +216,24 @@ At least one of `query`, `author`, or `repo` must be provided.
 
 ### jira-cli (library layer)
 
-| File | Action | What to add |
-|------|--------|-------------|
-| `src/github-client.ts` | Modify | Add `getPullRequest`, `getPullRequestReviews`, `getPullRequestChecks`, `searchPullRequestsByQuery` methods + new type interfaces |
-| `src/github-client.ts` | Refactor | `getReviewStatus` (private) should call `getPullRequestReviews` internally instead of duplicating the API call |
-| `src/github-client.test.ts` | Modify | Add tests for all 4 new methods |
-| `src/index.ts` | Modify | Re-export the 4 new type interfaces |
+| File                        | Action   | What to add                                                                                                                      |
+| --------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `src/github-client.ts`      | Modify   | Add `getPullRequest`, `getPullRequestReviews`, `getPullRequestChecks`, `searchPullRequestsByQuery` methods + new type interfaces |
+| `src/github-client.ts`      | Refactor | `getReviewStatus` (private) should call `getPullRequestReviews` internally instead of duplicating the API call                   |
+| `src/github-client.test.ts` | Modify   | Add tests for all 4 new methods                                                                                                  |
+| `src/index.ts`              | Modify   | Re-export the 4 new type interfaces                                                                                              |
 
 ### toolkit-mcp (MCP layer)
 
-| File | Action | What to add |
-|------|--------|-------------|
-| `src/integrations/github/module.ts` | Modify | Add 4 Zod schemas, 4 handler factory functions, append 4 descriptors to `githubToolDescriptors` |
-| `src/integrations/github/index.ts` | Modify | Wire 4 new handlers in `createToolHandlers()` |
-| `src/integrations/github/module.test.ts` | Modify | Add tests for the 4 new handlers |
-| `src/integrations/github/index.test.ts` | Modify | Update handler count expectations (3→7), add tests for new handler wiring |
+| File                                     | Action | What to add                                                                                     |
+| ---------------------------------------- | ------ | ----------------------------------------------------------------------------------------------- |
+| `src/integrations/github/module.ts`      | Modify | Add 4 Zod schemas, 4 handler factory functions, append 4 descriptors to `githubToolDescriptors` |
+| `src/integrations/github/index.ts`       | Modify | Wire 4 new handlers in `createToolHandlers()`                                                   |
+| `src/integrations/github/module.test.ts` | Modify | Add tests for the 4 new handlers                                                                |
+| `src/integrations/github/index.test.ts`  | Modify | Update handler count expectations (3→7), add tests for new handler wiring                       |
 
 No changes to:
+
 - `src/integrations/index.ts` — module registry unchanged
 - `src/mcp-server.ts` — no bootstrap changes needed
 - `package.json` — no new dependencies
@@ -252,23 +253,23 @@ No changes to:
    - Validate `repo` format with `REPO_PATTERN`
    - Call `GET /repos/{repo}/pulls/{number}`
    - Extract all fields from response; note `mergeable` can be `null`
- 3. Add public method `getPullRequestReviews(repo, prNumber)`:
-    - Call `GET /repos/{repo}/pulls/{number}/reviews`
-    - Map each review to `PullRequestReview`
-    - Refactor `getReviewStatus` to call `getPullRequestReviews` and reduce:
-      - Keep the same `for`-loop logic (APPROVED early-return, then CHANGES_REQUESTED, COMMENTED) but operate on `getPullRequestReviews` output instead of raw API response
-      - This is a pure internal refactoring — the return type and semantics of `getReviewStatus` must not change
-      - Tests must verify all four return values (APPROVED, CHANGES_REQUESTED, COMMENTED, REVIEW_REQUIRED) through the refactored path to guard against regression
+3. Add public method `getPullRequestReviews(repo, prNumber)`:
+   - Call `GET /repos/{repo}/pulls/{number}/reviews`
+   - Map each review to `PullRequestReview`
+   - Refactor `getReviewStatus` to call `getPullRequestReviews` and reduce:
+     - Keep the same `for`-loop logic (APPROVED early-return, then CHANGES_REQUESTED, COMMENTED) but operate on `getPullRequestReviews` output instead of raw API response
+     - This is a pure internal refactoring — the return type and semantics of `getReviewStatus` must not change
+     - Tests must verify all four return values (APPROVED, CHANGES_REQUESTED, COMMENTED, REVIEW_REQUIRED) through the refactored path to guard against regression
 4. Add public method `getPullRequestChecks(repo, prNumber)`:
    - First fetch PR detail to get `headSha`
    - Call `GET /repos/{repo}/commits/{headSha}/check-runs`
    - Return mapped `PullRequestChecks`
- 5. Add public method `searchPullRequestsByQuery(opts)`:
-    - Build the `q` parameter from `opts.query`, `opts.author`, `opts.repo`, `opts.state`
-    - Call `/search/issues` with `per_page` and `page` from `opts` (defaults: `per_page=20`, `page=1`)
-    - Uses `per_page`/`page` directly — does NOT use `fetchAllPages` (same pattern as `listBranches`)
-    - Return parsed `PrSearchResult[]`
-**Verify:** `npm run typecheck` passes; existing tests still pass.
+5. Add public method `searchPullRequestsByQuery(opts)`:
+   - Build the `q` parameter from `opts.query`, `opts.author`, `opts.repo`, `opts.state`
+   - Call `/search/issues` with `per_page` and `page` from `opts` (defaults: `per_page=20`, `page=1`)
+   - Uses `per_page`/`page` directly — does NOT use `fetchAllPages` (same pattern as `listBranches`)
+   - Return parsed `PrSearchResult[]`
+     **Verify:** `npm run typecheck` passes; existing tests still pass.
 
 ### Step 2: Export new types from jira-cli index
 
@@ -284,13 +285,13 @@ Add type exports for all 4 new interfaces. No new value exports needed (the clas
    - `githubGetPrDetailsSchema` — `repo` (regex `owner/name`), `prNumber` (z.number())
    - `githubGetPrReviewsSchema` — `repo`, `prNumber`
    - `githubGetPrChecksSchema` — `repo`, `prNumber`
-    - `githubSearchPrsSchema` — `query?`, `author?`, `repo?`, `state?` (enum), `limit?`, `cursor?`. Must include a `.refine()` that requires at least one of `query`, `author`, or `repo`:
-      ```typescript
-      .refine(
-        (data) => data.query || data.author || data.repo,
-        { message: 'At least one of query, author, or repo must be provided' }
-      )
-      ```
+   - `githubSearchPrsSchema` — `query?`, `author?`, `repo?`, `state?` (enum), `limit?`, `cursor?`. Must include a `.refine()` that requires at least one of `query`, `author`, or `repo`:
+     ```typescript
+     .refine(
+       (data) => data.query || data.author || data.repo,
+       { message: 'At least one of query, author, or repo must be provided' }
+     )
+     ```
 2. Add 4 handler factories:
    - `githubGetPrDetailsHandler` — calls `clients.github.getPullRequest(repo, prNumber)`, returns the object directly
    - `githubGetPrReviewsHandler` — calls `clients.github.getPullRequestReviews(...)`, returns array
@@ -342,13 +343,14 @@ Add tests for the 4 new methods (mocked axios, following existing test patterns)
 
 ## Testing Strategy
 
-| Layer | Strategy | Mocks needed |
-|-------|----------|-------------|
-| `GitHubClient` methods (jira-cli) | Mock `this.http.get/post` with controlled responses | Axios mock (same pattern as existing `github-client.test.ts`) |
-| MCP handler factories (module.ts) | Use `makeMockGitHub()` which provides `vi.fn()` stubs for all client methods | `GitHubClient` partial mock |
-| MCP module wiring (index.ts) | Instantiate `GitHubModule`, call `createToolHandlers` with mock client, verify handlers exist and validate args via Zod | `GitHubClient` partial mock |
+| Layer                             | Strategy                                                                                                                | Mocks needed                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `GitHubClient` methods (jira-cli) | Mock `this.http.get/post` with controlled responses                                                                     | Axios mock (same pattern as existing `github-client.test.ts`) |
+| MCP handler factories (module.ts) | Use `makeMockGitHub()` which provides `vi.fn()` stubs for all client methods                                            | `GitHubClient` partial mock                                   |
+| MCP module wiring (index.ts)      | Instantiate `GitHubModule`, call `createToolHandlers` with mock client, verify handlers exist and validate args via Zod | `GitHubClient` partial mock                                   |
 
 **Coverage targets:**
+
 - Each new `GitHubClient` method: happy path + error path (API error, invalid params)
 - Each MCP handler: happy path, invalid params (Zod rejection), and edge case (empty arrays, null fields)
 - Module wiring: correct handler count, Zod validation passes args through

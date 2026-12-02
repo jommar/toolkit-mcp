@@ -1,12 +1,4 @@
-import {
-  CHANNEL_ONE,
-  CHANNEL_TWO,
-  DM_ONE,
-  USER_ME,
-  USER_PARTNER,
-  USER_THIRD,
-  tsFor,
-} from './ids.js';
+import { CHANNEL_ONE, CHANNEL_TWO, DM_ONE, USER_ME, USER_PARTNER, USER_THIRD, tsFor } from './ids.js';
 import {
   conversationsInfoRoute,
   createFakeSlack,

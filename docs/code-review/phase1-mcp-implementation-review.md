@@ -9,9 +9,10 @@
 
 ## Overview
 
-This is a first-class implementation of an MCP (Model Context Protocol) server that bridges AI coding agents with Jira and GitHub. The architecture follows a **module-based integration hub** pattern: each external tool is a self-contained `IntegrationModule` that conditionally registers tools/resources/prompts only when its required env vars are present. 
+This is a first-class implementation of an MCP (Model Context Protocol) server that bridges AI coding agents with Jira and GitHub. The architecture follows a **module-based integration hub** pattern: each external tool is a self-contained `IntegrationModule` that conditionally registers tools/resources/prompts only when its required env vars are present.
 
 Key design corrections from the plan review are all applied:
+
 - Central dispatch (modules return handler maps; single `CallToolRequestSchema` handler)
 - Simplified pagination (`{ items, nextPageToken, hasMore }` only)
 - `jira_get_issues` always returns `PaginatedResponse` (even single-issue)
@@ -112,6 +113,7 @@ const { key, jql, limit, cursor } = args;  // 'fields' destructured but discarde
 If an LLM passes `fields: ["key", "status"]` expecting a slimmer response, the parameter is silently ignored. The handler always calls `getIssueSlim(key)` which returns the default field set. This is worse than not having the parameter — the LLM gets what it asked for but with hidden excess data, defeating the token optimization intent.
 
 **Options for fix:**
+
 1. **Implement field projection** — pass `fields` through to `jira-cli`'s JiraClient `search`/`getIssue` methods. Requires checking if the library supports field-level projection (it likely does via Jira's `fields` query parameter).
 2. **Remove the parameter from the schema** — if field projection isn't supported yet, remove it to avoid silent ignoring. Add it back when implemented.
 
@@ -142,6 +144,7 @@ for (const mod of modules) {
 ```
 
 This creates a failure mode where:
+
 1. Env vars are set (passes `needsEnv()`)
 2. `JiraClient()` constructor throws (bad credentials, network issue)
 3. Module registers with `clients.jira === undefined`
@@ -152,7 +155,7 @@ This creates a failure mode where:
 ```typescript
 for (const mod of modules) {
   if (!mod.needsEnv()) continue;
-  
+
   // Skip if the needed client wasn't created
   const clientKey = mod.id;
   if (!clients[clientKey]) {
@@ -196,7 +199,7 @@ function zodToJsonSchema(schema: z.ZodObject<any>): Record<string, unknown> {
   // ... existing code ...
   for (const key of Object.keys(shape)) {
     // ... existing unwrapping ...
-    
+
     // Capture enum values
     if (inner instanceof z.ZodEnum) {
       const enumValues = inner._def.values as [string, ...string[]];
@@ -205,7 +208,7 @@ function zodToJsonSchema(schema: z.ZodObject<any>): Record<string, unknown> {
     } else {
       prop.type = jsonSchemaTypeForZod(inner);
     }
-    
+
     // ... rest of prop construction ...
   }
 }
@@ -281,6 +284,7 @@ When `config.transport` is `'http'` (or any unsupported value), the server silen
 Though the plan calls for testing in Phase 5, this Phase 1 implementation ships **zero tests** — not even for the critical module registry, conditional registration, pagination utilities, or the health tool. The existing vitest config already includes `src/integrations/**/*.ts` in its coverage include list, suggesting test infrastructure is ready.
 
 Specific test gaps:
+
 - `paginated()` utility (pagination shape correctness)
 - `zodToJsonSchema()` output correctness (enum handling, default values, description propagation)
 - Module `needsEnv()` with various env var combinations
@@ -289,6 +293,7 @@ Specific test gaps:
 - Git handlers with mocked clients (DI pattern)
 
 **Fix:** Add tests in a parallel track to this implementation. At minimum:
+
 - `src/integrations/shared/pagination.test.ts` (or inline tests)
 - `src/integrations/shared/zod-to-json.test.ts`
 - `src/mcp-health.test.ts`
@@ -319,29 +324,32 @@ These are pure functions with no dependencies — easy to test without mocking.
 
 ## Verdict
 
-| Category | Score | Notes |
-|---|---|---|
-| **Correctness** | 🟡 | Core dispatch and pagination are correct. Issue 3 (missing client guard) and Issue 2 (ignored `fields` param) are real bugs. |
-| **Edge cases** | 🟡 | Good handling of missing env vars. Missing: client construction failure, enum constraints in JSON Schema, `transition_issue` runtime validation. |
-| **Code quality** | ✅ | Clean separation of concerns, consistent naming, well-structured modules. Deduplication (Issue 1) is the main quality concern. |
-| **Completeness** | 🟡 | All planned tools, resources, and prompts are implemented. Missing: `fields` projection on `jira_get_issues`, shared utility extraction, validation of `neither transitionId nor transitionName` at zod level. |
-| **Test coverage** | ❌ | Zero tests. Critical utilities (`paginated`, `zodToJsonSchema`) and the core dispatch logic are untested. |
-| **Backward compat** | ✅ | Library layer (jira-cli) is untouched. CLI continues to work. New files only. |
+| Category            | Score | Notes                                                                                                                                                                                                          |
+| ------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Correctness**     | 🟡    | Core dispatch and pagination are correct. Issue 3 (missing client guard) and Issue 2 (ignored `fields` param) are real bugs.                                                                                   |
+| **Edge cases**      | 🟡    | Good handling of missing env vars. Missing: client construction failure, enum constraints in JSON Schema, `transition_issue` runtime validation.                                                               |
+| **Code quality**    | ✅    | Clean separation of concerns, consistent naming, well-structured modules. Deduplication (Issue 1) is the main quality concern.                                                                                 |
+| **Completeness**    | 🟡    | All planned tools, resources, and prompts are implemented. Missing: `fields` projection on `jira_get_issues`, shared utility extraction, validation of `neither transitionId nor transitionName` at zod level. |
+| **Test coverage**   | ❌    | Zero tests. Critical utilities (`paginated`, `zodToJsonSchema`) and the core dispatch logic are untested.                                                                                                      |
+| **Backward compat** | ✅    | Library layer (jira-cli) is untouched. CLI continues to work. New files only.                                                                                                                                  |
 
 **Merge-blocking:** No — the core architecture is sound, all planned features are implemented, and the plan review's blocking issues are resolved. The issues above are important but not ship-blocking for Phase 1.
 
 **Should do before merge (high priority):**
+
 - Extract shared `PaginatedResponse`, `paginated()`, `zodToJsonSchema()` to `src/integrations/shared/` (Issue 1)
 - Gate module registration on client creation success (Issue 3)
 - Implement `fields` parameter on `jira_get_issues` or remove it from schema (Issue 2)
 - Add tests for: `paginated()`, `zodToJsonSchema()` (Issue 7)
 
 **Should do before merge (medium priority):**
+
 - Add enum constraint extraction to `zodToJsonSchema()` (Issue 4)
 - Use `z.ZodError` instanceof check instead of duck-typing in central dispatch (Secondary 3)
 - Add `.refine()` to `jiraTransitionIssueSchema` (Issue 5)
 
 **Consider before merge (low priority):**
+
 - Remove unused `McpConfig.port` or wire it to HTTP transport
 - Centralize `server.info.name` from `package.json`
 - Add postinstall check for jira-cli dependency chain

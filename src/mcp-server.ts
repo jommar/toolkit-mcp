@@ -3,7 +3,14 @@ import os from 'node:os';
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio, type StdioServerHandle } from '@modelcontextprotocol/server/stdio';
 import type { SkillsExtension } from '@modelcontextprotocol/server/ext/skills';
-import { JiraClient, GitHubClient, FigmaClient, ConfluenceClient, JenkinsClient, SlackClient } from './services/index.js';
+import {
+  JiraClient,
+  GitHubClient,
+  FigmaClient,
+  ConfluenceClient,
+  JenkinsClient,
+  SlackClient,
+} from './services/index.js';
 import { slackPaths } from './services/slack/credential-store.js';
 import { createLogger, loadMcpConfig } from './mcp-config.js';
 import { createHealthHandler, healthDescriptor } from './mcp-health.js';

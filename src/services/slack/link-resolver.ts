@@ -14,8 +14,7 @@ export interface ResolvedLink {
 }
 
 export type LinkResolution =
-  | { ok: true; link: ResolvedLink }
-  | { ok: false; error: { code: 'unrecognized_link'; message: string } };
+  { ok: true; link: ResolvedLink } | { ok: false; error: { code: 'unrecognized_link'; message: string } };
 
 export type WorkspaceCheck = { ok: true } | { ok: false; error: { code: 'wrong_workspace'; message: string } };
 

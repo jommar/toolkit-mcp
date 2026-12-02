@@ -83,9 +83,7 @@ describe('slack_prepare_write and slack_confirm_write: posting by id or link', (
     const { prepare } = setUp();
     const preview = parseResult(
       await prepare({
-        items: [
-          { action: 'post', destination: channelLink(EXAMPLE_TEAM, DM_ONE), text: 'reply text' },
-        ],
+        items: [{ action: 'post', destination: channelLink(EXAMPLE_TEAM, DM_ONE), text: 'reply text' }],
       }),
     );
 
@@ -108,9 +106,7 @@ describe('slack_prepare_write and slack_confirm_write: posting by id or link', (
 
   it('reports target_mismatch and issues no token when the expected destination differs', async () => {
     const { slack, prepare } = setUp();
-    const preview = parseResult(
-      await prepare({ items: [postItem({ expectedDestination: 'some-other-room' })] }),
-    );
+    const preview = parseResult(await prepare({ items: [postItem({ expectedDestination: 'some-other-room' })] }));
 
     expect(preview.items[0].error.code).toBe('target_mismatch');
     expect(preview.confirmation_token).toBeUndefined();
@@ -178,11 +174,7 @@ describe('slack_prepare_write and slack_confirm_write: posting by id or link', (
 
     expect(order).toEqual(['start-1', 'end-1', 'start-2', 'start-3']);
     const sent = slack.client.postMessage.mock.calls.map(([params]) => params);
-    expect(sent.map((params) => params.text)).toEqual([
-      'reply number 0',
-      'reply number 1',
-      'reply number 2',
-    ]);
+    expect(sent.map((params) => params.text)).toEqual(['reply number 0', 'reply number 1', 'reply number 2']);
     for (const params of sent) {
       expect(params).toMatchObject({ channel: CHANNEL_ONE, link_names: false });
     }
@@ -205,11 +197,7 @@ describe('slack_prepare_write and slack_confirm_write: posting by id or link', (
     const confirmed = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
 
     expect(slack.client.postMessage).toHaveBeenCalledTimes(3);
-    expect(confirmed.results.map((result: { status: string }) => result.status)).toEqual([
-      'ok',
-      'error',
-      'ok',
-    ]);
+    expect(confirmed.results.map((result: { status: string }) => result.status)).toEqual(['ok', 'error', 'ok']);
     expect(confirmed.results[0].permalink).toBe(
       'https://example-team.slack.com/archives/C0EXAMPLE01/p1700002001000100',
     );

@@ -13,13 +13,30 @@ vi.mock('../../services/index.js', async () => {
     JiraClient: class MockJiraClient {},
     toSlimIssue: vi.fn((issue: any) => issue),
     toSlimChangelog: actualSlim.toSlimChangelog,
-    DEV_FIELDS: ['summary', 'status', 'issuetype', 'assignee', 'reporter', 'priority', 'labels', 'created', 'updated', 'parent', 'subtasks', 'description', 'comment', 'attachment'],
-    describeError: (await vi.importActual<typeof import('../../services/jira/jira-client.js')>(
-      '../../services/jira/jira-client.js',
-    )).describeError,
-    describeGitHubError: (await vi.importActual<typeof import('../../services/github/github-client.js')>(
-      '../../services/github/github-client.js',
-    )).describeGitHubError,
+    DEV_FIELDS: [
+      'summary',
+      'status',
+      'issuetype',
+      'assignee',
+      'reporter',
+      'priority',
+      'labels',
+      'created',
+      'updated',
+      'parent',
+      'subtasks',
+      'description',
+      'comment',
+      'attachment',
+    ],
+    describeError: (
+      await vi.importActual<typeof import('../../services/jira/jira-client.js')>('../../services/jira/jira-client.js')
+    ).describeError,
+    describeGitHubError: (
+      await vi.importActual<typeof import('../../services/github/github-client.js')>(
+        '../../services/github/github-client.js',
+      )
+    ).describeGitHubError,
   };
 });
 
@@ -256,7 +273,11 @@ describe('jiraGetIssuesHandler', () => {
 
       const handler = jiraGetIssuesHandler({ jira: mockJira as any });
       const result = await handler(
-        jiraGetIssuesSchema.parse({ jql: 'project = TAP', fields: ['key', 'summary', 'status', 'type'], fieldsOnly: true }),
+        jiraGetIssuesSchema.parse({
+          jql: 'project = TAP',
+          fields: ['key', 'summary', 'status', 'type'],
+          fieldsOnly: true,
+        }),
       );
 
       expect(mockJira.search).toHaveBeenCalledWith('project = TAP', {
@@ -264,7 +285,9 @@ describe('jiraGetIssuesHandler', () => {
         nextPageToken: undefined,
         fields: ['summary', 'status', 'issuetype'],
       });
-      expect(JSON.parse(contentText(result)).items).toEqual([{ key: 'TAP-1', summary: 'A', status: 'Open', type: 'Story' }]);
+      expect(JSON.parse(contentText(result)).items).toEqual([
+        { key: 'TAP-1', summary: 'A', status: 'Open', type: 'Story' },
+      ]);
     });
 
     it('accepts Jira ids as aliases and returns custom fields under custom (key mode)', async () => {
@@ -350,9 +373,8 @@ describe('jiraGetIssuesHandler', () => {
     };
 
     beforeEach(async () => {
-      const { toSlimIssue: realToSlimIssue } = await vi.importActual<typeof import('../../services/slim.js')>(
-        '../../services/slim.js',
-      );
+      const { toSlimIssue: realToSlimIssue } =
+        await vi.importActual<typeof import('../../services/slim.js')>('../../services/slim.js');
       vi.mocked(toSlimIssue).mockImplementation(realToSlimIssue);
     });
 
@@ -361,7 +383,11 @@ describe('jiraGetIssuesHandler', () => {
     });
 
     it('returns descriptionAdf for a single issue by key when adf is true', async () => {
-      mockJira.getIssue.mockResolvedValue({ id: '1', key: 'TAP-1', fields: { summary: 'Test', description: adfDescription } });
+      mockJira.getIssue.mockResolvedValue({
+        id: '1',
+        key: 'TAP-1',
+        fields: { summary: 'Test', description: adfDescription },
+      });
 
       const handler = jiraGetIssuesHandler({ jira: mockJira as any });
       const result = await handler(jiraGetIssuesSchema.parse({ key: 'TAP-1', adf: true }));
@@ -389,7 +415,11 @@ describe('jiraGetIssuesHandler', () => {
     });
 
     it('omits descriptionAdf when adf is not set', async () => {
-      mockJira.getIssue.mockResolvedValue({ id: '1', key: 'TAP-1', fields: { summary: 'Test', description: adfDescription } });
+      mockJira.getIssue.mockResolvedValue({
+        id: '1',
+        key: 'TAP-1',
+        fields: { summary: 'Test', description: adfDescription },
+      });
 
       const handler = jiraGetIssuesHandler({ jira: mockJira as any });
       const result = await handler(jiraGetIssuesSchema.parse({ key: 'TAP-1' }));
@@ -400,7 +430,11 @@ describe('jiraGetIssuesHandler', () => {
     });
 
     it('omits descriptionAdf when adf is false', async () => {
-      mockJira.getIssue.mockResolvedValue({ id: '1', key: 'TAP-1', fields: { summary: 'Test', description: adfDescription } });
+      mockJira.getIssue.mockResolvedValue({
+        id: '1',
+        key: 'TAP-1',
+        fields: { summary: 'Test', description: adfDescription },
+      });
 
       const handler = jiraGetIssuesHandler({ jira: mockJira as any });
       const result = await handler(jiraGetIssuesSchema.parse({ key: 'TAP-1', adf: false }));
@@ -436,8 +470,7 @@ describe('jiraGetIssuesSchema adf', () => {
 
 describe('jiraGetIssuesHandler linked GitHub pull requests and Slack threads', () => {
   const GITHUB_INACTIVE = 'GitHub integration is not active (GH_TOKEN not set)';
-  const SLACK_INACTIVE =
-    'Slack integration is not active (SLACK_ENABLED not true or no session; run slack_login)';
+  const SLACK_INACTIVE = 'Slack integration is not active (SLACK_ENABLED not true or no session; run slack_login)';
 
   let mockJira: MockJira;
   let mockGitHub: { findPrsForIssueKeys: ReturnType<typeof vi.fn> };
@@ -497,16 +530,19 @@ describe('jiraGetIssuesHandler linked GitHub pull requests and Slack threads', (
     it.each([
       ['unset', {}],
       ['false', { includeGithubPrs: false, includeSlackThreads: false }],
-    ])('leaves the response byte-for-byte unchanged and calls neither integration when both are %s', async (_label, flags) => {
-      mockJira.search.mockResolvedValue({ issues: rawIssues('TAP-1', 'TAP-2'), isLast: true });
+    ])(
+      'leaves the response byte-for-byte unchanged and calls neither integration when both are %s',
+      async (_label, flags) => {
+        mockJira.search.mockResolvedValue({ issues: rawIssues('TAP-1', 'TAP-2'), isLast: true });
 
-      const { text } = await lookUp({ jql: 'project = TAP', ...flags }, withBoth());
+        const { text } = await lookUp({ jql: 'project = TAP', ...flags }, withBoth());
 
-      expect(text).toBe(JSON.stringify({ items: rawIssues('TAP-1', 'TAP-2'), hasMore: false }));
-      expect(mockGitHub.findPrsForIssueKeys).not.toHaveBeenCalled();
-      expect(mockSlack.teamUrl).not.toHaveBeenCalled();
-      expect(mockSlack.searchMessages).not.toHaveBeenCalled();
-    });
+        expect(text).toBe(JSON.stringify({ items: rawIssues('TAP-1', 'TAP-2'), hasMore: false }));
+        expect(mockGitHub.findPrsForIssueKeys).not.toHaveBeenCalled();
+        expect(mockSlack.teamUrl).not.toHaveBeenCalled();
+        expect(mockSlack.searchMessages).not.toHaveBeenCalled();
+      },
+    );
 
     it('keeps a next page token and adds nothing to it', async () => {
       mockJira.search.mockResolvedValue({ issues: rawIssues('TAP-1'), isLast: false, nextPageToken: 'page2' });
@@ -602,9 +638,7 @@ describe('jiraGetIssuesHandler linked GitHub pull requests and Slack threads', (
         searchMatch({ ts: tsAt(90), threadTs: tsAt(60) }),
         searchMatch({ ts: tsAt(80), threadTs: tsAt(60) }),
         searchMatch({ ts: tsAt(75), channelId: DM_ID, isIm: true }),
-        ...[70, 60, 50, 40, 30, 20].map((seconds) =>
-          searchMatch({ ts: tsAt(seconds), channelId: OTHER_CHANNEL_ID }),
-        ),
+        ...[70, 60, 50, 40, 30, 20].map((seconds) => searchMatch({ ts: tsAt(seconds), channelId: OTHER_CHANNEL_ID })),
       ];
       slackFinds({ 'TAP-1': matches });
 
@@ -778,9 +812,7 @@ describe('jiraGetIssuesHandler linked GitHub pull requests and Slack threads', (
     });
 
     it('warns once when the workspace address cannot be read', async () => {
-      mockSlack.teamUrl.mockRejectedValue(
-        slackFailure('token_unreadable', 'The Slack token file is not valid JSON'),
-      );
+      mockSlack.teamUrl.mockRejectedValue(slackFailure('token_unreadable', 'The Slack token file is not valid JSON'));
 
       const { body } = await lookUp({ key: 'TAP-1', includeSlackThreads: true }, withBoth());
 
@@ -793,13 +825,16 @@ describe('jiraGetIssuesHandler linked GitHub pull requests and Slack threads', (
 });
 
 describe('jiraGetIssuesSchema includeGithubPrs and includeSlackThreads', () => {
-  it.each(['includeGithubPrs', 'includeSlackThreads'] as const)('accepts a boolean %s and leaves it undefined when omitted', (flag) => {
-    const given = jiraGetIssuesSchema.safeParse({ key: 'TAP-1', [flag]: true });
-    const omitted = jiraGetIssuesSchema.safeParse({ key: 'TAP-1' });
+  it.each(['includeGithubPrs', 'includeSlackThreads'] as const)(
+    'accepts a boolean %s and leaves it undefined when omitted',
+    (flag) => {
+      const given = jiraGetIssuesSchema.safeParse({ key: 'TAP-1', [flag]: true });
+      const omitted = jiraGetIssuesSchema.safeParse({ key: 'TAP-1' });
 
-    expect(given.success && given.data[flag]).toBe(true);
-    expect(omitted.success && omitted.data[flag]).toBeUndefined();
-  });
+      expect(given.success && given.data[flag]).toBe(true);
+      expect(omitted.success && omitted.data[flag]).toBeUndefined();
+    },
+  );
 
   it.each(['includeGithubPrs', 'includeSlackThreads'])('rejects a non-boolean %s', (flag) => {
     expect(jiraGetIssuesSchema.safeParse({ key: 'TAP-1', [flag]: 'yes' }).success).toBe(false);
@@ -854,9 +889,7 @@ describe('jiraCreateIssueHandler', () => {
       description: 'Something broke',
     });
 
-    expect(mockJira.createIssue).toHaveBeenCalledWith(
-      expect.objectContaining({ description: 'Something broke' }),
-    );
+    expect(mockJira.createIssue).toHaveBeenCalledWith(expect.objectContaining({ description: 'Something broke' }));
   });
 
   it('creates an issue with extra fields', async () => {
@@ -1057,7 +1090,7 @@ describe('jiraListComponentsHandler', () => {
 describe('components schemas and descriptors', () => {
   const descriptor = (name: string) => jiraToolDescriptors.find((d) => d.name === name)!;
   const props = (name: string) =>
-    (inputJsonSchema(descriptor(name)) as { properties: Record<string, any>; required?: string[] });
+    inputJsonSchema(descriptor(name)) as { properties: Record<string, any>; required?: string[] };
 
   it.each([
     ['jiraCreateIssueSchema', jiraCreateIssueSchema, { projectKey: 'TAP', issueType: 'Task', summary: 's' }],
@@ -1090,7 +1123,9 @@ describe('components schemas and descriptors', () => {
 
     const tooLong = schema.safeParse({ ...base, components: ['x'.repeat(256)] });
     expect(tooLong.success).toBe(false);
-    expect(tooLong.error!.issues.map((issue) => issue.message)).toEqual(['Component name must be 255 characters or fewer.']);
+    expect(tooLong.error!.issues.map((issue) => issue.message)).toEqual([
+      'Component name must be 255 characters or fewer.',
+    ]);
   });
 
   it('documents that jira_update_issue components replace the existing ones', () => {
@@ -1139,7 +1174,9 @@ describe('components schemas and descriptors', () => {
     it('accepts components without fields, and fields without components', () => {
       expect(jiraUpdateIssueSchema.safeParse({ key: 'TAP-1', components: ['Billing'] }).success).toBe(true);
       expect(jiraUpdateIssueSchema.safeParse({ key: 'TAP-1', fields: { summary: 's' } }).success).toBe(true);
-      expect(jiraUpdateIssueSchema.safeParse({ key: 'TAP-1', fields: { summary: 's' }, components: ['Billing'] }).success).toBe(true);
+      expect(
+        jiraUpdateIssueSchema.safeParse({ key: 'TAP-1', fields: { summary: 's' }, components: ['Billing'] }).success,
+      ).toBe(true);
     });
 
     it('still accepts an explicit empty fields object', () => {
@@ -1218,9 +1255,7 @@ describe('jiraTransitionIssueHandler', () => {
   });
 
   it('looks up transition case-insensitively by name', async () => {
-    mockJira.listTransitions.mockResolvedValue([
-      { id: '31', name: 'In Progress', to: { id: '3' } },
-    ]);
+    mockJira.listTransitions.mockResolvedValue([{ id: '31', name: 'In Progress', to: { id: '3' } }]);
     mockJira.transitionIssue.mockResolvedValue(undefined);
 
     const handler = jiraTransitionIssueHandler({ jira: mockJira as any });
@@ -1251,18 +1286,12 @@ describe('jiraTransitionIssueHandler', () => {
   });
 
   it('throws when transition name not found', async () => {
-    mockJira.listTransitions.mockResolvedValue([
-      { id: '41', name: 'In Progress', to: { id: '3' } },
-    ]);
+    mockJira.listTransitions.mockResolvedValue([{ id: '41', name: 'In Progress', to: { id: '3' } }]);
 
     const handler = jiraTransitionIssueHandler({ jira: mockJira as any });
 
-    await expect(
-      handler({ key: 'TAP-1', transitionName: 'Unknown' }),
-    ).rejects.toThrow(ProtocolError);
-    await expect(
-      handler({ key: 'TAP-1', transitionName: 'Unknown' }),
-    ).rejects.toThrow(
+    await expect(handler({ key: 'TAP-1', transitionName: 'Unknown' })).rejects.toThrow(ProtocolError);
+    await expect(handler({ key: 'TAP-1', transitionName: 'Unknown' })).rejects.toThrow(
       'Transition "Unknown" not found. Available: In Progress',
     );
   });
@@ -1271,9 +1300,7 @@ describe('jiraTransitionIssueHandler', () => {
     const handler = jiraTransitionIssueHandler({ jira: mockJira as any });
 
     await expect(handler({ key: 'TAP-1' })).rejects.toThrow(ProtocolError);
-    await expect(handler({ key: 'TAP-1' })).rejects.toThrow(
-      'Provide either transitionId or transitionName',
-    );
+    await expect(handler({ key: 'TAP-1' })).rejects.toThrow('Provide either transitionId or transitionName');
   });
 });
 
@@ -1349,9 +1376,9 @@ describe('jiraAssignIssueHandler', () => {
     mockJira.searchUsers.mockResolvedValue([]);
 
     const handler = jiraAssignIssueHandler({ jira: mockJira as any });
-    await expect(
-      handler({ key: 'TAP-1', assignee: 'Unknown User' }),
-    ).rejects.toThrow('No user found matching "Unknown User"');
+    await expect(handler({ key: 'TAP-1', assignee: 'Unknown User' })).rejects.toThrow(
+      'No user found matching "Unknown User"',
+    );
   });
 
   it('throws when user search returns multiple results', async () => {
@@ -1361,9 +1388,7 @@ describe('jiraAssignIssueHandler', () => {
     ]);
 
     const handler = jiraAssignIssueHandler({ jira: mockJira as any });
-    await expect(
-      handler({ key: 'TAP-1', assignee: 'John Doe' }),
-    ).rejects.toThrow('Multiple users match');
+    await expect(handler({ key: 'TAP-1', assignee: 'John Doe' })).rejects.toThrow('Multiple users match');
   });
 });
 
@@ -1376,7 +1401,14 @@ describe('jiraAddCommentHandler', () => {
   });
 
   it('adds a comment and returns it', async () => {
-    const comment = { id: '12345', key: 'TAP-1', created: '2026-01-02T03:04:05.000+0000', updated: null, author: 'Dev One', url: 'https://test.atlassian.net/browse/TAP-1?focusedCommentId=12345' };
+    const comment = {
+      id: '12345',
+      key: 'TAP-1',
+      created: '2026-01-02T03:04:05.000+0000',
+      updated: null,
+      author: 'Dev One',
+      url: 'https://test.atlassian.net/browse/TAP-1?focusedCommentId=12345',
+    };
     mockJira.addComment.mockResolvedValue(comment);
 
     const handler = jiraAddCommentHandler({ jira: mockJira as any });
@@ -1387,7 +1419,14 @@ describe('jiraAddCommentHandler', () => {
   });
 
   it('replies in a thread when parentId is given and returns the posted comment', async () => {
-    const comment = { id: '48838', key: 'TAP-1', created: '2026-01-02T03:04:05.000+0000', updated: null, author: 'Dev One', url: 'https://test.atlassian.net/browse/TAP-1?focusedCommentId=48838' };
+    const comment = {
+      id: '48838',
+      key: 'TAP-1',
+      created: '2026-01-02T03:04:05.000+0000',
+      updated: null,
+      author: 'Dev One',
+      url: 'https://test.atlassian.net/browse/TAP-1?focusedCommentId=48838',
+    };
     mockJira.addComment.mockResolvedValue(comment);
 
     const handler = jiraAddCommentHandler({ jira: mockJira as any });
@@ -1407,11 +1446,20 @@ describe('jiraUpdateCommentHandler', () => {
   });
 
   it('updates a comment and returns it', async () => {
-    const comment = { id: '38560', key: 'TAP-799', created: '2026-01-02T03:04:05.000+0000', updated: null, author: 'Dev One', url: 'https://test.atlassian.net/browse/TAP-799?focusedCommentId=38560' };
+    const comment = {
+      id: '38560',
+      key: 'TAP-799',
+      created: '2026-01-02T03:04:05.000+0000',
+      updated: null,
+      author: 'Dev One',
+      url: 'https://test.atlassian.net/browse/TAP-799?focusedCommentId=38560',
+    };
     mockJira.updateComment.mockResolvedValue(comment);
 
     const handler = jiraUpdateCommentHandler({ jira: mockJira as any });
-    const result = await handler(jiraUpdateCommentSchema.parse({ key: 'TAP-799', commentId: '38560', body: 'Revised.' }));
+    const result = await handler(
+      jiraUpdateCommentSchema.parse({ key: 'TAP-799', commentId: '38560', body: 'Revised.' }),
+    );
 
     expect(mockJira.updateComment).toHaveBeenCalledWith('TAP-799', '38560', 'Revised.', 'text');
     expect(JSON.parse(contentText(result))).toEqual(comment);
@@ -1491,20 +1539,24 @@ describe('comment format', () => {
     expect(schema.required).not.toContain('format');
   });
 
-  it.each(commentTools)('%s description states the four formats, the plain text default and a table example', (name) => {
-    const { description } = jiraToolDescriptors.find((d) => d.name === name)!;
+  it.each(commentTools)(
+    '%s description states the four formats, the plain text default and a table example',
+    (name) => {
+      const { description } = jiraToolDescriptors.find((d) => d.name === name)!;
 
-    expect(description).toContain('"text" (default, plain text)');
-    expect(description).toContain('"markdown"');
-    expect(description).toContain('"adf"');
-    expect(description).toContain('"wiki"');
-    expect(description).toContain(tableExample);
-  });
+      expect(description).toContain('"text" (default, plain text)');
+      expect(description).toContain('"markdown"');
+      expect(description).toContain('"adf"');
+      expect(description).toContain('"wiki"');
+      expect(description).toContain(tableExample);
+    },
+  );
 
   it.each(commentTools)('%s steers structured content to markdown and warns that text is one paragraph', (name) => {
     const descriptor = jiraToolDescriptors.find((d) => d.name === name)!;
     const { description } = descriptor;
-    const properties = (inputJsonSchema(descriptor) as { properties: Record<string, { description: string }> }).properties;
+    const properties = (inputJsonSchema(descriptor) as { properties: Record<string, { description: string }> })
+      .properties;
 
     expect(description).toContain('ONE paragraph');
     expect(description).toContain('one option per bullet');
@@ -1566,7 +1618,11 @@ describe('comment format', () => {
     const mockJira = makeMockJira();
     mockJira.addComment.mockResolvedValue({ id: '1' });
 
-    await jiraAddCommentHandler({ jira: mockJira as any })({ key: 'TAP-1', body: '!shot.png|thumbnail!', format: 'wiki' });
+    await jiraAddCommentHandler({ jira: mockJira as any })({
+      key: 'TAP-1',
+      body: '!shot.png|thumbnail!',
+      format: 'wiki',
+    });
     await jiraAddCommentHandler({ jira: mockJira as any })({
       key: 'TAP-1',
       body: '!shot.png|thumbnail!',
@@ -1631,9 +1687,7 @@ describe('jiraLinkIssuesHandler', () => {
   });
 
   it('matches link type case-insensitively', async () => {
-    mockJira.listIssueLinkTypes.mockResolvedValue([
-      { name: 'Blocks', inward: 'is blocked by', outward: 'blocks' },
-    ]);
+    mockJira.listIssueLinkTypes.mockResolvedValue([{ name: 'Blocks', inward: 'is blocked by', outward: 'blocks' }]);
     mockJira.linkIssues.mockResolvedValue(undefined);
 
     const handler = jiraLinkIssuesHandler({ jira: mockJira as any });
@@ -1643,16 +1697,12 @@ describe('jiraLinkIssuesHandler', () => {
       type: 'blocks',
     });
 
-    expect(mockJira.linkIssues).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'Blocks' }),
-    );
+    expect(mockJira.linkIssues).toHaveBeenCalledWith(expect.objectContaining({ type: 'Blocks' }));
     expect(JSON.parse(contentText(result)).type).toBe('Blocks');
   });
 
   it('passes optional comment when linking', async () => {
-    mockJira.listIssueLinkTypes.mockResolvedValue([
-      { name: 'Relates', inward: 'relates to', outward: 'relates to' },
-    ]);
+    mockJira.listIssueLinkTypes.mockResolvedValue([{ name: 'Relates', inward: 'relates to', outward: 'relates to' }]);
     mockJira.linkIssues.mockResolvedValue(undefined);
 
     const handler = jiraLinkIssuesHandler({ jira: mockJira as any });
@@ -1663,15 +1713,11 @@ describe('jiraLinkIssuesHandler', () => {
       comment: 'Related feature work',
     });
 
-    expect(mockJira.linkIssues).toHaveBeenCalledWith(
-      expect.objectContaining({ comment: 'Related feature work' }),
-    );
+    expect(mockJira.linkIssues).toHaveBeenCalledWith(expect.objectContaining({ comment: 'Related feature work' }));
   });
 
   it('throws when link type not found', async () => {
-    mockJira.listIssueLinkTypes.mockResolvedValue([
-      { name: 'Blocks', inward: 'is blocked by', outward: 'blocks' },
-    ]);
+    mockJira.listIssueLinkTypes.mockResolvedValue([{ name: 'Blocks', inward: 'is blocked by', outward: 'blocks' }]);
 
     const handler = jiraLinkIssuesHandler({ jira: mockJira as any });
 
@@ -1738,7 +1784,13 @@ describe('jiraGetCommentsHandler', () => {
         type: 'doc',
         version: 1,
         content: [
-          { type: 'paragraph', content: [{ type: 'text', text: 'Hello ' }, { type: 'mention', attrs: { id: 'acc-9', text: '@Carol Example' } }] },
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: 'Hello ' },
+              { type: 'mention', attrs: { id: 'acc-9', text: '@Carol Example' } },
+            ],
+          },
           { type: 'paragraph', content: [{ type: 'text', text: 'Second paragraph' }] },
         ],
       },
@@ -1750,7 +1802,9 @@ describe('jiraGetCommentsHandler', () => {
     it('returns id, author name, created, updated and plain-text body only', async () => {
       mockJira.getComments.mockResolvedValue([rawComment]);
 
-      const result = await jiraGetCommentsHandler({ jira: mockJira as any })(jiraGetCommentsSchema.parse({ key: 'TAP-1' }));
+      const result = await jiraGetCommentsHandler({ jira: mockJira as any })(
+        jiraGetCommentsSchema.parse({ key: 'TAP-1' }),
+      );
 
       const parsed = JSON.parse(contentText(result));
       expect(parsed.items).toEqual([
@@ -1770,7 +1824,9 @@ describe('jiraGetCommentsHandler', () => {
     it('keeps parentId on thread replies', async () => {
       mockJira.getComments.mockResolvedValue([{ ...rawComment, id: '11', parentId: '10' }]);
 
-      const result = await jiraGetCommentsHandler({ jira: mockJira as any })(jiraGetCommentsSchema.parse({ key: 'TAP-1' }));
+      const result = await jiraGetCommentsHandler({ jira: mockJira as any })(
+        jiraGetCommentsSchema.parse({ key: 'TAP-1' }),
+      );
 
       expect(JSON.parse(contentText(result)).items[0]).toMatchObject({ id: '11', parentId: '10' });
     });
@@ -1891,9 +1947,7 @@ describe('jiraSearchUsersHandler', () => {
   });
 
   it('searches users by query', async () => {
-    const users = [
-      { accountId: 'abc', displayName: 'John Doe', emailAddress: 'john@example.com' },
-    ];
+    const users = [{ accountId: 'abc', displayName: 'John Doe', emailAddress: 'john@example.com' }];
     mockJira.searchUsers.mockResolvedValue(users);
 
     const handler = jiraSearchUsersHandler({ jira: mockJira as any });
@@ -2030,29 +2084,32 @@ describe('jiraGetAttachmentHandler', () => {
     });
   });
 
-  it.each(['image/png', 'video/mp4'])('returns metadata and a message, no bytes, when the client skipped a %s over the cap', async (mimeType) => {
-    mockJira.getAttachmentContent.mockResolvedValue({
-      id: '50002',
-      filename: 'big.file',
-      mimeType,
-      size: MAX_INLINE_ATTACHMENT_BYTES + 1,
-    });
+  it.each(['image/png', 'video/mp4'])(
+    'returns metadata and a message, no bytes, when the client skipped a %s over the cap',
+    async (mimeType) => {
+      mockJira.getAttachmentContent.mockResolvedValue({
+        id: '50002',
+        filename: 'big.file',
+        mimeType,
+        size: MAX_INLINE_ATTACHMENT_BYTES + 1,
+      });
 
-    const handler = jiraGetAttachmentHandler({ jira: mockJira as any });
-    const result = await handler({ attachmentId: '50002', issueKey: 'TAP-1' });
+      const handler = jiraGetAttachmentHandler({ jira: mockJira as any });
+      const result = await handler({ attachmentId: '50002', issueKey: 'TAP-1' });
 
-    expect(result.content).toHaveLength(1);
-    expect(result.content[0].type).toBe('text');
-    const body = JSON.parse((result.content[0] as { type: 'text'; text: string }).text);
-    expect(body).toEqual({
-      id: '50002',
-      filename: 'big.file',
-      mimeType,
-      size: MAX_INLINE_ATTACHMENT_BYTES + 1,
-      issueKey: 'TAP-1',
-      message: expect.stringContaining(String(MAX_INLINE_ATTACHMENT_BYTES)),
-    });
-  });
+      expect(result.content).toHaveLength(1);
+      expect(result.content[0].type).toBe('text');
+      const body = JSON.parse((result.content[0] as { type: 'text'; text: string }).text);
+      expect(body).toEqual({
+        id: '50002',
+        filename: 'big.file',
+        mimeType,
+        size: MAX_INLINE_ATTACHMENT_BYTES + 1,
+        issueKey: 'TAP-1',
+        message: expect.stringContaining(String(MAX_INLINE_ATTACHMENT_BYTES)),
+      });
+    },
+  );
 });
 
 describe('jiraAddAttachmentHandler', () => {
@@ -2114,7 +2171,9 @@ describe('jiraAddAttachmentHandler', () => {
     const notFound = axiosError(404, { errorMessages: ['Issue does not exist'] });
     mockJira.addAttachments.mockRejectedValue(notFound);
 
-    await expect(jiraAddAttachmentHandler({ jira: mockJira as any })({ key: 'PROJ-404', paths: [file] })).rejects.toBe(notFound);
+    await expect(jiraAddAttachmentHandler({ jira: mockJira as any })({ key: 'PROJ-404', paths: [file] })).rejects.toBe(
+      notFound,
+    );
   });
 });
 
@@ -2150,12 +2209,7 @@ describe('jiraAddAttachmentSchema', () => {
 describe('jiraGetChangelogsHandler', () => {
   let mockJira: MockJira;
 
-  const rawChangelog = (
-    id: string,
-    created: string,
-    displayName: string,
-    items: Array<Record<string, unknown>>,
-  ) => ({
+  const rawChangelog = (id: string, created: string, displayName: string, items: Array<Record<string, unknown>>) => ({
     id,
     created,
     author: {
@@ -2353,13 +2407,16 @@ describe('jiraGetChangelogsHandler', () => {
     ['multi-key cursor', { keys: ['TAP-1', 'TAP-2'], cursor: '20', limit: 20, maxValueChars: 200 }],
     ['non-numeric cursor', { keys: ['TAP-1'], cursor: 'abc', limit: 20, maxValueChars: 200 }],
     ['negative cursor', { keys: ['TAP-1'], cursor: '-1', limit: 20, maxValueChars: 200 }],
-  ])('rejects invalid cursor (%s) with ProtocolError(InvalidParams) without calling getChangelogs', async (_label, args) => {
-    const handler = jiraGetChangelogsHandler({ jira: mockJira as any });
+  ])(
+    'rejects invalid cursor (%s) with ProtocolError(InvalidParams) without calling getChangelogs',
+    async (_label, args) => {
+      const handler = jiraGetChangelogsHandler({ jira: mockJira as any });
 
-    await expect(handler(args)).rejects.toThrow(ProtocolError);
-    await expect(handler(args)).rejects.toMatchObject({ code: ProtocolErrorCode.InvalidParams });
-    expect(mockJira.getChangelogs).not.toHaveBeenCalled();
-  });
+      await expect(handler(args)).rejects.toThrow(ProtocolError);
+      await expect(handler(args)).rejects.toMatchObject({ code: ProtocolErrorCode.InvalidParams });
+      expect(mockJira.getChangelogs).not.toHaveBeenCalled();
+    },
+  );
 
   it('enforces bounded concurrency of at most 5 in-flight getChangelogs calls', async () => {
     const keys = Array.from({ length: 12 }, (_, i) => `TAP-${i + 1}`);
@@ -2447,7 +2504,8 @@ describe('limit bounds', () => {
     expect(schema.parse(base).limit).toBe(defaultLimit);
 
     const descriptor = jiraToolDescriptors.find((d) => d.name === name)!;
-    const limit = (inputJsonSchema(descriptor) as { properties: Record<string, any>; required?: string[] }).properties.limit;
+    const limit = (inputJsonSchema(descriptor) as { properties: Record<string, any>; required?: string[] }).properties
+      .limit;
     expect(limit.maximum).toBe(100);
     expect(limit.default).toBe(defaultLimit);
     expect((inputJsonSchema(descriptor) as { required?: string[] }).required ?? []).not.toContain('limit');
@@ -2456,13 +2514,17 @@ describe('limit bounds', () => {
   it.each([
     ['jira_get_issues', jiraGetIssuesSchema, { jql: 'project = TAP' }],
     ['jira_get_comments', jiraGetCommentsSchema, { key: 'TAP-1' }],
-  ] as const)('%s takes only a whole-number limit of at least 1, and publishes it as an integer with minimum 1', (name, schema, base) => {
-    expect(schema.safeParse({ ...base, limit: 1 }).success).toBe(true);
-    for (const limit of [0, -1, 1.5]) expect(schema.safeParse({ ...base, limit }).success, `limit ${limit}`).toBe(false);
+  ] as const)(
+    '%s takes only a whole-number limit of at least 1, and publishes it as an integer with minimum 1',
+    (name, schema, base) => {
+      expect(schema.safeParse({ ...base, limit: 1 }).success).toBe(true);
+      for (const limit of [0, -1, 1.5])
+        expect(schema.safeParse({ ...base, limit }).success, `limit ${limit}`).toBe(false);
 
-    const descriptor = jiraToolDescriptors.find((d) => d.name === name)!;
-    expect(inputJsonSchema(descriptor).properties.limit).toMatchObject({ type: 'integer', minimum: 1, maximum: 100 });
-  });
+      const descriptor = jiraToolDescriptors.find((d) => d.name === name)!;
+      expect(inputJsonSchema(descriptor).properties.limit).toMatchObject({ type: 'integer', minimum: 1, maximum: 100 });
+    },
+  );
 });
 
 describe('jiraToolDescriptors titles and annotations', () => {

@@ -3,10 +3,21 @@ import { GitHubClient, JiraClient, ISSUE_KEY_PATTERN } from '../../services/inde
 import type { PrInfo } from '../../services/index.js';
 import { ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
 import type { ResourceDescriptor, ToolDescriptor } from '../index.js';
-import { ADDITIVE_HINTS, DESTRUCTIVE_HINTS, DESTRUCTIVE_NON_IDEMPOTENT_HINTS, IDEMPOTENT_HINTS, READ_ONLY_HINTS } from '../register.js';
+import {
+  ADDITIVE_HINTS,
+  DESTRUCTIVE_HINTS,
+  DESTRUCTIVE_NON_IDEMPOTENT_HINTS,
+  IDEMPOTENT_HINTS,
+  READ_ONLY_HINTS,
+} from '../register.js';
 import { paginated } from '../helpers.js';
 import type { PageResult } from '../../services/github/github-client.js';
-import { toPrCommentAck, toPrReviewAck, toPrReviewCommentAck, toPrUpdateAck } from '../../services/github/github-acks.js';
+import {
+  toPrCommentAck,
+  toPrReviewAck,
+  toPrReviewCommentAck,
+  toPrUpdateAck,
+} from '../../services/github/github-acks.js';
 
 // ---------------------------------------------------------------------------
 // Shared field schemas
@@ -27,31 +38,43 @@ export const githubGetPrsSchema = z.object({
     .regex(ISSUE_KEY_PATTERN)
     .optional()
     .describe('Single issue key to search for (e.g., "TAP-1267").'),
-  keys: z
-    .array(z.string().max(20))
-    .max(20)
-    .optional()
-    .describe('Multiple issue keys for batched search.'),
-  state: z
-    .enum(['open', 'closed', 'all'])
-    .optional()
-    .default('open')
-    .describe('Filter PRs by state (default "open").'),
+  keys: z.array(z.string().max(20)).max(20).optional().describe('Multiple issue keys for batched search.'),
+  state: z.enum(['open', 'closed', 'all']).optional().default('open').describe('Filter PRs by state (default "open").'),
   limit: z.number().min(1).max(100).optional().default(20).describe('Maximum items per page (default 20).'),
   cursor: z.string().max(50).optional().describe('Opaque pagination token from a previous response.'),
-  searchBranches: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe('Also search by branch name for the given issue key.'),
+  searchBranches: z.boolean().optional().default(false).describe('Also search by branch name for the given issue key.'),
 });
 
 export const githubGetCopilotUnresolvedPrsSchema = z.object({
   repo: repoField,
-  prNumbers: z.array(z.number().int().positive().max(2147483647)).optional().describe('Omit for the authenticated user\'s PRs, [] for all authors, or list PR numbers for any author/state (duplicates ignored).'),
-  state: z.enum(['open', 'closed', 'all']).optional().default('open').describe('Discovery state: open (default), closed including merged, or all; ignored for explicit PR numbers.'),
-  limit: z.number().int().min(1).max(100).optional().default(20).describe('Maximum candidate PRs scanned per call (default 20, max 100); all unresolved Copilot originating comment bodies are collected per matching PR.'),
-  cursor: z.string().regex(/^[A-Za-z0-9_-]+$/).optional().describe('Opaque continuation token; keep repo, selection, discovery state, limit and authenticated user unchanged.'),
+  prNumbers: z
+    .array(z.number().int().positive().max(2147483647))
+    .optional()
+    .describe(
+      "Omit for the authenticated user's PRs, [] for all authors, or list PR numbers for any author/state (duplicates ignored).",
+    ),
+  state: z
+    .enum(['open', 'closed', 'all'])
+    .optional()
+    .default('open')
+    .describe('Discovery state: open (default), closed including merged, or all; ignored for explicit PR numbers.'),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .optional()
+    .default(20)
+    .describe(
+      'Maximum candidate PRs scanned per call (default 20, max 100); all unresolved Copilot originating comment bodies are collected per matching PR.',
+    ),
+  cursor: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .optional()
+    .describe(
+      'Opaque continuation token; keep repo, selection, discovery state, limit and authenticated user unchanged.',
+    ),
 });
 
 export const githubGetCodeReviewReadySchema = z.object({
@@ -62,13 +85,7 @@ export const githubGetCodeReviewReadySchema = z.object({
     .optional()
     .default('Ready For Code Review')
     .describe('Jira status to search for tickets in (default "Ready For Code Review").'),
-  project: z
-    .string()
-    .min(1)
-    .max(20)
-    .optional()
-    .default('TAP')
-    .describe('Jira project key to search (default "TAP").'),
+  project: z.string().min(1).max(20).optional().default('TAP').describe('Jira project key to search (default "TAP").'),
   assignee: z
     .string()
     .min(1)
@@ -76,11 +93,7 @@ export const githubGetCodeReviewReadySchema = z.object({
     .optional()
     .default('currentUser()')
     .describe('Jira assignee filter — JQL expression (default "currentUser()").'),
-  prState: z
-    .enum(['open', 'all'])
-    .optional()
-    .default('open')
-    .describe('Filter PRs by state (default "open").'),
+  prState: z.enum(['open', 'all']).optional().default('open').describe('Filter PRs by state (default "open").'),
 });
 
 export const githubCreatePrSchema = z.object({
@@ -106,52 +119,32 @@ export const githubListBranchesSchema = z.object({
 
 export const githubGetPrDetailsSchema = z.object({
   repo: repoField,
-  prNumber: z
-    .number()
-    .int()
-    .positive()
-    .describe('Pull request number.'),
+  prNumber: z.number().int().positive().describe('Pull request number.'),
 });
 
 export const githubGetPrReviewsSchema = z.object({
   repo: repoField,
-  prNumber: z
-    .number()
-    .int()
-    .positive()
-    .describe('Pull request number.'),
+  prNumber: z.number().int().positive().describe('Pull request number.'),
   limit: z.number().min(1).max(100).optional().default(20).describe('Maximum items per page (default 20).'),
   cursor: z.string().max(50).optional().describe('Opaque pagination token from a previous response.'),
 });
 
 export const githubGetPrCommentsSchema = z.object({
   repo: repoField,
-  prNumber: z
-    .number()
-    .int()
-    .positive()
-    .describe('Pull request number.'),
+  prNumber: z.number().int().positive().describe('Pull request number.'),
   limit: z.number().min(1).max(100).optional().default(20).describe('Maximum items per page (default 20).'),
   cursor: z.string().max(50).optional().describe('Opaque pagination token from a previous response.'),
 });
 
 export const githubUpdatePrCommentSchema = z.object({
   repo: repoField,
-  commentId: z
-    .number()
-    .int()
-    .positive()
-    .describe('Comment ID to update.'),
+  commentId: z.number().int().positive().describe('Comment ID to update.'),
   body: z.string().min(1).max(65536).describe('Updated comment body (Markdown supported).'),
 });
 
 export const githubGetPrChecksSchema = z.object({
   repo: repoField,
-  prNumber: z
-    .number()
-    .int()
-    .positive()
-    .describe('Pull request number.'),
+  prNumber: z.number().int().positive().describe('Pull request number.'),
 });
 
 export const githubGetPrReviewThreadsSchema = z.object({
@@ -177,15 +170,27 @@ export const githubDeletePrIssueCommentSchema = z.object({
 export const githubMergePrSchema = z.object({
   repo: repoField,
   prNumber: z.number().int().positive().describe('Pull request number.'),
-  mergeMethod: z.enum(['merge', 'squash', 'rebase']).optional().default('merge').describe('Merge method: merge, squash, or rebase.'),
-  sha: z.string().max(64).optional().describe('SHA of the head commit to ensure the PR hasn\'t been updated.'),
+  mergeMethod: z
+    .enum(['merge', 'squash', 'rebase'])
+    .optional()
+    .default('merge')
+    .describe('Merge method: merge, squash, or rebase.'),
+  sha: z.string().max(64).optional().describe("SHA of the head commit to ensure the PR hasn't been updated."),
 });
 
 export const githubRequestPrReviewersSchema = z.object({
   repo: repoField,
   prNumber: z.number().int().positive().describe('Pull request number.'),
-  reviewers: z.array(z.string().min(1).max(100)).min(1).max(50).describe('GitHub usernames to request review from (max 50).'),
-  teamReviewers: z.array(z.string().min(1).max(100)).max(10).optional().describe('Team slugs to request review from (max 10).'),
+  reviewers: z
+    .array(z.string().min(1).max(100))
+    .min(1)
+    .max(50)
+    .describe('GitHub usernames to request review from (max 50).'),
+  teamReviewers: z
+    .array(z.string().min(1).max(100))
+    .max(10)
+    .optional()
+    .describe('Team slugs to request review from (max 10).'),
 });
 
 export const githubUpdatePrLabelsSchema = z.object({
@@ -197,7 +202,9 @@ export const githubUpdatePrLabelsSchema = z.object({
 export const githubUpdatePrAssigneesSchema = z.object({
   repo: repoField,
   prNumber: z.number().int().positive().describe('Pull request number.'),
-  assignees: z.array(z.string().min(1).max(100)).describe('Usernames to assign to the PR (adds to existing assignees).'),
+  assignees: z
+    .array(z.string().min(1).max(100))
+    .describe('Usernames to assign to the PR (adds to existing assignees).'),
 });
 
 export const githubDismissPrReviewSchema = z.object({
@@ -216,7 +223,7 @@ export const githubGetPrFilesSchema = z.object({
     .boolean()
     .optional()
     .default(false)
-    .describe('Include each file\'s diff patch, truncated at 2000 characters (default false).'),
+    .describe("Include each file's diff patch, truncated at 2000 characters (default false)."),
 });
 
 export const githubGetPrCommitsSchema = z.object({
@@ -226,125 +233,149 @@ export const githubGetPrCommitsSchema = z.object({
   cursor: z.string().max(50).optional().describe('Opaque pagination token from a previous response.'),
 });
 
-export const githubGetFileContentsSchema = z.object({
-  repo: repoField,
-  path: z.string().min(1).max(1024).describe('File path relative to repo root (e.g., "src/file.ts").'),
-  ref: z.string().max(255).optional().describe('Branch or commit SHA (defaults to the repo\'s default branch).'),
-  startLine: z.number().int().positive().optional().describe('First line to return, 1-based (default: start of file).'),
-  endLine: z.number().int().positive().optional().describe('Last line to return, inclusive (default: end of file).'),
-}).refine((data) => data.startLine === undefined || data.endLine === undefined || data.startLine <= data.endLine, {
-  message: 'startLine must be less than or equal to endLine',
-});
+export const githubGetFileContentsSchema = z
+  .object({
+    repo: repoField,
+    path: z.string().min(1).max(1024).describe('File path relative to repo root (e.g., "src/file.ts").'),
+    ref: z.string().max(255).optional().describe("Branch or commit SHA (defaults to the repo's default branch)."),
+    startLine: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe('First line to return, 1-based (default: start of file).'),
+    endLine: z.number().int().positive().optional().describe('Last line to return, inclusive (default: end of file).'),
+  })
+  .refine((data) => data.startLine === undefined || data.endLine === undefined || data.startLine <= data.endLine, {
+    message: 'startLine must be less than or equal to endLine',
+  });
 
-export const githubUpdatePrSchema = z.object({
-  repo: repoField,
-  prNumber: z
-    .number()
-    .int()
-    .positive()
-    .describe('Pull request number.'),
-  title: z.string().max(255).optional().describe('New pull request title.'),
-  body: z.string().min(1).max(65536).optional().describe('New pull request body (Markdown supported).'),
-  state: z.enum(['open', 'closed']).optional().describe('New state for the PR.'),
-  base: z.string().max(255).optional().describe('New base branch for the PR.'),
-  maintainerCanModify: z
-    .boolean()
-    .optional()
-    .describe('Whether maintainers can modify the PR.'),
-  draft: z
-    .boolean()
-    .optional()
-    .describe('Set true to convert the PR to a draft, false to mark it ready for review.'),
-}).refine(
-  (data) =>
-    data.title ||
-    data.body ||
-    data.state ||
-    data.base ||
-    data.maintainerCanModify !== undefined ||
-    data.draft !== undefined,
-  { message: 'At least one of title, body, state, base, maintainerCanModify, or draft must be provided' },
-);
+export const githubUpdatePrSchema = z
+  .object({
+    repo: repoField,
+    prNumber: z.number().int().positive().describe('Pull request number.'),
+    title: z.string().max(255).optional().describe('New pull request title.'),
+    body: z.string().min(1).max(65536).optional().describe('New pull request body (Markdown supported).'),
+    state: z.enum(['open', 'closed']).optional().describe('New state for the PR.'),
+    base: z.string().max(255).optional().describe('New base branch for the PR.'),
+    maintainerCanModify: z.boolean().optional().describe('Whether maintainers can modify the PR.'),
+    draft: z.boolean().optional().describe('Set true to convert the PR to a draft, false to mark it ready for review.'),
+  })
+  .refine(
+    (data) =>
+      data.title ||
+      data.body ||
+      data.state ||
+      data.base ||
+      data.maintainerCanModify !== undefined ||
+      data.draft !== undefined,
+    { message: 'At least one of title, body, state, base, maintainerCanModify, or draft must be provided' },
+  );
 
-export const githubSearchPrsSchema = z.object({
-  query: z.string().max(200).optional().describe('Additional free-text search terms.'),
-  author: z.string().max(100).optional().describe('GitHub username to filter by author.'),
-  repo: repoField.optional().describe('Repository "owner/name" to filter by.'),
-  state: z.enum(['open', 'closed', 'all']).optional().default('open').describe('Filter PRs by state (default "open").'),
-  limit: z.number().min(1).max(100).optional().default(20).describe('Maximum items per page (default 20).'),
-  cursor: z.string().max(50).optional().describe('Opaque pagination token.'),
-  label: z.string().max(100).optional().describe('Filter by label name.'),
-  reviewRequested: z.string().max(100).optional().describe('Filter by username of requested reviewer.'),
-  base: z.string().max(100).optional().describe('Filter by base branch name.'),
-}).refine(
-  (data) => data.query || data.author || data.repo || data.label || data.reviewRequested || data.base,
-  { message: 'At least one of query, author, repo, label, reviewRequested, or base must be provided' },
-);
+export const githubSearchPrsSchema = z
+  .object({
+    query: z.string().max(200).optional().describe('Additional free-text search terms.'),
+    author: z.string().max(100).optional().describe('GitHub username to filter by author.'),
+    repo: repoField.optional().describe('Repository "owner/name" to filter by.'),
+    state: z
+      .enum(['open', 'closed', 'all'])
+      .optional()
+      .default('open')
+      .describe('Filter PRs by state (default "open").'),
+    limit: z.number().min(1).max(100).optional().default(20).describe('Maximum items per page (default 20).'),
+    cursor: z.string().max(50).optional().describe('Opaque pagination token.'),
+    label: z.string().max(100).optional().describe('Filter by label name.'),
+    reviewRequested: z.string().max(100).optional().describe('Filter by username of requested reviewer.'),
+    base: z.string().max(100).optional().describe('Filter by base branch name.'),
+  })
+  .refine((data) => data.query || data.author || data.repo || data.label || data.reviewRequested || data.base, {
+    message: 'At least one of query, author, repo, label, reviewRequested, or base must be provided',
+  });
 
-export const githubCreatePrReviewCommentSchema = z.object({
-  repo: repoField,
-  prNumber: z.number().int().positive().describe('Pull request number.'),
-  path: z
-    .string()
-    .min(1)
-    .max(1024)
-    .optional()
-    .describe('File path relative to repo root (e.g., "src/file.ts"). Required unless `inReplyTo` is set.'),
-  body: z.string().min(1).max(65536).describe('Comment body (Markdown supported).'),
-  commitId: z
-    .string()
-    .min(1)
-    .max(64)
-    .optional()
-    .describe('SHA of the commit being commented on. Required unless `inReplyTo` is set.'),
-  line: z
-    .number()
-    .int()
-    .positive()
-    .optional()
-    .describe('Line number in the diff (or end line for multi-line comments). Required unless `inReplyTo` is set.'),
-  inReplyTo: z
-    .number()
-    .int()
-    .positive()
-    .optional()
-    .describe(
-      'ID of an existing review comment to reply to. When set, the comment is posted as a reply ' +
-      'in that thread and `path`, `commitId`, `line`, `startLine`, `side`, and `startSide` are ignored.',
-    ),
-  startLine: z.number().int().positive().optional().describe('Start line for multi-line comments (must be less than `line`).'),
-  side: z.enum(['LEFT', 'RIGHT']).optional().default('RIGHT').describe('Which side of the diff: "LEFT" (base) or "RIGHT" (head).'),
-  startSide: z.enum(['LEFT', 'RIGHT']).optional().describe('Start side for multi-line comments (defaults to the value of `side`).'),
-  suggestedReplacement: z.string().max(65536).optional().describe(
-    'If provided, wraps the comment as a GitHub suggested change. ' +
-    'The replacement code is formatted inside a ```suggestion code fence, ' +
-    'and GitHub renders it with an "Apply suggestion" button.',
-  ),
-}).refine(
-  (data) => {
-    if (data.inReplyTo !== undefined) {
+export const githubCreatePrReviewCommentSchema = z
+  .object({
+    repo: repoField,
+    prNumber: z.number().int().positive().describe('Pull request number.'),
+    path: z
+      .string()
+      .min(1)
+      .max(1024)
+      .optional()
+      .describe('File path relative to repo root (e.g., "src/file.ts"). Required unless `inReplyTo` is set.'),
+    body: z.string().min(1).max(65536).describe('Comment body (Markdown supported).'),
+    commitId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe('SHA of the commit being commented on. Required unless `inReplyTo` is set.'),
+    line: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe('Line number in the diff (or end line for multi-line comments). Required unless `inReplyTo` is set.'),
+    inReplyTo: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe(
+        'ID of an existing review comment to reply to. When set, the comment is posted as a reply ' +
+          'in that thread and `path`, `commitId`, `line`, `startLine`, `side`, and `startSide` are ignored.',
+      ),
+    startLine: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe('Start line for multi-line comments (must be less than `line`).'),
+    side: z
+      .enum(['LEFT', 'RIGHT'])
+      .optional()
+      .default('RIGHT')
+      .describe('Which side of the diff: "LEFT" (base) or "RIGHT" (head).'),
+    startSide: z
+      .enum(['LEFT', 'RIGHT'])
+      .optional()
+      .describe('Start side for multi-line comments (defaults to the value of `side`).'),
+    suggestedReplacement: z
+      .string()
+      .max(65536)
+      .optional()
+      .describe(
+        'If provided, wraps the comment as a GitHub suggested change. ' +
+          'The replacement code is formatted inside a ```suggestion code fence, ' +
+          'and GitHub renders it with an "Apply suggestion" button.',
+      ),
+  })
+  .refine(
+    (data) => {
+      if (data.inReplyTo !== undefined) {
+        return true;
+      }
+      return data.path !== undefined && data.commitId !== undefined && data.line !== undefined;
+    },
+    { message: 'path, commitId, and line are required unless inReplyTo is provided' },
+  )
+  .refine(
+    (data) => {
+      if (data.startLine !== undefined && data.line !== undefined && data.startLine >= data.line) {
+        return false;
+      }
       return true;
-    }
-    return data.path !== undefined && data.commitId !== undefined && data.line !== undefined;
-  },
-  { message: 'path, commitId, and line are required unless inReplyTo is provided' },
-).refine(
-  (data) => {
-    if (data.startLine !== undefined && data.line !== undefined && data.startLine >= data.line) {
-      return false;
-    }
-    return true;
-  },
-  { message: 'startLine must be less than line for multi-line comments' },
-).refine(
-  (data) => {
-    if (data.startSide !== undefined && data.startLine === undefined) {
-      return false;
-    }
-    return true;
-  },
-  { message: 'startSide requires startLine to be provided' },
-);
+    },
+    { message: 'startLine must be less than line for multi-line comments' },
+  )
+  .refine(
+    (data) => {
+      if (data.startSide !== undefined && data.startLine === undefined) {
+        return false;
+      }
+      return true;
+    },
+    { message: 'startSide requires startLine to be provided' },
+  );
 
 export const githubGetPrReviewCommentsSchema = z.object({
   repo: repoField,
@@ -398,7 +429,10 @@ function parsePageCursor(cursor: string | undefined): number {
   const trimmed = cursor.trim();
   const n = parseInt(trimmed, 10);
   if (String(n) !== trimmed || n < 1) {
-    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Invalid cursor: "${cursor}". Must be a positive integer.`);
+    throw new ProtocolError(
+      ProtocolErrorCode.InvalidParams,
+      `Invalid cursor: "${cursor}". Must be a positive integer.`,
+    );
   }
   return n;
 }
@@ -409,7 +443,10 @@ function parseOffsetCursor(cursor: string | undefined): number {
   const trimmed = cursor.trim();
   const n = parseInt(trimmed, 10);
   if (String(n) !== trimmed || n < 0) {
-    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Invalid cursor: "${cursor}". Must be a non-negative integer.`);
+    throw new ProtocolError(
+      ProtocolErrorCode.InvalidParams,
+      `Invalid cursor: "${cursor}". Must be a non-negative integer.`,
+    );
   }
   return n;
 }
@@ -429,81 +466,78 @@ function pageResponse<T>({ items, hasMore }: PageResult<T>, page: number) {
 // ---------------------------------------------------------------------------
 // Handler Factories
 // ---------------------------------------------------------------------------
-type ToolHandler<T = unknown> = (
-  clients: { github: GitHubClient; jira?: JiraClient },
-) => (args: T) => Promise<{
+type ToolHandler<T = unknown> = (clients: { github: GitHubClient; jira?: JiraClient }) => (args: T) => Promise<{
   content: { type: 'text'; text: string }[];
 }>;
 
-export const githubGetPrsHandler: ToolHandler<z.infer<typeof githubGetPrsSchema>> =
-  (_clients) => async (args) => {
-    const { issueKey, keys, searchBranches, state = 'open', cursor } = args;
-    const limit = args.limit ?? 20;
+export const githubGetPrsHandler: ToolHandler<z.infer<typeof githubGetPrsSchema>> = (_clients) => async (args) => {
+  const { issueKey, keys, searchBranches, state = 'open', cursor } = args;
+  const limit = args.limit ?? 20;
 
-    if (keys && keys.length > 0) {
-      const grouped = await _clients.github.findPrsForIssueKeys(keys, state);
-      const allPrs: PrInfo[] = [];
-      for (const [, prs] of grouped) {
-        allPrs.push(...prs);
-      }
-
-      // Optionally merge branch-name results for each key
-      if (searchBranches) {
-        for (const key of keys) {
-          const branchPrs = await _clients.github.searchPrsByBranchName(key, state);
-          const branchItems = branchPrs.get(key) ?? [];
-          for (const pr of branchItems) {
-            if (!allPrs.some((p) => p.htmlUrl === pr.htmlUrl)) {
-              allPrs.push(pr);
-            }
-          }
-        }
-      }
-
-      const offset = parseOffsetCursor(cursor);
-      const sliced = allPrs.slice(offset, offset + limit);
-      const hasMore = allPrs.length > offset + limit;
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(paginated(sliced, hasMore ? String(offset + limit) : undefined)),
-          },
-        ],
-      };
+  if (keys && keys.length > 0) {
+    const grouped = await _clients.github.findPrsForIssueKeys(keys, state);
+    const allPrs: PrInfo[] = [];
+    for (const [, prs] of grouped) {
+      allPrs.push(...prs);
     }
 
-    if (issueKey) {
-      const offset = parseOffsetCursor(cursor);
-      // One extra PR past the page proves there is a next page; capped at offset + limit it never could.
-      const maxResults = offset + limit + 1;
-      let prs = await _clients.github.searchPrs(issueKey, maxResults, state);
-
-      // Optionally merge branch-name results
-      if (searchBranches) {
-        const branchPrs = await _clients.github.searchPrsByBranchName(issueKey, state);
-        const branchItems = branchPrs.get(issueKey) ?? [];
+    // Optionally merge branch-name results for each key
+    if (searchBranches) {
+      for (const key of keys) {
+        const branchPrs = await _clients.github.searchPrsByBranchName(key, state);
+        const branchItems = branchPrs.get(key) ?? [];
         for (const pr of branchItems) {
-          if (!prs.some((p) => p.htmlUrl === pr.htmlUrl)) {
-            prs.push(pr);
+          if (!allPrs.some((p) => p.htmlUrl === pr.htmlUrl)) {
+            allPrs.push(pr);
           }
         }
       }
-
-      const sliced = prs.slice(offset, offset + limit);
-      const hasMore = prs.length > offset + limit;
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(paginated(sliced, hasMore ? String(offset + limit) : undefined)),
-          },
-        ],
-      };
     }
 
-    throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Provide either issueKey or keys');
-  };
+    const offset = parseOffsetCursor(cursor);
+    const sliced = allPrs.slice(offset, offset + limit);
+    const hasMore = allPrs.length > offset + limit;
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(paginated(sliced, hasMore ? String(offset + limit) : undefined)),
+        },
+      ],
+    };
+  }
+
+  if (issueKey) {
+    const offset = parseOffsetCursor(cursor);
+    // One extra PR past the page proves there is a next page; capped at offset + limit it never could.
+    const maxResults = offset + limit + 1;
+    const prs = await _clients.github.searchPrs(issueKey, maxResults, state);
+
+    // Optionally merge branch-name results
+    if (searchBranches) {
+      const branchPrs = await _clients.github.searchPrsByBranchName(issueKey, state);
+      const branchItems = branchPrs.get(issueKey) ?? [];
+      for (const pr of branchItems) {
+        if (!prs.some((p) => p.htmlUrl === pr.htmlUrl)) {
+          prs.push(pr);
+        }
+      }
+    }
+
+    const sliced = prs.slice(offset, offset + limit);
+    const hasMore = prs.length > offset + limit;
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(paginated(sliced, hasMore ? String(offset + limit) : undefined)),
+        },
+      ],
+    };
+  }
+
+  throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Provide either issueKey or keys');
+};
 
 export const githubGetCopilotUnresolvedPrsHandler: ToolHandler<z.infer<typeof githubGetCopilotUnresolvedPrsSchema>> =
   (clients) => async (args) => {
@@ -513,12 +547,7 @@ export const githubGetCopilotUnresolvedPrsHandler: ToolHandler<z.infer<typeof gi
 
 export const githubGetCodeReviewReadyHandler: ToolHandler<z.infer<typeof githubGetCodeReviewReadySchema>> =
   (clients) => async (args) => {
-    const {
-      status = 'Ready For Code Review',
-      project = 'TAP',
-      assignee = 'currentUser()',
-      prState = 'open',
-    } = args;
+    const { status = 'Ready For Code Review', project = 'TAP', assignee = 'currentUser()', prState = 'open' } = args;
     if (!clients.jira) {
       throw new ProtocolError(
         ProtocolErrorCode.InternalError,
@@ -582,18 +611,17 @@ export const githubGetCodeReviewReadyHandler: ToolHandler<z.infer<typeof githubG
     };
   };
 
-export const githubCreatePrHandler: ToolHandler<z.infer<typeof githubCreatePrSchema>> =
-  (_clients) => async (args) => {
-    const pr = await _clients.github.createPullRequest({
-      repo: args.repo,
-      title: args.title,
-      head: args.head,
-      base: args.base,
-      body: args.body,
-      draft: args.draft,
-    });
-    return { content: [{ type: 'text', text: JSON.stringify(pr) }] };
-  };
+export const githubCreatePrHandler: ToolHandler<z.infer<typeof githubCreatePrSchema>> = (_clients) => async (args) => {
+  const pr = await _clients.github.createPullRequest({
+    repo: args.repo,
+    title: args.title,
+    head: args.head,
+    base: args.base,
+    body: args.body,
+    draft: args.draft,
+  });
+  return { content: [{ type: 'text', text: JSON.stringify(pr) }] };
+};
 
 export const githubAddPrCommentHandler: ToolHandler<z.infer<typeof githubAddPrCommentSchema>> =
   (_clients) => async (args) => {
@@ -695,29 +723,28 @@ export const githubGetFileContentsHandler: ToolHandler<z.infer<typeof githubGetF
     };
   };
 
-export const githubUpdatePrHandler: ToolHandler<z.infer<typeof githubUpdatePrSchema>> =
-  (_clients) => async (args) => {
-    const hasFieldUpdate =
-      args.title !== undefined ||
-      args.body !== undefined ||
-      args.state !== undefined ||
-      args.base !== undefined ||
-      args.maintainerCanModify !== undefined;
-    let detail;
-    if (hasFieldUpdate) {
-      detail = await _clients.github.updatePullRequest(args.repo, args.prNumber, {
-        title: args.title,
-        body: args.body,
-        state: args.state,
-        base: args.base,
-        maintainerCanModify: args.maintainerCanModify,
-      });
-    }
-    if (args.draft !== undefined) {
-      detail = await _clients.github.setPullRequestDraft(args.repo, args.prNumber, args.draft);
-    }
-    return { content: [{ type: 'text', text: JSON.stringify(detail && toPrUpdateAck(detail)) }] };
-  };
+export const githubUpdatePrHandler: ToolHandler<z.infer<typeof githubUpdatePrSchema>> = (_clients) => async (args) => {
+  const hasFieldUpdate =
+    args.title !== undefined ||
+    args.body !== undefined ||
+    args.state !== undefined ||
+    args.base !== undefined ||
+    args.maintainerCanModify !== undefined;
+  let detail;
+  if (hasFieldUpdate) {
+    detail = await _clients.github.updatePullRequest(args.repo, args.prNumber, {
+      title: args.title,
+      body: args.body,
+      state: args.state,
+      base: args.base,
+      maintainerCanModify: args.maintainerCanModify,
+    });
+  }
+  if (args.draft !== undefined) {
+    detail = await _clients.github.setPullRequestDraft(args.repo, args.prNumber, args.draft);
+  }
+  return { content: [{ type: 'text', text: JSON.stringify(detail && toPrUpdateAck(detail)) }] };
+};
 
 export const githubSearchPrsHandler: ToolHandler<z.infer<typeof githubSearchPrsSchema>> =
   (_clients) => async (args) => {
@@ -744,17 +771,18 @@ export const githubCreatePrReviewCommentHandler: ToolHandler<z.infer<typeof gith
       const suggestionBlock = '```suggestion\n' + args.suggestedReplacement + '\n```';
       body = body ? body + '\n\n' + suggestionBlock : suggestionBlock;
     }
-    const comment = args.inReplyTo !== undefined
-      ? await _clients.github.replyToPrReviewComment(args.repo, args.prNumber, args.inReplyTo, body)
-      : await _clients.github.createPrReviewComment(args.repo, args.prNumber, {
-        body,
-        path: args.path!,
-        commitId: args.commitId,
-        line: args.line!,
-        startLine: args.startLine,
-        side: args.side,
-        startSide: args.startSide,
-      });
+    const comment =
+      args.inReplyTo !== undefined
+        ? await _clients.github.replyToPrReviewComment(args.repo, args.prNumber, args.inReplyTo, body)
+        : await _clients.github.createPrReviewComment(args.repo, args.prNumber, {
+            body,
+            path: args.path!,
+            commitId: args.commitId,
+            line: args.line!,
+            startLine: args.startLine,
+            side: args.side,
+            startSide: args.startSide,
+          });
     return { content: [{ type: 'text', text: JSON.stringify(toPrReviewCommentAck(comment)) }] };
   };
 
@@ -816,14 +844,13 @@ export const githubDeletePrIssueCommentHandler: ToolHandler<z.infer<typeof githu
     return { content: [{ type: 'text', text: JSON.stringify({ success: true, message: 'Issue comment deleted' }) }] };
   };
 
-export const githubMergePrHandler: ToolHandler<z.infer<typeof githubMergePrSchema>> =
-  (_clients) => async (args) => {
-    const result = await _clients.github.mergePr(args.repo, args.prNumber, {
-      mergeMethod: args.mergeMethod ?? 'merge',
-      sha: args.sha,
-    });
-    return { content: [{ type: 'text', text: JSON.stringify(result) }] };
-  };
+export const githubMergePrHandler: ToolHandler<z.infer<typeof githubMergePrSchema>> = (_clients) => async (args) => {
+  const result = await _clients.github.mergePr(args.repo, args.prNumber, {
+    mergeMethod: args.mergeMethod ?? 'merge',
+    sha: args.sha,
+  });
+  return { content: [{ type: 'text', text: JSON.stringify(result) }] };
+};
 
 export const githubRequestPrReviewersHandler: ToolHandler<z.infer<typeof githubRequestPrReviewersSchema>> =
   (_clients) => async (args) => {
@@ -911,7 +938,8 @@ export const githubToolDescriptors: ToolDescriptor[] = [
   {
     name: 'github_get_pr_details',
     title: 'Get GitHub PR details',
-    description: 'Get full PR details (body, files changed, additions/deletions, mergeable state — may be null if still computing, base/head branches) by repo + PR number.',
+    description:
+      'Get full PR details (body, files changed, additions/deletions, mergeable state — may be null if still computing, base/head branches) by repo + PR number.',
     inputSchema: githubGetPrDetailsSchema,
     annotations: READ_ONLY_HINTS,
   },
@@ -939,14 +967,16 @@ export const githubToolDescriptors: ToolDescriptor[] = [
   {
     name: 'github_update_pr',
     title: 'Update GitHub PR',
-    description: 'Update an existing pull request (title, body, state, base branch, draft status, or maintainer settings). Returns a short ack (number, state, title, htmlUrl, updatedAt, branches), not the body.',
+    description:
+      'Update an existing pull request (title, body, state, base branch, draft status, or maintainer settings). Returns a short ack (number, state, title, htmlUrl, updatedAt, branches), not the body.',
     inputSchema: githubUpdatePrSchema,
     annotations: DESTRUCTIVE_HINTS,
   },
   {
     name: 'github_create_pr_review_comment',
     title: 'Create GitHub PR review comment',
-    description: 'Create an inline review comment on a pull request diff, reply to an existing one via `inReplyTo`, optionally with a suggested change.',
+    description:
+      'Create an inline review comment on a pull request diff, reply to an existing one via `inReplyTo`, optionally with a suggested change.',
     inputSchema: githubCreatePrReviewCommentSchema,
     annotations: ADDITIVE_HINTS,
   },
@@ -974,14 +1004,16 @@ export const githubToolDescriptors: ToolDescriptor[] = [
   {
     name: 'github_submit_pr_review',
     title: 'Submit GitHub PR review',
-    description: 'Submit a formal pull request review (APPROVE, REQUEST_CHANGES, or COMMENT), optionally with inline comments.',
+    description:
+      'Submit a formal pull request review (APPROVE, REQUEST_CHANGES, or COMMENT), optionally with inline comments.',
     inputSchema: githubSubmitPrReviewSchema,
     annotations: ADDITIVE_HINTS,
   },
   {
     name: 'github_get_pr_files',
     title: 'List GitHub PR files',
-    description: 'Get the list of files changed in a pull request (filename, status, additions, deletions). Set includePatch to also get each diff, truncated at 2000 characters.',
+    description:
+      'Get the list of files changed in a pull request (filename, status, additions, deletions). Set includePatch to also get each diff, truncated at 2000 characters.',
     inputSchema: githubGetPrFilesSchema,
     annotations: READ_ONLY_HINTS,
   },
@@ -995,7 +1027,8 @@ export const githubToolDescriptors: ToolDescriptor[] = [
   {
     name: 'github_get_file_contents',
     title: 'Get GitHub file contents',
-    description: 'Get the contents of a file in a repository, base64-decoded up to 100KB. Optional startLine/endLine return only that line range.',
+    description:
+      'Get the contents of a file in a repository, base64-decoded up to 100KB. Optional startLine/endLine return only that line range.',
     inputSchema: githubGetFileContentsSchema,
     annotations: READ_ONLY_HINTS,
   },

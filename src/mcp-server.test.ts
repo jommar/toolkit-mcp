@@ -55,7 +55,11 @@ function mockClient(methods: Record<string, Mock> = {}): MockClient {
     get(target, prop) {
       if (typeof prop !== 'string' || prop === 'then') return undefined;
       if (prop in target) return target[prop];
-      if (!extra.has(prop)) extra.set(prop, vi.fn(async () => Promise.reject(new Error(`unexpected call: ${prop}`))));
+      if (!extra.has(prop))
+        extra.set(
+          prop,
+          vi.fn(async () => Promise.reject(new Error(`unexpected call: ${prop}`))),
+        );
       return extra.get(prop);
     },
   });
@@ -223,7 +227,9 @@ describe('tools/list schemas', () => {
   });
 
   it('publishes for every tool the input schema the shared inputJsonSchema fixture derives from its descriptor', () => {
-    const declared = new Map([healthDescriptor, ...modules.flatMap((m) => m.getToolDescriptors())].map((d) => [d.name, d]));
+    const declared = new Map(
+      [healthDescriptor, ...modules.flatMap((m) => m.getToolDescriptors())].map((d) => [d.name, d]),
+    );
     for (const t of tools) expect(t.inputSchema, t.name).toEqual(inputJsonSchema(declared.get(t.name)!));
   });
 
@@ -277,7 +283,10 @@ describe('tool errors', () => {
   it('passes a slack.not_connected ProtocolError message through unchanged', async () => {
     const client = await connect(assembleRuntime({ slack: mockClient().client }, fakeLog()));
 
-    const result = await client.callTool({ name: 'slack_get_channels', arguments: { channels: [{ member_only: true }] } });
+    const result = await client.callTool({
+      name: 'slack_get_channels',
+      arguments: { channels: [{ member_only: true }] },
+    });
 
     expect(result.isError).toBe(true);
     expect(contentText(result)).toMatch(/^slack\.not_connected: No Slack token is stored/);
@@ -335,7 +344,9 @@ describe('unknown tool', () => {
 
 describe('resources', () => {
   it('lists jira://myself and the three templates, each titled and application/json', async () => {
-    const client = await connect(assembleRuntime({ jira: mockClient().client, github: mockClient().client }, fakeLog()));
+    const client = await connect(
+      assembleRuntime({ jira: mockClient().client, github: mockClient().client }, fakeLog()),
+    );
 
     const { resources } = await client.listResources();
     const myself = resources.find((r) => r.uri === 'jira://myself');
@@ -410,7 +421,10 @@ describe('resource errors', () => {
 
 describe('prompts', () => {
   const required = (args: Array<{ name: string; required?: boolean }> | undefined) =>
-    (args ?? []).filter((a) => a.required).map((a) => a.name).sort();
+    (args ?? [])
+      .filter((a) => a.required)
+      .map((a) => a.name)
+      .sort();
 
   it('lists create-issue and triage-issue with their required arguments', async () => {
     const client = await connect(assembleRuntime({ jira: mockClient().client }, fakeLog()));
@@ -549,7 +563,8 @@ describe('factory', () => {
       expect((await client.listTools()).tools).toHaveLength(82);
     }
 
-    for (const [id, count] of Object.entries(constructed.counts)) expect(count, `${id} constructor`).toBeLessThanOrEqual(1);
+    for (const [id, count] of Object.entries(constructed.counts))
+      expect(count, `${id} constructor`).toBeLessThanOrEqual(1);
     expect(constructed.ping).toHaveBeenCalledTimes(1);
     for (const [i, spy] of handlerSpies.entries()) {
       expect(spy, `${modules[i].id}.createToolHandlers`).toHaveBeenCalledTimes(1);

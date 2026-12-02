@@ -119,7 +119,10 @@ export class JiraModule implements IntegrationModule<JiraToolClients> {
       if (name === 'create-issue') {
         const parsed = jiraCreateIssuePromptSchema.parse(args ?? {});
 
-        const labels = (parsed.labels ?? '').split(',').map((label) => label.trim()).filter(Boolean);
+        const labels = (parsed.labels ?? '')
+          .split(',')
+          .map((label) => label.trim())
+          .filter(Boolean);
         let hints = '';
         if (parsed.priority) hints += `\n- Priority: ${parsed.priority}`;
         if (labels.length) hints += `\n- Labels: ${labels.join(', ')}`;
@@ -144,9 +147,7 @@ export class JiraModule implements IntegrationModule<JiraToolClients> {
         const issue = await clients.jira.getIssueSlim(parsed.key);
         const transitions = await clients.jira.listTransitions(parsed.key);
 
-        const commentsText = issue.comments
-          .map((c) => `  [${c.created}] ${c.author}: ${c.body}`)
-          .join('\n');
+        const commentsText = issue.comments.map((c) => `  [${c.created}] ${c.author}: ${c.body}`).join('\n');
 
         return {
           messages: [

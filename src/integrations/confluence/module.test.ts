@@ -128,7 +128,12 @@ describe('handlers', () => {
     });
 
     expect(updatePage).toHaveBeenCalledWith({ pageId: '1', body: '<p>new</p>', title: undefined });
-    expect(JSON.parse(result!.content[0].text as string)).toEqual({ id: '1', title: 'T', version: 4, url: 'https://x/1' });
+    expect(JSON.parse(result!.content[0].text as string)).toEqual({
+      id: '1',
+      title: 'T',
+      version: 4,
+      url: 'https://x/1',
+    });
   });
 
   it('confluence_update_page converts markdown before sending', async () => {
@@ -237,12 +242,15 @@ describe('ConfluenceModule handlers behind their descriptor schemas', () => {
 
 describe('confluenceToolDescriptors titles and annotations', () => {
   // Hint values are owned by the 82-tool table in src/integrations/index.test.ts.
-  it.each(confluenceToolDescriptors.map((d) => [d.name, d] as const))('%s has a title and four boolean hints', (_name, d) => {
-    expect(typeof d.title).toBe('string');
-    expect(d.title.trim()).not.toBe('');
-    expect(d.title).not.toBe(d.description);
-    for (const hint of ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'] as const) {
-      expect(typeof d.annotations?.[hint]).toBe('boolean');
-    }
-  });
+  it.each(confluenceToolDescriptors.map((d) => [d.name, d] as const))(
+    '%s has a title and four boolean hints',
+    (_name, d) => {
+      expect(typeof d.title).toBe('string');
+      expect(d.title.trim()).not.toBe('');
+      expect(d.title).not.toBe(d.description);
+      for (const hint of ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'] as const) {
+        expect(typeof d.annotations?.[hint]).toBe('boolean');
+      }
+    },
+  );
 });

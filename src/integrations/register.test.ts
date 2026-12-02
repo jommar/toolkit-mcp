@@ -28,7 +28,10 @@ afterEach(async () => {
 
 describe('describeToolError', () => {
   it('passes a ProtocolError message through unchanged', () => {
-    const err = new ProtocolError(ProtocolErrorCode.InvalidRequest, 'slack.not_connected: No Slack token. Run slack_login.');
+    const err = new ProtocolError(
+      ProtocolErrorCode.InvalidRequest,
+      'slack.not_connected: No Slack token. Run slack_login.',
+    );
     expect(describeToolError(err)).toBe('slack.not_connected: No Slack token. Run slack_login.');
   });
 

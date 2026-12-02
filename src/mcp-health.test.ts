@@ -5,12 +5,14 @@ import * as health from './mcp-health.js';
 import { createHealthHandler } from './mcp-health.js';
 import type { ToolDescriptor } from './integrations/index.js';
 
-const PKG_VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string })
-  .version;
+const PKG_VERSION = (
+  JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }
+).version;
 
 function healthDescriptor(): ToolDescriptor {
   const found = Object.values(health).find(
-    (value): value is ToolDescriptor => !!value && typeof value === 'object' && (value as ToolDescriptor).name === 'mcp_get_health',
+    (value): value is ToolDescriptor =>
+      !!value && typeof value === 'object' && (value as ToolDescriptor).name === 'mcp_get_health',
   );
   if (!found) throw new Error('mcp-health.ts exports no descriptor named mcp_get_health');
   return found;

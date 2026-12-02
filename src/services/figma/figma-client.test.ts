@@ -100,7 +100,8 @@ describe('FigmaClient', () => {
       const largeDoc = { data: 'x'.repeat(60_000) };
       fetchMock.mockResolvedValueOnce({
         ok: true,
-        json: () => Promise.resolve({ name: 'T', lastModified: '', version: '1', document: largeDoc, schemaVersion: 0 }),
+        json: () =>
+          Promise.resolve({ name: 'T', lastModified: '', version: '1', document: largeDoc, schemaVersion: 0 }),
       });
 
       const c = await createClient();
@@ -113,7 +114,8 @@ describe('FigmaClient', () => {
       const smallDoc = { data: 'small' };
       fetchMock.mockResolvedValueOnce({
         ok: true,
-        json: () => Promise.resolve({ name: 'T', lastModified: '', version: '1', document: smallDoc, schemaVersion: 0 }),
+        json: () =>
+          Promise.resolve({ name: 'T', lastModified: '', version: '1', document: smallDoc, schemaVersion: 0 }),
       });
 
       const c = await createClient();
@@ -187,7 +189,15 @@ describe('FigmaClient', () => {
 
   describe('getComments', () => {
     it('calls /v1/files/{key}/comments and returns array', async () => {
-      const comments = [{ id: 'c1', message: 'Nice!', file_key: 'ABC123', user: { id: 'u1', handle: 'a', img_url: '' }, created_at: '2025-01-01T00:00:00Z' }];
+      const comments = [
+        {
+          id: 'c1',
+          message: 'Nice!',
+          file_key: 'ABC123',
+          user: { id: 'u1', handle: 'a', img_url: '' },
+          created_at: '2025-01-01T00:00:00Z',
+        },
+      ];
       fetchMock.mockResolvedValueOnce({
         ok: true,
         json: () => Promise.resolve({ comments }),
@@ -228,7 +238,10 @@ describe('FigmaClient', () => {
       const c = await createClient();
       const result = await c.getVariables('ABC123');
 
-      expect(fetchMock).toHaveBeenCalledWith('https://api.figma.com/v1/files/ABC123/variables/local', expect.anything());
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://api.figma.com/v1/files/ABC123/variables/local',
+        expect.anything(),
+      );
       expect(result).toEqual(vars);
     });
   });
@@ -251,7 +264,13 @@ describe('FigmaClient', () => {
 
   describe('postComment', () => {
     it('POSTs to /v1/files/{key}/comments with message', async () => {
-      const created = { id: 'c1', message: 'Great!', file_key: 'ABC123', user: { id: 'u1', handle: 'a', img_url: '' }, created_at: '' };
+      const created = {
+        id: 'c1',
+        message: 'Great!',
+        file_key: 'ABC123',
+        user: { id: 'u1', handle: 'a', img_url: '' },
+        created_at: '',
+      };
       fetchMock.mockResolvedValueOnce({
         ok: true,
         json: () => Promise.resolve(created),
@@ -297,9 +316,7 @@ describe('FigmaClient', () => {
       });
 
       const c = await createClient();
-      await expect(c.getMe()).rejects.toThrow(
-        'Figma API error (404): ' + 'x'.repeat(500) + '...',
-      );
+      await expect(c.getMe()).rejects.toThrow('Figma API error (404): ' + 'x'.repeat(500) + '...');
     });
 
     it('throws on non-ok with short body', async () => {

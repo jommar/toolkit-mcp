@@ -204,10 +204,7 @@ describe('ConfluenceClient', () => {
       const client = new ConfluenceClient();
       await client.createPage({ space: 'STD', title: 'New Page', body: '<p>hi</p>', parentId: '42' });
 
-      expect(http.post).toHaveBeenCalledWith(
-        '/content',
-        expect.objectContaining({ ancestors: [{ id: '42' }] }),
-      );
+      expect(http.post).toHaveBeenCalledWith('/content', expect.objectContaining({ ancestors: [{ id: '42' }] }));
     });
   });
 

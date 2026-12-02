@@ -159,6 +159,7 @@
   ```
 
   Then modules type their expected clients:
+
   ```typescript
   class JiraModule implements IntegrationModule<{ jira: JiraClient }> { ... }
   class GitHubModule implements IntegrationModule<{ github: GitHubClient }> { ... }
@@ -228,14 +229,14 @@
 
 ## Verdict
 
-| Category | Score | Notes |
-|---|---|---|
-| Architecture soundness | 🟡 | Strong foundation but the "immutable library" contradiction and over-engineered pagination need fixing |
-| Tool design | 🟡 | Good coverage; the `confluence_get_page` redundancy and `jira_get_issues` asymmetric return type are fixable |
-| Feasibility | 🟡 | Phase sequencing needs reordering; the `loadConfig()` crash risk is a real blocker |
-| Testability | ✅ | DI pattern is well-thought-out; per-module test files are sensible |
-| Completeness | 🟡 | Good risk register; missing error recovery for composite tools and a key blocking issue around config |
-| Backward compat | ✅ | CLI is untouched; library frozen in Phase 1 |
+| Category               | Score | Notes                                                                                                        |
+| ---------------------- | ----- | ------------------------------------------------------------------------------------------------------------ |
+| Architecture soundness | 🟡    | Strong foundation but the "immutable library" contradiction and over-engineered pagination need fixing       |
+| Tool design            | 🟡    | Good coverage; the `confluence_get_page` redundancy and `jira_get_issues` asymmetric return type are fixable |
+| Feasibility            | 🟡    | Phase sequencing needs reordering; the `loadConfig()` crash risk is a real blocker                           |
+| Testability            | ✅    | DI pattern is well-thought-out; per-module test files are sensible                                           |
+| Completeness           | 🟡    | Good risk register; missing error recovery for composite tools and a key blocking issue around config        |
+| Backward compat        | ✅    | CLI is untouched; library frozen in Phase 1                                                                  |
 
 **Merge-blocking:** Yes — **2 blocking issues must be resolved before implementation:**
 
@@ -244,12 +245,14 @@
 2. **Resolve the pagination envelope over-engineering.** Simplify to `items` + `nextPageToken` + `hasMore` for v1. Drop `offset` and `max`. Add `total` only when the API provides it. This reduces the per-handler implementation burden significantly.
 
 **Should do before merge (high priority):**
+
 - Document the actual `registerTools` implementation showing how DI wires into the MCP SDK's `CallToolRequestSchema` handler
 - Always-return-paginated for `jira_get_issues` (fix the asymmetric return type), or split into separate `jira_get_issue` + `jira_search_issues`
 - Move Jira project listing and field metadata into Phase 1
 - Merge Phase 2's concrete items into Phase 1
 
 **Should do before merge (medium priority):**
+
 - Drop `confluence_get_page` alias
 - Rename `mcp_health` → `mcp_get_health`
 - Type the `clients` parameter instead of `Record<string, unknown>`
@@ -257,6 +260,7 @@
 - Clarify the "static registry" vs "auto-discovery" language
 
 **Should do before merge (low priority):**
+
 - Add compiled-entry fallback for `npm run mcp`
 - Explicitly state which Confluence body format the client fetches
 - Prune the future-ideas section to only tracked roadmap items

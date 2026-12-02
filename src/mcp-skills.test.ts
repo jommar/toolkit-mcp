@@ -22,7 +22,10 @@ const NOT_TOOLS = new Set(['slack_connect']);
 const TOOL_NAME = /\b(?:jira|github|confluence|jenkins|figma|slack|mcp)_[a-z0-9]+(?:_[a-z0-9]+)*\b/g;
 
 const descriptors = () => [healthDescriptor, ...modules.flatMap((m) => m.getToolDescriptors())];
-const registeredTools = () => [healthDescriptor.name, ...modules.flatMap((m) => m.getToolDescriptors().map((d) => d.name))];
+const registeredTools = () => [
+  healthDescriptor.name,
+  ...modules.flatMap((m) => m.getToolDescriptors().map((d) => d.name)),
+];
 const guideText = () => SKILL_FILES.map((file) => readFileSync(path.join(SKILL_DIR, file), 'utf8')).join('\n');
 const logger = () => ({ info: vi.fn(), error: vi.fn(), debug: vi.fn() });
 
@@ -61,7 +64,9 @@ describe('the guide matches the registered tools', () => {
 
   it('names no tool the server does not register', () => {
     const registered = new Set(registeredTools());
-    const unknown = [...new Set(guideText().match(TOOL_NAME))].filter((name) => !registered.has(name) && !NOT_TOOLS.has(name));
+    const unknown = [...new Set(guideText().match(TOOL_NAME))].filter(
+      (name) => !registered.has(name) && !NOT_TOOLS.has(name),
+    );
 
     expect(unknown).toEqual([]);
   });

@@ -73,26 +73,41 @@ describe('readAttachmentImage', () => {
       ['a JPEG', 'photo.jpg', JPEG_BYTES, 'image/jpeg'],
       ['a GIF', 'anim.gif', GIF_BYTES, 'image/gif'],
       ['a PNG saved with a .txt name', 'not-text.txt', PNG_BYTES, 'image/png'],
-    ])('accepts %s by its first bytes and returns the basename, type and exact bytes', async (_label, name, bytes, mimeType) => {
-      const file = writeFixture(name, bytes);
+    ])(
+      'accepts %s by its first bytes and returns the basename, type and exact bytes',
+      async (_label, name, bytes, mimeType) => {
+        const file = writeFixture(name, bytes);
 
-      const image = await readAttachmentImage(file);
+        const image = await readAttachmentImage(file);
 
-      expect(image.filename).toBe(name);
-      expect(image.mimeType).toBe(mimeType);
-      expect(Buffer.from(image.content).equals(bytes)).toBe(true);
-    });
+        expect(image.filename).toBe(name);
+        expect(image.mimeType).toBe(mimeType);
+        expect(Buffer.from(image.content).equals(bytes)).toBe(true);
+      },
+    );
 
     it.each([
       ['a PDF', 'doc.png', Buffer.from(`%PDF-1.7\n${FILE_BYTES_SENTINEL}`, 'latin1')],
-      ['a ZIP', 'archive.png', Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from(FILE_BYTES_SENTINEL)])],
+      [
+        'a ZIP',
+        'archive.png',
+        Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from(FILE_BYTES_SENTINEL)]),
+      ],
       [
         'a WebP',
         'pic.webp',
-        Buffer.concat([Buffer.from('RIFF', 'latin1'), Buffer.from([0x24, 0, 0, 0]), Buffer.from(`WEBPVP8 ${FILE_BYTES_SENTINEL}`, 'latin1')]),
+        Buffer.concat([
+          Buffer.from('RIFF', 'latin1'),
+          Buffer.from([0x24, 0, 0, 0]),
+          Buffer.from(`WEBPVP8 ${FILE_BYTES_SENTINEL}`, 'latin1'),
+        ]),
       ],
       ['plain text', 'notes.png', Buffer.from(`${FILE_BYTES_SENTINEL}\n`)],
-      ['SVG text', 'icon.svg', Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg"><!-- ${FILE_BYTES_SENTINEL} --></svg>\n`)],
+      [
+        'SVG text',
+        'icon.svg',
+        Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg"><!-- ${FILE_BYTES_SENTINEL} --></svg>\n`),
+      ],
       ['an empty file', 'empty.png', Buffer.alloc(0)],
     ])('refuses %s with not_an_image, naming the path and no file bytes', async (_label, name, bytes) => {
       const file = writeFixture(name, bytes);
@@ -141,9 +156,9 @@ describe('readAttachmentImage', () => {
     it('refuses with file_too_large, before reading, when the inspected size is over 10 MiB though stat was not', async () => {
       const file = writeFixture('grew.png', PNG_BYTES);
       vi.mocked(inspectUploadFile).mockImplementationOnce(async (target) => {
-        const { inspectUploadFile: actual } = await vi.importActual<typeof import('../../services/slack/upload-source.js')>(
-          '../../services/slack/upload-source.js',
-        );
+        const { inspectUploadFile: actual } = await vi.importActual<
+          typeof import('../../services/slack/upload-source.js')
+        >('../../services/slack/upload-source.js');
         return { ...(await actual(target)), size: TEN_MIB + 1 };
       });
       const readFileSpy = vi.spyOn(fsPromises, 'readFile');
@@ -153,7 +168,9 @@ describe('readAttachmentImage', () => {
 
       expect(error.code).toBe('file_too_large');
       expect(error.message).toContain(file);
-      expect(readFileSpy.mock.calls.filter(([target]) => typeof target === 'string' && target.startsWith(workDir))).toEqual([]);
+      expect(
+        readFileSpy.mock.calls.filter(([target]) => typeof target === 'string' && target.startsWith(workDir)),
+      ).toEqual([]);
     });
 
     it('refuses with file_changed when the file grows between inspection and read', async () => {

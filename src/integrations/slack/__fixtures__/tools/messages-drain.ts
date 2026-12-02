@@ -10,9 +10,7 @@ export interface DrainedResult {
   nextPageToken?: string;
 }
 
-export type PageRunner = (
-  items: Array<Record<string, unknown>>,
-) => Promise<{ results: DrainedResult[] }>;
+export type PageRunner = (items: Array<Record<string, unknown>>) => Promise<{ results: DrainedResult[] }>;
 
 export interface DrainOutcome {
   /** Every ts delivered for each input position, in delivery order. */

@@ -33,9 +33,7 @@ export interface RecordedRequest {
 
 export type SlackFields = Record<string, string | undefined>;
 
-export type Reply =
-  | { data: unknown; status?: number; headers?: Record<string, string> }
-  | { networkError: string };
+export type Reply = { data: unknown; status?: number; headers?: Record<string, string> } | { networkError: string };
 
 export type Handler = (fields: SlackFields, request: RecordedRequest) => Reply;
 
@@ -611,10 +609,23 @@ export class FakeSlackApi {
       throw new AxiosError(`connect ${reply.networkError}`, reply.networkError, axiosConfig as never);
     }
     const status = reply.status ?? 200;
-    const response = { status, statusText: String(status), data: reply.data, headers: reply.headers ?? {}, config: axiosConfig, request: {} };
+    const response = {
+      status,
+      statusText: String(status),
+      data: reply.data,
+      headers: reply.headers ?? {},
+      config: axiosConfig,
+      request: {},
+    };
     if (status >= 400) {
       const code = status >= 500 ? 'ERR_BAD_RESPONSE' : 'ERR_BAD_REQUEST';
-      throw new AxiosError(`Request failed with status code ${status}`, code, axiosConfig as never, {}, response as never);
+      throw new AxiosError(
+        `Request failed with status code ${status}`,
+        code,
+        axiosConfig as never,
+        {},
+        response as never,
+      );
     }
     return response;
   }
@@ -635,7 +646,8 @@ export function createAxiosModule(actual: AxiosModule, api: FakeSlackApi) {
       instance[verb] = (url: string, config: CallConfig = {}) => call({ ...config, url, method: verb });
     }
     for (const verb of ['post', 'put', 'patch'] as const) {
-      instance[verb] = (url: string, data?: unknown, config: CallConfig = {}) => call({ ...config, url, data, method: verb });
+      instance[verb] = (url: string, data?: unknown, config: CallConfig = {}) =>
+        call({ ...config, url, data, method: verb });
     }
     instance.interceptors = { request: { use: vi.fn() }, response: { use: vi.fn() } };
     instance.defaults = defaults;

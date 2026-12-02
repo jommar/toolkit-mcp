@@ -26,29 +26,15 @@ export const figmaGetFileSchema = z.object({
 
 export const figmaGetNodesSchema = z.object({
   fileKey: z.string().min(1).max(50).describe(fileKeyDescription),
-  ids: z
-    .string()
-    .min(1)
-    .max(500)
-    .describe('Comma-separated node IDs (e.g., "1:2,3:4").'),
+  ids: z.string().min(1).max(500).describe('Comma-separated node IDs (e.g., "1:2,3:4").'),
   depth: z.number().min(1).max(100).optional().describe(depthDescription),
 });
 
 export const figmaGetImagesSchema = z.object({
   fileKey: z.string().min(1).max(50).describe(fileKeyDescription),
-  ids: z
-    .string()
-    .min(1)
-    .max(500)
-    .describe('Comma-separated node IDs to export (e.g., "1:2,3:4").'),
+  ids: z.string().min(1).max(500).describe('Comma-separated node IDs to export (e.g., "1:2,3:4").'),
   format: z.enum(['png', 'svg', 'pdf']).optional().default('png').describe('Export format.'),
-  scale: z
-    .number()
-    .min(1)
-    .max(4)
-    .optional()
-    .default(1)
-    .describe('Export scale 1-4. Only applies to PNG format.'),
+  scale: z.number().min(1).max(4).optional().default(1).describe('Export scale 1-4. Only applies to PNG format.'),
 });
 
 export const figmaGetCommentsSchema = z.object({
@@ -77,18 +63,13 @@ export const figmaPostCommentSchema = z.object({
 // Handler Factories
 // ---------------------------------------------------------------------------
 
-type ToolHandler<T = unknown> = (
-  clients: { figma: FigmaClient },
-) => (args: T) => Promise<{
+type ToolHandler<T = unknown> = (clients: { figma: FigmaClient }) => (args: T) => Promise<{
   content: { type: 'text'; text: string }[];
 }>;
 
 function wrapError<T>(fn: () => Promise<T>): Promise<T> {
   return fn().catch((err) => {
-    throw new ProtocolError(
-      ProtocolErrorCode.InternalError,
-      err instanceof Error ? err.message : String(err),
-    );
+    throw new ProtocolError(ProtocolErrorCode.InternalError, err instanceof Error ? err.message : String(err));
   });
 }
 
@@ -117,42 +98,38 @@ function slimVersion(v: FigmaVersion) {
   return { id: v.id, created_at: v.created_at, label: v.label, description: v.description, user: slimUser(v.user) };
 }
 
-export const figmaGetMeHandler: ToolHandler<z.infer<typeof figmaGetMeSchema>> =
-  (clients) => async (_args) => {
-    return wrapError(async () => {
-      const result = await clients.figma.getMe();
-      return { content: [{ type: 'text', text: JSON.stringify(result) }] };
-    });
-  };
+export const figmaGetMeHandler: ToolHandler<z.infer<typeof figmaGetMeSchema>> = (clients) => async (_args) => {
+  return wrapError(async () => {
+    const result = await clients.figma.getMe();
+    return { content: [{ type: 'text', text: JSON.stringify(result) }] };
+  });
+};
 
-export const figmaGetFileHandler: ToolHandler<z.infer<typeof figmaGetFileSchema>> =
-  (clients) => async (args) => {
-    return wrapError(async () => {
-      const result = await clients.figma.getFile(args.fileKey, {
-        depth: args.depth ?? DEFAULT_TREE_DEPTH,
-        ids: args.ids,
-        geometry: args.geometry,
-        version: args.version,
-      });
-      return { content: [{ type: 'text', text: JSON.stringify(result) }] };
+export const figmaGetFileHandler: ToolHandler<z.infer<typeof figmaGetFileSchema>> = (clients) => async (args) => {
+  return wrapError(async () => {
+    const result = await clients.figma.getFile(args.fileKey, {
+      depth: args.depth ?? DEFAULT_TREE_DEPTH,
+      ids: args.ids,
+      geometry: args.geometry,
+      version: args.version,
     });
-  };
+    return { content: [{ type: 'text', text: JSON.stringify(result) }] };
+  });
+};
 
-export const figmaGetNodesHandler: ToolHandler<z.infer<typeof figmaGetNodesSchema>> =
-  (clients) => async (args) => {
-    return wrapError(async () => {
-      const result = await clients.figma.getNodes(args.fileKey, args.ids, args.depth ?? DEFAULT_TREE_DEPTH);
-      return { content: [{ type: 'text', text: JSON.stringify(result) }] };
-    });
-  };
+export const figmaGetNodesHandler: ToolHandler<z.infer<typeof figmaGetNodesSchema>> = (clients) => async (args) => {
+  return wrapError(async () => {
+    const result = await clients.figma.getNodes(args.fileKey, args.ids, args.depth ?? DEFAULT_TREE_DEPTH);
+    return { content: [{ type: 'text', text: JSON.stringify(result) }] };
+  });
+};
 
-export const figmaGetImagesHandler: ToolHandler<z.infer<typeof figmaGetImagesSchema>> =
-  (clients) => async (args) => {
-    return wrapError(async () => {
-      const result = await clients.figma.getImages(args.fileKey, args.ids, args.format, args.scale);
-      return { content: [{ type: 'text', text: JSON.stringify(result) }] };
-    });
-  };
+export const figmaGetImagesHandler: ToolHandler<z.infer<typeof figmaGetImagesSchema>> = (clients) => async (args) => {
+  return wrapError(async () => {
+    const result = await clients.figma.getImages(args.fileKey, args.ids, args.format, args.scale);
+    return { content: [{ type: 'text', text: JSON.stringify(result) }] };
+  });
+};
 
 export const figmaGetCommentsHandler: ToolHandler<z.infer<typeof figmaGetCommentsSchema>> =
   (clients) => async (args) => {
@@ -162,13 +139,12 @@ export const figmaGetCommentsHandler: ToolHandler<z.infer<typeof figmaGetComment
     });
   };
 
-export const figmaGetStylesHandler: ToolHandler<z.infer<typeof figmaGetStylesSchema>> =
-  (clients) => async (args) => {
-    return wrapError(async () => {
-      const result = await clients.figma.getStyles(args.fileKey);
-      return { content: [{ type: 'text', text: JSON.stringify(result.map(slimStyle)) }] };
-    });
-  };
+export const figmaGetStylesHandler: ToolHandler<z.infer<typeof figmaGetStylesSchema>> = (clients) => async (args) => {
+  return wrapError(async () => {
+    const result = await clients.figma.getStyles(args.fileKey);
+    return { content: [{ type: 'text', text: JSON.stringify(result.map(slimStyle)) }] };
+  });
+};
 
 export const figmaGetVariablesHandler: ToolHandler<z.infer<typeof figmaGetVariablesSchema>> =
   (clients) => async (args) => {

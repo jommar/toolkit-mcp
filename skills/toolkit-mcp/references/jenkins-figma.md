@@ -6,27 +6,27 @@ Loaded from [`../SKILL.md`](../SKILL.md). Jenkins is read-only and registers onl
 
 ## Jenkins tools
 
-| Tool | Use for | Key params |
-|------|---------|-----------|
-| `jenkins_get_jobs` | List jobs with current build status | `limit`(20), `cursor` |
-| `jenkins_get_builds` | Recent builds for a job, newest first | `job`; `limit`(20), `cursor` |
-| `jenkins_get_build` | One build's details; omit `buildNumber` for the most recent | `job`; `buildNumber?` |
-| `jenkins_get_console` | Build console log, paginated by line, or its last lines | `job`; `buildNumber?`, `limit`(200), `cursor`, `tail?` (last `limit` lines; not with `cursor`) |
-| `jenkins_healthcheck` | Did the last build of each requested job succeed? | `jobs[]?` (omit → every visible job) |
+| Tool                  | Use for                                                     | Key params                                                                                     |
+| --------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `jenkins_get_jobs`    | List jobs with current build status                         | `limit`(20), `cursor`                                                                          |
+| `jenkins_get_builds`  | Recent builds for a job, newest first                       | `job`; `limit`(20), `cursor`                                                                   |
+| `jenkins_get_build`   | One build's details; omit `buildNumber` for the most recent | `job`; `buildNumber?`                                                                          |
+| `jenkins_get_console` | Build console log, paginated by line, or its last lines     | `job`; `buildNumber?`, `limit`(200), `cursor`, `tail?` (last `limit` lines; not with `cursor`) |
+| `jenkins_healthcheck` | Did the last build of each requested job succeed?           | `jobs[]?` (omit → every visible job)                                                           |
 
 ## Figma tools
 
-| Tool | Use for | Key params |
-|------|---------|-----------|
-| `figma_get_me` | Authenticated Figma user | _none_ |
-| `figma_get_file` | File by key; document tree slimmed unless narrowed | `fileKey`; `depth?`, `ids?`, `geometry?`, `version?` |
-| `figma_get_nodes` | Specific nodes by id | `fileKey`, `ids`; `depth?` |
-| `figma_get_images` | Export images for nodes | `fileKey`, `ids`; `format`(png), `scale`(1) |
-| `figma_get_comments` | Comments on a file | `fileKey` |
-| `figma_get_styles` | Styles published to a file | `fileKey` |
-| `figma_get_variables` | Local variables in a file | `fileKey` |
-| `figma_get_versions` | Version history of a file | `fileKey` |
-| `figma_post_comment` | Post a comment (optionally threaded) | `fileKey`, `message`; `parentId?` |
+| Tool                  | Use for                                            | Key params                                           |
+| --------------------- | -------------------------------------------------- | ---------------------------------------------------- |
+| `figma_get_me`        | Authenticated Figma user                           | _none_                                               |
+| `figma_get_file`      | File by key; document tree slimmed unless narrowed | `fileKey`; `depth?`, `ids?`, `geometry?`, `version?` |
+| `figma_get_nodes`     | Specific nodes by id                               | `fileKey`, `ids`; `depth?`                           |
+| `figma_get_images`    | Export images for nodes                            | `fileKey`, `ids`; `format`(png), `scale`(1)          |
+| `figma_get_comments`  | Comments on a file                                 | `fileKey`                                            |
+| `figma_get_styles`    | Styles published to a file                         | `fileKey`                                            |
+| `figma_get_variables` | Local variables in a file                          | `fileKey`                                            |
+| `figma_get_versions`  | Version history of a file                          | `fileKey`                                            |
+| `figma_post_comment`  | Post a comment (optionally threaded)               | `fileKey`, `message`; `parentId?`                    |
 
 ## Behaviors
 

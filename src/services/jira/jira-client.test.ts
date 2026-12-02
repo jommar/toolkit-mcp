@@ -29,7 +29,22 @@ vi.mock('../config.js', () => ({
     email: 'test@example.com',
     token: 'test-token',
   }),
-  DEV_FIELDS: ['summary', 'status', 'issuetype', 'assignee', 'reporter', 'priority', 'labels', 'created', 'updated', 'parent', 'subtasks', 'description', 'comment', 'attachment'],
+  DEV_FIELDS: [
+    'summary',
+    'status',
+    'issuetype',
+    'assignee',
+    'reporter',
+    'priority',
+    'labels',
+    'created',
+    'updated',
+    'parent',
+    'subtasks',
+    'description',
+    'comment',
+    'attachment',
+  ],
 }));
 
 interface MockAxiosInstance {
@@ -175,8 +190,29 @@ describe('JiraClient', () => {
           parent: { key: 'EPIC-1' },
           subtasks: [{ key: 'SUB-1' }],
           description: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'desc' }] }] },
-          comment: { total: 1, comments: [{ id: 'c1', author: { displayName: 'Alice' }, body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Nice' }] }] }, created: '2025-01-01T00:00:00Z' }] },
-          attachment: [{ id: 'a1', filename: 'file.txt', author: { displayName: 'Alice' }, created: '2025-01-01T00:00:00Z', size: 100, mimeType: 'text/plain', content: 'http://example.com/file.txt', thumbnail: null }],
+          comment: {
+            total: 1,
+            comments: [
+              {
+                id: 'c1',
+                author: { displayName: 'Alice' },
+                body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Nice' }] }] },
+                created: '2025-01-01T00:00:00Z',
+              },
+            ],
+          },
+          attachment: [
+            {
+              id: 'a1',
+              filename: 'file.txt',
+              author: { displayName: 'Alice' },
+              created: '2025-01-01T00:00:00Z',
+              size: 100,
+              mimeType: 'text/plain',
+              content: 'http://example.com/file.txt',
+              thumbnail: null,
+            },
+          ],
         },
       };
       http.get.mockResolvedValueOnce({ data: raw });
@@ -219,7 +255,15 @@ describe('JiraClient', () => {
       http.get.mockResolvedValueOnce({
         data: {
           comments: [
-            { id: 'c1', author: { displayName: 'A' }, body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Full comment' }] }] }, created: '2025-01-01T00:00:00Z' },
+            {
+              id: 'c1',
+              author: { displayName: 'A' },
+              body: {
+                type: 'doc',
+                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Full comment' }] }],
+              },
+              created: '2025-01-01T00:00:00Z',
+            },
           ],
           total: 1,
         },
@@ -244,7 +288,15 @@ describe('JiraClient', () => {
         fields: {
           summary: 'Test',
           status: { name: 'Open' },
-          comment: { total: 1, comments: [{ id: 'c1', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }] } }] },
+          comment: {
+            total: 1,
+            comments: [
+              {
+                id: 'c1',
+                body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }] },
+              },
+            ],
+          },
         },
       };
       http.get.mockResolvedValueOnce({ data: raw });
@@ -263,8 +315,18 @@ describe('JiraClient', () => {
       http.get.mockResolvedValueOnce({
         data: {
           comments: [
-            { id: 'c1', author: { displayName: 'A' }, body: { type: 'doc', content: [] }, created: '2025-01-01T00:00:00Z' },
-            { id: 'c2', author: { displayName: 'B' }, body: { type: 'doc', content: [] }, created: '2025-01-02T00:00:00Z' },
+            {
+              id: 'c1',
+              author: { displayName: 'A' },
+              body: { type: 'doc', content: [] },
+              created: '2025-01-01T00:00:00Z',
+            },
+            {
+              id: 'c2',
+              author: { displayName: 'B' },
+              body: { type: 'doc', content: [] },
+              created: '2025-01-02T00:00:00Z',
+            },
           ],
           total: 3,
         },
@@ -273,7 +335,12 @@ describe('JiraClient', () => {
       http.get.mockResolvedValueOnce({
         data: {
           comments: [
-            { id: 'c3', author: { displayName: 'C' }, body: { type: 'doc', content: [] }, created: '2025-01-03T00:00:00Z' },
+            {
+              id: 'c3',
+              author: { displayName: 'C' },
+              body: { type: 'doc', content: [] },
+              created: '2025-01-03T00:00:00Z',
+            },
           ],
           total: 3,
         },
@@ -439,9 +506,12 @@ describe('JiraClient', () => {
       const client = new JiraClient();
       const result = await client.searchSlim('project = TAP');
 
-      expect(http.post).toHaveBeenCalledWith('/search/jql', expect.objectContaining({
-        fields: expect.arrayContaining(['summary']),
-      }));
+      expect(http.post).toHaveBeenCalledWith(
+        '/search/jql',
+        expect.objectContaining({
+          fields: expect.arrayContaining(['summary']),
+        }),
+      );
       expect(result).toHaveLength(1);
       expect(result[0].summary).toBe('Slim');
     });
@@ -581,19 +651,19 @@ describe('JiraClient', () => {
 
     it('returns only id, key, timestamps, author name and browse url', async () => {
       const raw = {
-      self: 'https://test.atlassian.net/rest/api/3/issue/1/comment/12345',
-      id: '12345',
-      author: {
-        accountId: 'acc-1',
-        emailAddress: 'someone@example.com',
-        displayName: 'Dev One',
-        avatarUrls: { '48x48': 'https://avatar.example/48' },
-      },
-      updateAuthor: { accountId: 'acc-1', emailAddress: 'someone@example.com', displayName: 'Dev One' },
-      body: { type: 'doc', version: 1, content: [] },
-      created: '2026-01-02T03:04:05.000+0000',
-      updated: '2026-01-02T03:04:06.000+0000',
-    };
+        self: 'https://test.atlassian.net/rest/api/3/issue/1/comment/12345',
+        id: '12345',
+        author: {
+          accountId: 'acc-1',
+          emailAddress: 'someone@example.com',
+          displayName: 'Dev One',
+          avatarUrls: { '48x48': 'https://avatar.example/48' },
+        },
+        updateAuthor: { accountId: 'acc-1', emailAddress: 'someone@example.com', displayName: 'Dev One' },
+        body: { type: 'doc', version: 1, content: [] },
+        created: '2026-01-02T03:04:05.000+0000',
+        updated: '2026-01-02T03:04:06.000+0000',
+      };
       http.post.mockResolvedValueOnce({ data: raw });
 
       const result = await new JiraClient().addComment('TAP-1', 'Nice work');
@@ -607,7 +677,8 @@ describe('JiraClient', () => {
         url: 'https://test.atlassian.net/browse/TAP-1?focusedCommentId=12345',
       });
       const text = JSON.stringify(result);
-      for (const leaked of ['someone@example.com', 'acc-1', 'avatar', 'self', 'body']) expect(text).not.toContain(leaked);
+      for (const leaked of ['someone@example.com', 'acc-1', 'avatar', 'self', 'body'])
+        expect(text).not.toContain(leaked);
     });
   });
 
@@ -630,19 +701,19 @@ describe('JiraClient', () => {
 
     it('returns only id, key, timestamps, author name and browse url', async () => {
       const raw = {
-      self: 'https://test.atlassian.net/rest/api/3/issue/1/comment/38560',
-      id: '38560',
-      author: {
-        accountId: 'acc-1',
-        emailAddress: 'someone@example.com',
-        displayName: 'Dev One',
-        avatarUrls: { '48x48': 'https://avatar.example/48' },
-      },
-      updateAuthor: { accountId: 'acc-1', emailAddress: 'someone@example.com', displayName: 'Dev One' },
-      body: { type: 'doc', version: 1, content: [] },
-      created: '2026-01-02T03:04:05.000+0000',
-      updated: '2026-01-02T03:04:06.000+0000',
-    };
+        self: 'https://test.atlassian.net/rest/api/3/issue/1/comment/38560',
+        id: '38560',
+        author: {
+          accountId: 'acc-1',
+          emailAddress: 'someone@example.com',
+          displayName: 'Dev One',
+          avatarUrls: { '48x48': 'https://avatar.example/48' },
+        },
+        updateAuthor: { accountId: 'acc-1', emailAddress: 'someone@example.com', displayName: 'Dev One' },
+        body: { type: 'doc', version: 1, content: [] },
+        created: '2026-01-02T03:04:05.000+0000',
+        updated: '2026-01-02T03:04:06.000+0000',
+      };
       http.put.mockResolvedValueOnce({ data: raw });
 
       const result = await new JiraClient().updateComment('TAP-1', '38560', 'Revised');
@@ -656,7 +727,8 @@ describe('JiraClient', () => {
         url: 'https://test.atlassian.net/browse/TAP-1?focusedCommentId=38560',
       });
       const text = JSON.stringify(result);
-      for (const leaked of ['someone@example.com', 'acc-1', 'avatar', 'self', 'body']) expect(text).not.toContain(leaked);
+      for (const leaked of ['someone@example.com', 'acc-1', 'avatar', 'self', 'body'])
+        expect(text).not.toContain(leaked);
     });
   });
 
@@ -691,7 +763,12 @@ describe('JiraClient', () => {
                 iconUrl: 'https://test.atlassian.net/icon.png',
                 name: 'In Progress',
                 id: '3',
-                statusCategory: { self: 'https://test.atlassian.net/rest/api/3/statuscategory/4', id: 4, key: 'indeterminate', name: 'In Progress' },
+                statusCategory: {
+                  self: 'https://test.atlassian.net/rest/api/3/statuscategory/4',
+                  id: 4,
+                  key: 'indeterminate',
+                  name: 'In Progress',
+                },
               },
             },
           ],
@@ -788,7 +865,9 @@ describe('JiraClient', () => {
 
   describe('searchUsers', () => {
     it('GETs /user/search with query param and returns accountId, displayName, active and email', async () => {
-      http.get.mockResolvedValueOnce({ data: [RAW_USER, { accountId: 'acc-2', displayName: 'Hidden Email', active: false }] });
+      http.get.mockResolvedValueOnce({
+        data: [RAW_USER, { accountId: 'acc-2', displayName: 'Hidden Email', active: false }],
+      });
 
       const client = new JiraClient();
       const result = await client.searchUsers('Test');
@@ -847,7 +926,9 @@ describe('JiraClient', () => {
     it('GETs /issueLinkType and returns id, name, inward and outward only', async () => {
       const types = [{ id: '1', name: 'Blocks', inward: 'is blocked by', outward: 'blocks' }];
       http.get.mockResolvedValueOnce({
-        data: { issueLinkTypes: types.map((t) => ({ ...t, self: 'https://test.atlassian.net/rest/api/3/issueLinkType/1' })) },
+        data: {
+          issueLinkTypes: types.map((t) => ({ ...t, self: 'https://test.atlassian.net/rest/api/3/issueLinkType/1' })),
+        },
       });
 
       const client = new JiraClient();
@@ -947,13 +1028,20 @@ describe('JiraClient', () => {
       const result = await new JiraClient().getAttachmentContent('7');
 
       expect(http.get).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ id: '7', filename: 'video.mp4', mimeType: 'video/mp4', size: MAX_INLINE_ATTACHMENT_BYTES + 1 });
+      expect(result).toEqual({
+        id: '7',
+        filename: 'video.mp4',
+        mimeType: 'video/mp4',
+        size: MAX_INLINE_ATTACHMENT_BYTES + 1,
+      });
       expect(result).not.toHaveProperty('contentBase64');
     });
 
     it('still returns the bytes for a file exactly at the cap', async () => {
       http.get
-        .mockResolvedValueOnce({ data: { id: '8', filename: 'a.bin', mimeType: 'application/octet-stream', size: MAX_INLINE_ATTACHMENT_BYTES } })
+        .mockResolvedValueOnce({
+          data: { id: '8', filename: 'a.bin', mimeType: 'application/octet-stream', size: MAX_INLINE_ATTACHMENT_BYTES },
+        })
         .mockResolvedValueOnce({ data: Buffer.alloc(MAX_INLINE_ATTACHMENT_BYTES) });
 
       const result = await new JiraClient().getAttachmentContent('8');
@@ -968,7 +1056,12 @@ describe('JiraClient', () => {
 
       const result = await new JiraClient().getAttachmentContent('9');
 
-      expect(result).toEqual({ id: '9', filename: 'b.bin', mimeType: 'application/octet-stream', size: MAX_INLINE_ATTACHMENT_BYTES + 1 });
+      expect(result).toEqual({
+        id: '9',
+        filename: 'b.bin',
+        mimeType: 'application/octet-stream',
+        size: MAX_INLINE_ATTACHMENT_BYTES + 1,
+      });
     });
   });
 
@@ -1191,7 +1284,11 @@ describe('JiraClient', () => {
             {
               type: 'paragraph',
               content: [
-                { type: 'text', text: `kept as is [~accountid:${accountId}]`, marks: [{ type: 'textColor', attrs: { color: '#ff0000' } }] },
+                {
+                  type: 'text',
+                  text: `kept as is [~accountid:${accountId}]`,
+                  marks: [{ type: 'textColor', attrs: { color: '#ff0000' } }],
+                },
                 { type: 'status', attrs: { text: 'PASS', color: 'green', localId: 'abc' } },
               ],
             },
@@ -1356,9 +1453,17 @@ describe('JiraClient', () => {
         const result = await new JiraClient().addComment('TAP-1', '!AC10.png|thumbnail!', undefined, 'wiki');
 
         expect(http.post).toHaveBeenCalledTimes(1);
-        expect(http.post).toHaveBeenCalledWith('/issue/TAP-1/comment', { body: '!AC10.png|thumbnail!' }, expect.objectContaining(v2));
+        expect(http.post).toHaveBeenCalledWith(
+          '/issue/TAP-1/comment',
+          { body: '!AC10.png|thumbnail!' },
+          expect.objectContaining(v2),
+        );
         expect(Object.keys(http.post.mock.calls[0][1])).toEqual(['body']);
-        expect(result).toMatchObject({ id: '12345', key: 'TAP-1', url: 'https://test.atlassian.net/browse/TAP-1?focusedCommentId=12345' });
+        expect(result).toMatchObject({
+          id: '12345',
+          key: 'TAP-1',
+          url: 'https://test.atlassian.net/browse/TAP-1?focusedCommentId=12345',
+        });
       });
 
       it('updateComment puts the string to the v2 base', async () => {
@@ -1367,8 +1472,16 @@ describe('JiraClient', () => {
         const result = await new JiraClient().updateComment('TAP-1', '2', 'h2. Result', 'wiki');
 
         expect(http.put).toHaveBeenCalledTimes(1);
-        expect(http.put).toHaveBeenCalledWith('/issue/TAP-1/comment/2', { body: 'h2. Result' }, expect.objectContaining(v2));
-        expect(result).toMatchObject({ id: '2', key: 'TAP-1', url: 'https://test.atlassian.net/browse/TAP-1?focusedCommentId=2' });
+        expect(http.put).toHaveBeenCalledWith(
+          '/issue/TAP-1/comment/2',
+          { body: 'h2. Result' },
+          expect.objectContaining(v2),
+        );
+        expect(result).toMatchObject({
+          id: '2',
+          key: 'TAP-1',
+          url: 'https://test.atlassian.net/browse/TAP-1?focusedCommentId=2',
+        });
       });
 
       describe('sends the body as written', () => {
@@ -1593,9 +1706,7 @@ describe('JiraClient', () => {
                 { field: 'status', fieldId: 'status', fromString: 'Open', toString: 'In Progress' },
                 { field: 'description', fieldId: 'description', fromString: 'old', toString: 'new' },
               ]),
-              makeChangelogEntry(2, [
-                { field: 'description', fieldId: 'description', fromString: 'a', toString: 'b' },
-              ]),
+              makeChangelogEntry(2, [{ field: 'description', fieldId: 'description', fromString: 'a', toString: 'b' }]),
               makeChangelogEntry(3, [
                 { field: 'Story Points', fieldId: 'customfield_10016', fromString: '3', toString: '5' },
               ]),
@@ -1746,9 +1857,7 @@ describe('JiraClient', () => {
             isLast: true,
             values: [
               { id: 'c1', created: '2026-11-01T00:00:00.000+0000' } as any,
-              makeChangelogEntry(2, [
-                { field: 'status', fieldId: 'status', fromString: 'Open', toString: 'Done' },
-              ]),
+              makeChangelogEntry(2, [{ field: 'status', fieldId: 'status', fromString: 'Open', toString: 'Done' }]),
             ],
           },
         });

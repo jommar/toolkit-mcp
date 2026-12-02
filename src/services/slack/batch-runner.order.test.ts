@@ -31,7 +31,9 @@ describe('runBatch input order, dedupe and per-item failure', () => {
       { id: 'C' },
     ];
 
-    const { results, truncated } = anyEntries(await runBatch(items, { key: keyOf, exec, resume: resumeCursorOf, limits: LIMITS }));
+    const { results, truncated } = anyEntries(
+      await runBatch(items, { key: keyOf, exec, resume: resumeCursorOf, limits: LIMITS }),
+    );
 
     expect(results.map((entry) => entry.index)).toEqual([0, 1, 2, 3]);
     expect(results.map((entry) => entry.ref)).toEqual(['first-b', 'only-a', 'second-b', 'C']);
@@ -67,10 +69,12 @@ describe('runBatch input order, dedupe and per-item failure', () => {
     expect(results.map((entry) => entry.items?.[0].owner)).toEqual(['A', 'B', 'C']);
   });
 
-  it('passes an item\'s own next-page token and hasMore through untouched', async () => {
+  it("passes an item's own next-page token and hasMore through untouched", async () => {
     const exec = vi.fn(async () => page([messageOf('A', 0)], { hasMore: true, nextPageToken: 'slack-next-page' }));
 
-    const { results } = anyEntries(await runBatch([{ id: 'A' }], { key: keyOf, exec, resume: resumeCursorOf, limits: LIMITS }));
+    const { results } = anyEntries(
+      await runBatch([{ id: 'A' }], { key: keyOf, exec, resume: resumeCursorOf, limits: LIMITS }),
+    );
 
     expect(results[0]).toMatchObject({ status: 'ok', hasMore: true, nextPageToken: 'slack-next-page' });
   });
@@ -91,12 +95,14 @@ describe('runBatch input order, dedupe and per-item failure', () => {
   it('accepts exactly the cap', async () => {
     const exec = vi.fn(async (item: BatchItem) => page([messageOf(item.id, 0)]));
 
-    const { results } = anyEntries(await runBatch([{ id: 'A' }, { id: 'B' }, { id: 'C' }], {
-      key: keyOf,
-      exec,
-      resume: resumeCursorOf,
-      limits: { maxItems: 3 },
-    }));
+    const { results } = anyEntries(
+      await runBatch([{ id: 'A' }, { id: 'B' }, { id: 'C' }], {
+        key: keyOf,
+        exec,
+        resume: resumeCursorOf,
+        limits: { maxItems: 3 },
+      }),
+    );
 
     expect(results.map((entry) => entry.status)).toEqual(['ok', 'ok', 'ok']);
   });

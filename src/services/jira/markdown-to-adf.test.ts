@@ -14,7 +14,10 @@ const mark = (type: string, attrs?: Record<string, unknown>): AdfMark => ({ type
 const link = (href: string) => mark('link', { href });
 const item = (...content: AdfNode[]): AdfNode => ({ type: 'listItem', content });
 const bullets = (...items: AdfNode[]): AdfNode => ({ type: 'bulletList', content: items });
-const cell = (type: 'tableHeader' | 'tableCell', ...content: AdfNode[]): AdfNode => ({ type, content: [p(...content)] });
+const cell = (type: 'tableHeader' | 'tableCell', ...content: AdfNode[]): AdfNode => ({
+  type,
+  content: [p(...content)],
+});
 
 const convert = (markdown: string) => markdownToAdf(markdown).content;
 
@@ -30,7 +33,9 @@ describe('splitMentions', () => {
   });
 
   it('returns a single text node when there is no token', () => {
-    expect(splitMentions('Just text [~notamention] [~accountid:]')).toEqual([t('Just text [~notamention] [~accountid:]')]);
+    expect(splitMentions('Just text [~notamention] [~accountid:]')).toEqual([
+      t('Just text [~notamention] [~accountid:]'),
+    ]);
   });
 
   it('leaves an unclosed token as text', () => {
@@ -78,14 +83,11 @@ describe('markdownToAdf blocks', () => {
   it('nests bullet and ordered lists inside list items', () => {
     expect(convert('- top\n  1. first\n  2. second\n     - deep\n- next')).toEqual([
       bullets(
-        item(
-          p(t('top')),
-          {
-            type: 'orderedList',
-            attrs: { order: 1 },
-            content: [item(p(t('first'))), item(p(t('second')), bullets(item(p(t('deep')))))],
-          },
-        ),
+        item(p(t('top')), {
+          type: 'orderedList',
+          attrs: { order: 1 },
+          content: [item(p(t('first'))), item(p(t('second')), bullets(item(p(t('deep')))))],
+        }),
         item(p(t('next'))),
       ),
     ]);
@@ -94,11 +96,7 @@ describe('markdownToAdf blocks', () => {
   it('keeps several blocks inside one list item', () => {
     expect(convert('- intro\n\n  more\n\n  ```js\n  run()\n  ```')).toEqual([
       bullets(
-        item(
-          p(t('intro')),
-          p(t('more')),
-          { type: 'codeBlock', attrs: { language: 'js' }, content: [t('run()')] },
-        ),
+        item(p(t('intro')), p(t('more')), { type: 'codeBlock', attrs: { language: 'js' }, content: [t('run()')] }),
       ),
     ]);
   });
@@ -230,12 +228,19 @@ describe('markdownToAdf inline marks', () => {
   });
 
   it('keeps emphasis marks on link text', () => {
-    expect(convert('[**docs**](https://example.com)')).toEqual([p(t('docs', link('https://example.com'), mark('strong')))]);
+    expect(convert('[**docs**](https://example.com)')).toEqual([
+      p(t('docs', link('https://example.com'), mark('strong'))),
+    ]);
   });
 
   it('links bare urls and mailto links', () => {
     expect(convert('go to https://example.com/x or [mail](mailto:a@example.com)')).toEqual([
-      p(t('go to '), t('https://example.com/x', link('https://example.com/x')), t(' or '), t('mail', link('mailto:a@example.com'))),
+      p(
+        t('go to '),
+        t('https://example.com/x', link('https://example.com/x')),
+        t(' or '),
+        t('mail', link('mailto:a@example.com')),
+      ),
     ]);
   });
 
@@ -339,9 +344,7 @@ describe('markdownToAdf plain text edge cases', () => {
   });
 
   it('reads *x*, _x_ and **x** between words as emphasis, per Markdown', () => {
-    expect(convert('a *b* c _d_ e')).toEqual([
-      p(t('a '), t('b', mark('em')), t(' c '), t('d', mark('em')), t(' e')),
-    ]);
+    expect(convert('a *b* c _d_ e')).toEqual([p(t('a '), t('b', mark('em')), t(' c '), t('d', mark('em')), t(' e'))]);
   });
 
   it('keeps characters that look like markup but are not, such as > and &', () => {

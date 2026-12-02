@@ -220,7 +220,10 @@ function spaceKeyFromDisplayUrl(displayUrl?: string): string | undefined {
 /** Confluence search excerpts wrap matches in @@@hl@@@…@@@endhl@@@ markers — strip, decode, collapse. */
 function cleanExcerpt(excerpt?: string): string | undefined {
   if (!excerpt) return undefined;
-  const cleaned = he.decode(excerpt.replace(/@@@(end)?hl@@@/g, '')).replace(/\s+/g, ' ').trim();
+  const cleaned = he
+    .decode(excerpt.replace(/@@@(end)?hl@@@/g, ''))
+    .replace(/\s+/g, ' ')
+    .trim();
   return cleaned || undefined;
 }
 
@@ -269,7 +272,12 @@ function inlineMarkdown(text: string): string {
 
 /** Split a `| a | b |` table row into trimmed cell strings. */
 function splitTableRow(line: string): string[] {
-  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  return line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim());
 }
 
 /** A table separator row, e.g. `|---|:---:|---:|`. */

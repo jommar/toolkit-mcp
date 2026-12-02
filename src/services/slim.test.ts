@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { toSlimIssue, toSlimComment, toListedComment, toSlimAttachment, toSlimUser, toSlimTransition, toSlimLinkType, toSlimChangelog, adfToText } from './slim.js';
+import {
+  toSlimIssue,
+  toSlimComment,
+  toListedComment,
+  toSlimAttachment,
+  toSlimUser,
+  toSlimTransition,
+  toSlimLinkType,
+  toSlimChangelog,
+  adfToText,
+} from './slim.js';
 import type { JiraIssue } from './jira/jira-client.js';
 
 describe('toSlimIssue', () => {
@@ -17,21 +27,29 @@ describe('toSlimIssue', () => {
       created: '2025-01-01T00:00:00Z',
       updated: '2025-01-02T00:00:00Z',
       parent: { key: 'EPIC-1' },
-      subtasks: [
-        { key: 'SUB-1' },
-        { key: 'SUB-2' },
-      ],
+      subtasks: [{ key: 'SUB-1' }, { key: 'SUB-2' }],
       description: {
         type: 'doc',
-        content: [
-          { type: 'paragraph', content: [{ type: 'text', text: 'This is a description' }] },
-        ],
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'This is a description' }] }],
       },
       comment: {
         total: 2,
         comments: [
-          { id: 'c1', author: { displayName: 'Alice' }, body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'First comment' }] }] }, created: '2025-01-01T00:00:00Z' },
-          { id: 'c2', author: { displayName: 'Bob' }, body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Second comment' }] }] }, created: '2025-01-02T00:00:00Z' },
+          {
+            id: 'c1',
+            author: { displayName: 'Alice' },
+            body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'First comment' }] }] },
+            created: '2025-01-01T00:00:00Z',
+          },
+          {
+            id: 'c2',
+            author: { displayName: 'Bob' },
+            body: {
+              type: 'doc',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Second comment' }] }],
+            },
+            created: '2025-01-02T00:00:00Z',
+          },
         ],
       },
       attachment: [
@@ -169,7 +187,13 @@ describe('toSlimIssue', () => {
       fields: {
         summary: 's',
         components: [{ self: 'https://example.com/c/1', id: '1', name: 'Core', description: 'd' }],
-        customfield_10001: { self: 'https://example.com/u', accountId: 'acc-1', displayName: 'Dana Example', avatarUrls: { '48x48': 'https://example.com/a' }, nested: { self: 'x', keep: 1 } },
+        customfield_10001: {
+          self: 'https://example.com/u',
+          accountId: 'acc-1',
+          displayName: 'Dana Example',
+          avatarUrls: { '48x48': 'https://example.com/a' },
+          nested: { self: 'x', keep: 1 },
+        },
         customfield_10002: 7,
         customfield_10003: 'text',
       },
@@ -275,7 +299,12 @@ describe('toSlimIssue', () => {
 
 describe('toSlimComment', () => {
   it('includes id field', () => {
-    const raw = { id: 'c1', author: { displayName: 'Alice' }, body: { type: 'doc', content: [] }, created: '2025-01-01T00:00:00Z' };
+    const raw = {
+      id: 'c1',
+      author: { displayName: 'Alice' },
+      body: { type: 'doc', content: [] },
+      created: '2025-01-01T00:00:00Z',
+    };
     const comment = toSlimComment(raw);
     expect(comment.id).toBe('c1');
   });
@@ -299,7 +328,12 @@ describe('toListedComment', () => {
   const raw = {
     self: 'https://example.com/comment/1',
     id: 'c1',
-    author: { accountId: 'acc-1', emailAddress: 'a@example.com', avatarUrls: { '48x48': 'https://example.com/a' }, displayName: 'Alice' },
+    author: {
+      accountId: 'acc-1',
+      emailAddress: 'a@example.com',
+      avatarUrls: { '48x48': 'https://example.com/a' },
+      displayName: 'Alice',
+    },
     updateAuthor: { accountId: 'acc-2', displayName: 'Bob' },
     body: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }] },
     created: '2025-01-01T00:00:00Z',
@@ -308,7 +342,13 @@ describe('toListedComment', () => {
   };
 
   it('keeps id, author name, created, updated and the plain-text body', () => {
-    expect(toListedComment(raw)).toEqual({ id: 'c1', author: 'Alice', created: '2025-01-01T00:00:00Z', updated: '2025-01-02T00:00:00Z', body: 'Hi' });
+    expect(toListedComment(raw)).toEqual({
+      id: 'c1',
+      author: 'Alice',
+      created: '2025-01-01T00:00:00Z',
+      updated: '2025-01-02T00:00:00Z',
+      body: 'Hi',
+    });
   });
 
   it('handles an empty comment', () => {
@@ -327,24 +367,53 @@ describe('toListedComment', () => {
 });
 
 describe('toSlimUser / toSlimTransition / toSlimLinkType', () => {
-  const rawUser = { self: 'https://example.com/u', accountId: 'acc-1', emailAddress: 'a@example.com', avatarUrls: { '48x48': 'https://example.com/a' }, displayName: 'Alice', active: true, timeZone: 'UTC', locale: 'en', accountType: 'atlassian' };
+  const rawUser = {
+    self: 'https://example.com/u',
+    accountId: 'acc-1',
+    emailAddress: 'a@example.com',
+    avatarUrls: { '48x48': 'https://example.com/a' },
+    displayName: 'Alice',
+    active: true,
+    timeZone: 'UTC',
+    locale: 'en',
+    accountType: 'atlassian',
+  };
 
   it('toSlimUser returns only accountId and displayName by default', () => {
     expect(toSlimUser(rawUser)).toEqual({ accountId: 'acc-1', displayName: 'Alice' });
   });
 
   it('toSlimUser with details adds active and emailAddress when present', () => {
-    expect(toSlimUser(rawUser, { details: true })).toEqual({ accountId: 'acc-1', displayName: 'Alice', active: true, emailAddress: 'a@example.com' });
-    expect(toSlimUser({ accountId: 'acc-2', displayName: 'No Mail' }, { details: true })).toEqual({ accountId: 'acc-2', displayName: 'No Mail' });
+    expect(toSlimUser(rawUser, { details: true })).toEqual({
+      accountId: 'acc-1',
+      displayName: 'Alice',
+      active: true,
+      emailAddress: 'a@example.com',
+    });
+    expect(toSlimUser({ accountId: 'acc-2', displayName: 'No Mail' }, { details: true })).toEqual({
+      accountId: 'acc-2',
+      displayName: 'No Mail',
+    });
   });
 
   it('toSlimTransition keeps id, name and the destination status name', () => {
-    const t = toSlimTransition({ id: '1', name: 'Go', self: 'x', isGlobal: true, to: { name: 'Done', self: 'y', iconUrl: 'z', statusCategory: { key: 'done' } } });
+    const t = toSlimTransition({
+      id: '1',
+      name: 'Go',
+      self: 'x',
+      isGlobal: true,
+      to: { name: 'Done', self: 'y', iconUrl: 'z', statusCategory: { key: 'done' } },
+    });
     expect(t).toEqual({ id: '1', name: 'Go', to: 'Done' });
   });
 
   it('toSlimLinkType keeps id, name, inward and outward', () => {
-    expect(toSlimLinkType({ id: '1', name: 'Blocks', inward: 'is blocked by', outward: 'blocks', self: 'x' })).toEqual({ id: '1', name: 'Blocks', inward: 'is blocked by', outward: 'blocks' });
+    expect(toSlimLinkType({ id: '1', name: 'Blocks', inward: 'is blocked by', outward: 'blocks', self: 'x' })).toEqual({
+      id: '1',
+      name: 'Blocks',
+      inward: 'is blocked by',
+      outward: 'blocks',
+    });
   });
 });
 
@@ -447,15 +516,11 @@ describe('adfToText', () => {
           content: [
             {
               type: 'listItem',
-              content: [
-                { type: 'paragraph', content: [{ type: 'text', text: 'Item 1' }] },
-              ],
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Item 1' }] }],
             },
             {
               type: 'listItem',
-              content: [
-                { type: 'paragraph', content: [{ type: 'text', text: 'Item 2' }] },
-              ],
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Item 2' }] }],
             },
           ],
         },
@@ -471,9 +536,7 @@ describe('adfToText', () => {
   it('handles nested content (blockquote)', () => {
     const node = {
       type: 'blockquote',
-      content: [
-        { type: 'paragraph', content: [{ type: 'text', text: 'Quoted text' }] },
-      ],
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Quoted text' }] }],
     };
     expect(adfToText(node)).toBe('Quoted text');
   });
@@ -549,7 +612,19 @@ describe('toSlimChangelog', () => {
     });
     expect('fieldId' in slim.items[0]).toBe(false);
     const json = JSON.stringify(slim);
-    for (const leaked of ['avatar', '"self"', 'accountId', 'emailAddress', 'historyMetadata', 'fieldtype', 'tmpFromAccountId', 'tmpToAccountId', 'timeZone', 'locale', 'accountType']) {
+    for (const leaked of [
+      'avatar',
+      '"self"',
+      'accountId',
+      'emailAddress',
+      'historyMetadata',
+      'fieldtype',
+      'tmpFromAccountId',
+      'tmpToAccountId',
+      'timeZone',
+      'locale',
+      'accountType',
+    ]) {
       expect(json).not.toContain(leaked);
     }
   });
@@ -560,7 +635,14 @@ describe('toSlimChangelog', () => {
       author: { displayName: 'Bob' },
       created: '2026-01-16T10:00:00.000+0000',
       items: [
-        { field: 'assignee', fieldId: 'assignee', from: 'raw-from', fromString: null, to: 'raw-to', toString: undefined },
+        {
+          field: 'assignee',
+          fieldId: 'assignee',
+          from: 'raw-from',
+          fromString: null,
+          to: 'raw-to',
+          toString: undefined,
+        },
         { field: 'labels', from: null, fromString: null, to: null, toString: null },
       ],
     });
@@ -579,9 +661,7 @@ describe('toSlimChangelog', () => {
       id: '10003',
       author: { displayName: 'Alice' },
       created: '2026-01-17T10:00:00.000+0000',
-      items: [
-        { field: 'description', fieldId: 'description', fromString: exact200, toString: longText },
-      ],
+      items: [{ field: 'description', fieldId: 'description', fromString: exact200, toString: longText }],
     };
 
     const truncatedDefault = toSlimChangelog(entry);

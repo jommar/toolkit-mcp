@@ -99,7 +99,11 @@ describe('slack model', () => {
     });
 
     it('returns false without files including unfurl-only messages and preserves previous default values', () => {
-      for (const extra of [{}, { files: [] }, { attachments: [{ title: 'EXAMPLE-unfurl', text: 'EXAMPLE-preview' }] }]) {
+      for (const extra of [
+        {},
+        { files: [] },
+        { attachments: [{ title: 'EXAMPLE-unfurl', text: 'EXAMPLE-preview' }] },
+      ]) {
         const raw = { ...rootMessage, ...extra };
         expect(shapeMessage(raw, context)).toEqual({
           channel_id: 'C0EXAMPLE01',
@@ -120,13 +124,20 @@ describe('slack model', () => {
       const cases = [
         {
           files: [
-            null, false, 1, 'EXAMPLE-primitive', [],
+            null,
+            false,
+            1,
+            'EXAMPLE-primitive',
+            [],
             { id: 'F0EXAMPLE01', name: '', size: -1, mimetype: 12, title: 'EXAMPLE-no-fallback' },
             { id: 'F0EXAMPLE02', name: 12, size: 0, mimetype: '' },
             { id: 'F0EXAMPLE03', size: 1.5 },
             { id: 'F0EXAMPLE04', size: Number.MAX_SAFE_INTEGER + 1 },
             { id: 'F0EXAMPLE05', name: 'EXAMPLE-safe.txt', size: 12, mimetype: 'text/plain' },
-            { id: 'not-a-file' }, { id: 'f0example01' }, { id: 12 }, {},
+            { id: 'not-a-file' },
+            { id: 'f0example01' },
+            { id: 12 },
+            {},
           ],
           hasAttachments: true,
           attachments: [

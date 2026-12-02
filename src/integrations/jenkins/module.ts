@@ -15,18 +15,17 @@ const jobField = z
   .regex(/^[A-Za-z0-9 ._-]+(?:\/[A-Za-z0-9 ._-]+)*$/, 'Invalid job name')
   .describe('Job name (e.g. "EZAT-backend-dev"). Use "folder/job" for jobs inside a folder.');
 
-const cursorField = z
-  .string()
-  .max(20)
-  .optional()
-  .describe('Opaque pagination token from a previous response.');
+const cursorField = z.string().max(20).optional().describe('Opaque pagination token from a previous response.');
 
 /** Parse the opaque cursor back into a numeric line/item offset. Rejects non-positive-integer cursors. */
 function offsetFromCursor(cursor?: string): number {
   if (!cursor) return 0;
   const n = parseInt(cursor, 10);
   if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) {
-    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Invalid cursor: "${cursor}". Must be a positive integer.`);
+    throw new ProtocolError(
+      ProtocolErrorCode.InvalidParams,
+      `Invalid cursor: "${cursor}". Must be a positive integer.`,
+    );
   }
   return n;
 }
@@ -47,28 +46,20 @@ export const jenkinsGetBuildsSchema = z.object({
 
 export const jenkinsGetBuildSchema = z.object({
   job: jobField,
-  buildNumber: z
-    .number()
-    .int()
-    .positive()
-    .optional()
-    .describe('Build number. Omit for the most recent build.'),
+  buildNumber: z.number().int().positive().optional().describe('Build number. Omit for the most recent build.'),
 });
 
 export const jenkinsGetConsoleSchema = z.object({
   job: jobField,
-  buildNumber: z
-    .number()
-    .int()
-    .positive()
-    .optional()
-    .describe('Build number. Omit for the most recent build.'),
+  buildNumber: z.number().int().positive().optional().describe('Build number. Omit for the most recent build.'),
   limit: z.number().min(1).max(2000).optional().default(200).describe('Maximum log lines per page (default 200).'),
   cursor: cursorField,
   tail: z
     .boolean()
     .optional()
-    .describe('Return the last `limit` lines of the log (where failures usually are) instead of the first. Cannot be combined with cursor.'),
+    .describe(
+      'Return the last `limit` lines of the log (where failures usually are) instead of the first. Cannot be combined with cursor.',
+    ),
 });
 
 export const jenkinsHealthcheckSchema = z.object({
@@ -82,26 +73,25 @@ export const jenkinsHealthcheckSchema = z.object({
 // ---------------------------------------------------------------------------
 // Handler Factories
 // ---------------------------------------------------------------------------
-type ToolHandler<T = unknown> = (
-  clients: { jenkins: JenkinsClient },
-) => (args: T) => Promise<{ content: { type: 'text'; text: string }[] }>;
+type ToolHandler<T = unknown> = (clients: {
+  jenkins: JenkinsClient;
+}) => (args: T) => Promise<{ content: { type: 'text'; text: string }[] }>;
 
 function toMcp(err: unknown): never {
   if (err instanceof ProtocolError) throw err;
   throw new ProtocolError(ProtocolErrorCode.InternalError, describeJenkinsError(err));
 }
 
-export const jenkinsGetJobsHandler: ToolHandler<z.infer<typeof jenkinsGetJobsSchema>> =
-  (clients) => async (args) => {
-    try {
-      const offset = offsetFromCursor(args.cursor);
-      const { items, total, hasMore, nextOffset } = await clients.jenkins.getJobs({ offset, limit: args.limit });
-      const body = { ...paginated(items, hasMore ? String(nextOffset) : undefined), total };
-      return { content: [{ type: 'text', text: JSON.stringify(body) }] };
-    } catch (err) {
-      toMcp(err);
-    }
-  };
+export const jenkinsGetJobsHandler: ToolHandler<z.infer<typeof jenkinsGetJobsSchema>> = (clients) => async (args) => {
+  try {
+    const offset = offsetFromCursor(args.cursor);
+    const { items, total, hasMore, nextOffset } = await clients.jenkins.getJobs({ offset, limit: args.limit });
+    const body = { ...paginated(items, hasMore ? String(nextOffset) : undefined), total };
+    return { content: [{ type: 'text', text: JSON.stringify(body) }] };
+  } catch (err) {
+    toMcp(err);
+  }
+};
 
 export const jenkinsGetBuildsHandler: ToolHandler<z.infer<typeof jenkinsGetBuildsSchema>> =
   (clients) => async (args) => {
@@ -115,15 +105,14 @@ export const jenkinsGetBuildsHandler: ToolHandler<z.infer<typeof jenkinsGetBuild
     }
   };
 
-export const jenkinsGetBuildHandler: ToolHandler<z.infer<typeof jenkinsGetBuildSchema>> =
-  (clients) => async (args) => {
-    try {
-      const build = await clients.jenkins.getBuild(args.job, args.buildNumber);
-      return { content: [{ type: 'text', text: JSON.stringify(build) }] };
-    } catch (err) {
-      toMcp(err);
-    }
-  };
+export const jenkinsGetBuildHandler: ToolHandler<z.infer<typeof jenkinsGetBuildSchema>> = (clients) => async (args) => {
+  try {
+    const build = await clients.jenkins.getBuild(args.job, args.buildNumber);
+    return { content: [{ type: 'text', text: JSON.stringify(build) }] };
+  } catch (err) {
+    toMcp(err);
+  }
+};
 
 export const jenkinsGetConsoleHandler: ToolHandler<z.infer<typeof jenkinsGetConsoleSchema>> =
   (clients) => async (args) => {
@@ -221,14 +210,16 @@ export const jenkinsToolDescriptors: ToolDescriptor[] = [
   {
     name: 'jenkins_get_console',
     title: 'Get Jenkins console log',
-    description: 'Get a build console log, paginated by line from the start; set tail=true for the last lines. Omit buildNumber for the most recent build.',
+    description:
+      'Get a build console log, paginated by line from the start; set tail=true for the last lines. Omit buildNumber for the most recent build.',
     inputSchema: jenkinsGetConsoleSchema,
     annotations: READ_ONLY_HINTS,
   },
   {
     name: 'jenkins_healthcheck',
     title: 'Check Jenkins health',
-    description: 'Report whether the last build of each requested job succeeded; omit `jobs` to check all visible jobs.',
+    description:
+      'Report whether the last build of each requested job succeeded; omit `jobs` to check all visible jobs.',
     inputSchema: jenkinsHealthcheckSchema,
     annotations: READ_ONLY_HINTS,
   },

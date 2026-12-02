@@ -99,7 +99,8 @@ describe('GitHubModule', () => {
 
     it('github_get_copilot_unresolved_prs validates and delegates default discovery', async () => {
       mockGitHub.getCopilotUnresolvedPrs.mockResolvedValue({
-        items: [{ repo: 'Org/Repo', prNumber: 42, comments: ['Handle the empty response.'] }], hasMore: false,
+        items: [{ repo: 'Org/Repo', prNumber: 42, comments: ['Handle the empty response.'] }],
+        hasMore: false,
       });
       const handlers = rawToolHandlers(mod, { github: mockGitHub as any });
 
@@ -107,12 +108,21 @@ describe('GitHubModule', () => {
       const result = await handlers.github_get_copilot_unresolved_prs({ repo: 'Org/Repo' });
 
       expect(mockGitHub.getCopilotUnresolvedPrs).toHaveBeenCalledExactlyOnceWith({
-        repo: 'Org/Repo', state: 'open', limit: 20,
+        repo: 'Org/Repo',
+        state: 'open',
+        limit: 20,
       });
-      expect(result).toEqual({ content: [{
-        type: 'text', text: '{"items":[{"repo":"Org/Repo","prNumber":42,"comments":["Handle the empty response."]}],"hasMore":false}',
-      }] });
-      await expect(handlers.github_get_copilot_unresolved_prs({ repo: 'Org/Repo', prNumbers: [1.5] })).rejects.toThrow();
+      expect(result).toEqual({
+        content: [
+          {
+            type: 'text',
+            text: '{"items":[{"repo":"Org/Repo","prNumber":42,"comments":["Handle the empty response."]}],"hasMore":false}',
+          },
+        ],
+      });
+      await expect(
+        handlers.github_get_copilot_unresolved_prs({ repo: 'Org/Repo', prNumbers: [1.5] }),
+      ).rejects.toThrow();
       expect(mockGitHub.getCopilotUnresolvedPrs).toHaveBeenCalledTimes(1);
     });
 
@@ -130,25 +140,37 @@ describe('GitHubModule', () => {
     it('rejects invalid args through Zod validation', async () => {
       const handlers = rawToolHandlers(mod, { github: mockGitHub as any });
       // state must be 'open', 'closed', or 'all'
-      await expect(
-        handlers.github_get_prs({ issueKey: 'TAP-1', state: 'invalid' }),
-      ).rejects.toThrow();
+      await expect(handlers.github_get_prs({ issueKey: 'TAP-1', state: 'invalid' })).rejects.toThrow();
     });
 
     const review = { repo: 'Org/Repo', prNumber: 1, body: 'x' };
     it.each([
-      ['github_get_file_contents', { repo: 'Org/Repo', path: 'f.ts', startLine: 5, endLine: 2 },
-        'startLine must be less than or equal to endLine'],
-      ['github_update_pr', { repo: 'Org/Repo', prNumber: 1 },
-        'At least one of title, body, state, base, maintainerCanModify, or draft must be provided'],
-      ['github_search_prs', {},
-        'At least one of query, author, repo, label, reviewRequested, or base must be provided'],
-      ['github_create_pr_review_comment', review,
-        'path, commitId, and line are required unless inReplyTo is provided'],
-      ['github_create_pr_review_comment', { ...review, path: 'f.ts', commitId: 'abc', line: 2, startLine: 3 },
-        'startLine must be less than line for multi-line comments'],
-      ['github_create_pr_review_comment', { ...review, path: 'f.ts', commitId: 'abc', line: 2, startSide: 'LEFT' },
-        'startSide requires startLine to be provided'],
+      [
+        'github_get_file_contents',
+        { repo: 'Org/Repo', path: 'f.ts', startLine: 5, endLine: 2 },
+        'startLine must be less than or equal to endLine',
+      ],
+      [
+        'github_update_pr',
+        { repo: 'Org/Repo', prNumber: 1 },
+        'At least one of title, body, state, base, maintainerCanModify, or draft must be provided',
+      ],
+      [
+        'github_search_prs',
+        {},
+        'At least one of query, author, repo, label, reviewRequested, or base must be provided',
+      ],
+      ['github_create_pr_review_comment', review, 'path, commitId, and line are required unless inReplyTo is provided'],
+      [
+        'github_create_pr_review_comment',
+        { ...review, path: 'f.ts', commitId: 'abc', line: 2, startLine: 3 },
+        'startLine must be less than line for multi-line comments',
+      ],
+      [
+        'github_create_pr_review_comment',
+        { ...review, path: 'f.ts', commitId: 'abc', line: 2, startSide: 'LEFT' },
+        'startSide requires startLine to be provided',
+      ],
     ])('%s keeps its refine rule on the descriptor schema: %j', async (name, args, message) => {
       const handlers = rawToolHandlers(mod, { github: mockGitHub as any });
       await expect(handlers[name](args)).rejects.toThrow(message);
@@ -161,11 +183,13 @@ describe('GitHubModule', () => {
       const descriptors = mod.getToolDescriptors();
       expect(descriptors).toHaveLength(30);
       expect(descriptors.find((d) => d.name === 'github_get_copilot_unresolved_prs')).toMatchObject({
-        description: 'List PRs with full originating comment bodies from every unresolved Copilot-started review thread.',
+        description:
+          'List PRs with full originating comment bodies from every unresolved Copilot-started review thread.',
       });
       const schema = inputJsonSchema(descriptors.find((d) => d.name === 'github_get_copilot_unresolved_prs')!) as any;
       expect(schema).toMatchObject({
-        type: 'object', required: ['repo'],
+        type: 'object',
+        required: ['repo'],
         properties: {
           prNumbers: { type: 'array', items: { type: 'integer', exclusiveMinimum: 0, maximum: 2147483647 } },
           limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
@@ -241,7 +265,10 @@ describe('GitHubModule', () => {
       const err = await rh('github://prs/').catch((e: unknown) => e);
       expect(err).toBeInstanceOf(ProtocolError);
       expect(err).not.toBeInstanceOf(ResourceNotFoundError);
-      expect(err).toMatchObject({ code: ProtocolErrorCode.InvalidParams, message: expect.stringContaining('Missing issue key') });
+      expect(err).toMatchObject({
+        code: ProtocolErrorCode.InvalidParams,
+        message: expect.stringContaining('Missing issue key'),
+      });
     });
 
     it('throws InvalidParams for a malformed issue key without calling GitHub', async () => {

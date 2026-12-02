@@ -11,11 +11,11 @@
 
 **Decision:** Add five new public methods to `GitHubClient` in `src/services/github/github-client.ts`:
 
-| Capability | Methods | GitHub REST API |
-|---|---|---|
-| Inline review comments | `createPrReviewComment`, `getPrReviewComments`, `updatePrReviewComment`, `deletePrReviewComment` | `POST /pulls/{number}/comments`, `GET /pulls/{number}/comments`, `PATCH /pulls/comments/{id}`, `DELETE /pulls/comments/{id}` |
-| Formal review submission | `submitPrReview` | `POST /pulls/{number}/reviews` |
-| Suggested changes | Handled inside `createPrReviewComment` when `suggestedReplacement` is provided | Same endpoint as inline comments — just different body format |
+| Capability               | Methods                                                                                          | GitHub REST API                                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Inline review comments   | `createPrReviewComment`, `getPrReviewComments`, `updatePrReviewComment`, `deletePrReviewComment` | `POST /pulls/{number}/comments`, `GET /pulls/{number}/comments`, `PATCH /pulls/comments/{id}`, `DELETE /pulls/comments/{id}` |
+| Formal review submission | `submitPrReview`                                                                                 | `POST /pulls/{number}/reviews`                                                                                               |
+| Suggested changes        | Handled inside `createPrReviewComment` when `suggestedReplacement` is provided                   | Same endpoint as inline comments — just different body format                                                                |
 
 **Rationale:** Keeping all three capabilities in the same service class follows the existing pattern (GitHubClient is the single source of truth for GitHub REST API interactions). The suggested change feature is a special case of an inline comment, not a separate API call — it only adds formatting logic.
 
@@ -27,7 +27,7 @@
 
 ### 3. Suggested changes are a parameter flag, not a separate tool
 
-**Decision:** The `github_create_pr_review_comment` tool accepts an optional `suggestedReplacement` string. When provided, the handler wraps the `body` in a ````suggestion` markdown block before sending to the API. No separate `github_suggest_change` tool is created.
+**Decision:** The `github_create_pr_review_comment` tool accepts an optional `suggestedReplacement` string. When provided, the handler wraps the `body` in a ````suggestion`markdown block before sending to the API. No separate`github_suggest_change` tool is created.
 
 **Rationale:** The GitHub API has no first-class "suggestion" field — it's purely a body-formatting convention. Exposing it as an optional parameter on the existing comment-creation tool is the minimal surface area that correctly models the underlying API behavior. A separate tool would imply a separate API call, which doesn't exist.
 
@@ -35,13 +35,13 @@
 
 **Decision:** Register five new MCP tools — one per new `GitHubClient` method. No new integration module; extend the existing `src/integrations/github/` module.
 
-| Tool Name | Wraps GitHubClient method |
-|---|---|
-| `github_create_pr_review_comment` | `createPrReviewComment` |
-| `github_get_pr_review_comments` | `getPrReviewComments` |
-| `github_update_pr_review_comment` | `updatePrReviewComment` |
-| `github_delete_pr_review_comment` | `deletePrReviewComment` |
-| `github_submit_pr_review` | `submitPrReview` |
+| Tool Name                         | Wraps GitHubClient method |
+| --------------------------------- | ------------------------- |
+| `github_create_pr_review_comment` | `createPrReviewComment`   |
+| `github_get_pr_review_comments`   | `getPrReviewComments`     |
+| `github_update_pr_review_comment` | `updatePrReviewComment`   |
+| `github_delete_pr_review_comment` | `deletePrReviewComment`   |
+| `github_submit_pr_review`         | `submitPrReview`          |
 
 ### 5. Formal review submission accepts optional inline comments
 
@@ -142,6 +142,7 @@ async createPrReviewComment(
 **API:** `POST /repos/{owner}/{repo}/pulls/{pull_number}/comments`
 
 **Body:**
+
 ```json
 {
   "body": "string",
@@ -155,6 +156,7 @@ async createPrReviewComment(
 ```
 
 **Notes:**
+
 - `start_line` / `start_side` only present if `input.startLine` is provided
 - `start_line` must be less than `line` for multi-line comments
 - If `input.startLine` is omitted, it's a single-line comment
@@ -174,6 +176,7 @@ async getPrReviewComments(
 **API:** `GET /repos/{owner}/{repo}/pulls/{pull_number}/comments?per_page={n}&page={n}`
 
 **Notes:**
+
 - This is the **diff/review comments** endpoint — distinct from `GET /repos/{repo}/issues/{number}/comments` (issue-level)
 - Returns only top-level comments by default; replies are nested with `in_reply_to_id` in the JSON response
 - Default `per_page`: 100, default `page`: 1
@@ -191,6 +194,7 @@ async updatePrReviewComment(
 **API:** `PATCH /repos/{owner}/{repo}/pulls/comments/{comment_id}`
 
 **Notes:**
+
 - The endpoint is `pulls/comments/{id}` (not `pulls/{number}/comments/{id}`) — GitHub's review comments use a global comment ID
 - Only `body` can be updated
 
@@ -206,6 +210,7 @@ async deletePrReviewComment(
 **API:** `DELETE /repos/{owner}/{repo}/pulls/comments/{comment_id}`
 
 **Notes:**
+
 - Returns 204 No Content on success
 - Returns 403 if the comment has replies (cannot delete a comment that has replies)
 - Method returns `void` — handler returns a success message
@@ -223,6 +228,7 @@ async submitPrReview(
 **API:** `POST /repos/{owner}/{repo}/pulls/{pull_number}/reviews`
 
 **Body:**
+
 ```json
 {
   "body": "Summary of the review",
@@ -239,6 +245,7 @@ async submitPrReview(
 ```
 
 **Notes:**
+
 - `event` is required — must be one of `APPROVE`, `REQUEST_CHANGES`, or `COMMENT`
 - `body` is optional but strongly recommended (it becomes the review summary)
 - `comments` array entries follow the same shape as `CreateReviewCommentInput` minus `repo`/`prNumber`
@@ -258,7 +265,7 @@ This formatting lives in the MCP handler, not in `GitHubClient`. When the `sugge
    ```
    ````
 2. If `body` is empty and only `suggestedReplacement` is provided, the body IS the suggestion block.
-3. The ````suggestion` language tag is critical — GitHub's frontend only renders "Apply suggestion" buttons for fenced code blocks tagged `suggestion`.
+3. The ````suggestion`language tag is critical — GitHub's frontend only renders "Apply suggestion" buttons for fenced code blocks tagged`suggestion`.
 
 Example output body for a comment with both explanatory text and a suggestion:
 
@@ -280,7 +287,7 @@ All schemas go in `src/integrations/github/module.ts`.
 
 ### `githubCreatePrReviewCommentSchema`
 
-```typescript
+````typescript
 export const githubCreatePrReviewCommentSchema = z.object({
   repo: z.string()
     .max(100)
@@ -318,7 +325,7 @@ export const githubCreatePrReviewCommentSchema = z.object({
   },
   { message: 'startSide requires startLine to be provided' },
 );
-```
+````
 
 ### `githubGetPrReviewCommentsSchema`
 
@@ -398,6 +405,7 @@ export const githubSubmitPrReviewSchema = z.object({
 ### 1. `github_create_pr_review_comment` — Create inline review comment
 
 **Handler logic:**
+
 1. Parse and validate input via `githubCreatePrReviewCommentSchema`
 2. If `suggestedReplacement` is provided:
    - If `body` is empty, set `body = '```suggestion\n' + suggestedReplacement + '\n```'`
@@ -408,8 +416,9 @@ export const githubSubmitPrReviewSchema = z.object({
 **Response:** The `PrReviewComment` object directly (not paginated).
 
 **Edge cases:**
+
 - `startLine >= line` — caught by Zod `.refine()`, returns validation error
-- `startSide` without `startLine` — caught by Zod `.refine()` 
+- `startSide` without `startLine` — caught by Zod `.refine()`
 - Comment on a non-existent file — GitHub returns 422; the error propagates naturally via axios
 - `suggestedReplacement` with empty `body` — just the suggestion block, no preamble
 - `suggestedReplacement` without `body` — still valid; the context of the line/diff provides context
@@ -417,6 +426,7 @@ export const githubSubmitPrReviewSchema = z.object({
 ### 2. `github_get_pr_review_comments` — List inline review comments
 
 **Handler logic:**
+
 1. Parse input via `githubGetPrReviewCommentsSchema`
 2. Map `cursor` → page: `page = cursor ? parseInt(cursor, 10) : 1`
 3. Call `github.getPrReviewComments(repo, prNumber, { perPage: limit, page })`
@@ -430,6 +440,7 @@ export const githubSubmitPrReviewSchema = z.object({
 ### 3. `github_update_pr_review_comment` — Update inline review comment
 
 **Handler logic:**
+
 1. Parse input via `githubUpdatePrReviewCommentSchema`
 2. Call `github.updatePrReviewComment(repo, commentId, body)`
 3. Return the updated `PrReviewComment` as JSON
@@ -437,12 +448,14 @@ export const githubSubmitPrReviewSchema = z.object({
 **Response:** The updated `PrReviewComment` object directly.
 
 **Edge cases:**
+
 - Cannot update a deleted comment — GitHub returns 404
 - Cannot update a resolved comment that has replies — GitHub returns 422
 
 ### 4. `github_delete_pr_review_comment` — Delete inline review comment
 
 **Handler logic:**
+
 1. Parse input via `githubDeletePrReviewCommentSchema`
 2. Call `github.deletePrReviewComment(repo, commentId)`
 3. Return `{ success: true, message: 'Review comment deleted' }`
@@ -450,12 +463,14 @@ export const githubSubmitPrReviewSchema = z.object({
 **Response:** `{ success: true, message: string }` — custom success envelope since the API returns 204 with no body.
 
 **Edge cases:**
+
 - Comment has replies — GitHub returns 403; the handler should let the error propagate with a descriptive message (GitHub's error message is descriptive enough)
 - Comment already deleted — GitHub returns 404
 
 ### 5. `github_submit_pr_review` — Submit formal PR review
 
 **Handler logic:**
+
 1. Parse input via `githubSubmitPrReviewSchema`
 2. Build the `SubmitPrReviewInput` object: `{ body, event, comments, commitId }`
 3. Call `github.submitPrReview(repo, prNumber, input)`
@@ -464,6 +479,7 @@ export const githubSubmitPrReviewSchema = z.object({
 **Response:** The `PrReviewSubmitted` object directly (not paginated).
 
 **Edge cases:**
+
 - No `commitId` provided — uses latest commit on the PR (GitHub's default)
 - `event: 'APPROVE'` with no `body` — still valid; the approval action is the event
 - `comments` array with 0 items — valid; just submits the review without inline comments
@@ -477,6 +493,7 @@ export const githubSubmitPrReviewSchema = z.object({
 ### `src/services/github/github-client.ts`
 
 **Additions:**
+
 - New type interfaces: `PrReviewComment`, `CreateReviewCommentInput`, `PrReviewSubmitted`, `SubmitPrReviewInput`
 - New public methods:
   - `createPrReviewComment(repo, prNumber, input): Promise<PrReviewComment>`
@@ -490,6 +507,7 @@ export const githubSubmitPrReviewSchema = z.object({
 ### `src/services/index.ts`
 
 **Additions:**
+
 - Add `PrReviewComment`, `CreateReviewCommentInput`, `PrReviewSubmitted`, `SubmitPrReviewInput` to the type re-export line for GitHub types:
   ```typescript
   export type { /* existing types ..., */ PrReviewComment, CreateReviewCommentInput, PrReviewSubmitted, SubmitPrReviewInput } from './github/github-client.js';
@@ -498,20 +516,24 @@ export const githubSubmitPrReviewSchema = z.object({
 ### `src/integrations/github/module.ts`
 
 **Additions:**
+
 - 5 new Zod schemas (listed above)
 - 5 new handler factory functions
 - 5 new descriptors appended to `githubToolDescriptors` array
 
 **Imports to add:**
+
 - The new types: `PrReviewComment`, `PrReviewSubmitted` (for response typing in handlers)
 - No new external imports
 
 **Do NOT change:**
+
 - Existing schemas, handlers, or descriptors (append only)
 
 ### `src/integrations/github/index.ts`
 
 **Additions in `createToolHandlers`:**
+
 - 5 new entries in the handler map, each wrapping the handler factory with Zod parse:
 
 ```typescript
@@ -538,6 +560,7 @@ github_submit_pr_review: async (args) => {
 ```
 
 **Imports to add:**
+
 ```typescript
 import {
   // ...existing imports...
@@ -560,6 +583,7 @@ import {
 - Add smoke tests for each new handler (verify it exists in the handlers map)
 
 ### No changes to:
+
 - `src/integrations/index.ts` — module registry unchanged (GitHub module already imported)
 - `src/mcp-server.ts` — no bootstrap changes needed
 - `package.json` — no new dependencies
@@ -582,15 +606,16 @@ replacement code here
 
 The handler constructs this as follows:
 
-```
+````
 function buildSuggestionBody(body: string | undefined, suggestedReplacement: string): string {
   const suggestionBlock = '```suggestion\n' + suggestedReplacement + '\n```';
   if (!body) return suggestionBlock;
   return body + '\n\n' + suggestionBlock;
 }
-```
+````
 
 **Important details:**
+
 - The language tag is literally `suggestion` (not `diff`, not `typescript`, not an empty string)
 - Only the first `suggestion` block in a comment body renders the "Apply suggestion" button
 - Multiple suggestion blocks in one comment are ignored by GitHub's UI (only the first gets a button)
@@ -602,21 +627,21 @@ function buildSuggestionBody(body: string | undefined, suggestedReplacement: str
 
 ## Edge Cases and Error Handling
 
-| Scenario | Layer | Behaviour |
-|---|---|---|
-| `startLine >= line` | Zod | `.refine()` in schema rejects with validation error |
-| `startSide` without `startLine` | Zod | `.refine()` rejects with validation error |
-| `suggestedReplacement` with empty `body` | Handler | Body becomes just the suggestion block |
-| Inline comment on non-existent file | GitHub API (422) | Axios error propagates; handler returns `McpError` with 422 detail |
-| `deletePrReviewComment` on comment with replies | GitHub API (403) | Error propagates; GitHub message explains "Can't delete... it has replies" |
-| `submitPrReview` with already-submitted review | GitHub API (422) | Error propagates; agent should not retry blindly |
-| `submitPrReview` with empty `body` and no `comments` | Valid | Submits a review with just the event action and no summary |
-| `line` below 1 or non-positive | Zod | `.positive()` rejects |
-| `repo` in invalid format | Zod | Regex reject |
-| `comments` array exceeds 50 items | Zod | `.max(50)` rejects |
-| Network/timeout during API call | GitHubClient | Retry interceptor handles 429/5xx with backoff; throws after MAX_RETRIES |
-| `updatePrReviewComment` on non-existent comment ID | GitHub API (404) | Error propagates normally |
-| Comment body > 65536 chars | Zod | `.max(65536)` rejects |
+| Scenario                                             | Layer            | Behaviour                                                                  |
+| ---------------------------------------------------- | ---------------- | -------------------------------------------------------------------------- |
+| `startLine >= line`                                  | Zod              | `.refine()` in schema rejects with validation error                        |
+| `startSide` without `startLine`                      | Zod              | `.refine()` rejects with validation error                                  |
+| `suggestedReplacement` with empty `body`             | Handler          | Body becomes just the suggestion block                                     |
+| Inline comment on non-existent file                  | GitHub API (422) | Axios error propagates; handler returns `McpError` with 422 detail         |
+| `deletePrReviewComment` on comment with replies      | GitHub API (403) | Error propagates; GitHub message explains "Can't delete... it has replies" |
+| `submitPrReview` with already-submitted review       | GitHub API (422) | Error propagates; agent should not retry blindly                           |
+| `submitPrReview` with empty `body` and no `comments` | Valid            | Submits a review with just the event action and no summary                 |
+| `line` below 1 or non-positive                       | Zod              | `.positive()` rejects                                                      |
+| `repo` in invalid format                             | Zod              | Regex reject                                                               |
+| `comments` array exceeds 50 items                    | Zod              | `.max(50)` rejects                                                         |
+| Network/timeout during API call                      | GitHubClient     | Retry interceptor handles 429/5xx with backoff; throws after MAX_RETRIES   |
+| `updatePrReviewComment` on non-existent comment ID   | GitHub API (404) | Error propagates normally                                                  |
+| Comment body > 65536 chars                           | Zod              | `.max(65536)` rejects                                                      |
 
 ---
 
@@ -627,6 +652,7 @@ function buildSuggestionBody(body: string | undefined, suggestedReplacement: str
 Add test `describe` blocks for each new method, following the existing `http.get`/`http.post`/`http.patch`/`http.delete` mock pattern:
 
 **`createPrReviewComment`:**
+
 - Happy path: posts correct body to `/repos/{repo}/pulls/{number}/comments`, returns mapped `PrReviewComment`
 - With `startLine`: verifies `start_line` and `start_side` in the request body
 - Without `startLine`: verifies single-line comment (no `start_line` in body)
@@ -635,6 +661,7 @@ Add test `describe` blocks for each new method, following the existing `http.get
 - API error (422): propagates
 
 **`getPrReviewComments`:**
+
 - Happy path: returns paginated `PrReviewComment[]` with correct field mapping
 - With `perPage`/`page` params: verifies query string
 - Empty result: returns `[]`
@@ -643,16 +670,19 @@ Add test `describe` blocks for each new method, following the existing `http.get
 - Null fields: maps `start_line` → `startLine` null, `original_line` → `originalLine` null, etc.
 
 **`updatePrReviewComment`:**
+
 - Happy path: patches `/repos/{repo}/pulls/comments/{id}`, returns mapped `PrReviewComment`
 - Invalid repo format: throws
 - 404 on non-existent comment: propagates
 
 **`deletePrReviewComment`:**
+
 - Happy path: deletes `/repos/{repo}/pulls/comments/{id}`, returns void
 - Invalid repo format: throws
 - 403 on comment with replies: propagates
 
 **`submitPrReview`:**
+
 - Happy path with `event: 'APPROVE'` and `body`: posts to `/repos/{repo}/pulls/{number}/reviews`, returns `PrReviewSubmitted`
 - With `comments` array: verifies comments are included in request body
 - With `commitId`: verifies commit_id in request body
@@ -664,6 +694,7 @@ Add test `describe` blocks for each new method, following the existing `http.get
 Add test `describe` blocks for each new handler, using the existing `makeMockGitHub()` factory:
 
 **`githubCreatePrReviewCommentHandler`:**
+
 - Happy path with `body`, `path`, `commitId`, `line`: calls `createPrReviewComment`, returns comment
 - With `suggestedReplacement`: verifies the body includes the `suggestion` code block
 - With `suggestedReplacement` and empty `body`: verifies only the suggestion block
@@ -672,20 +703,24 @@ Add test `describe` blocks for each new handler, using the existing `makeMockGit
 - Zod validation: rejects when `startSide` without `startLine`
 
 **`githubGetPrReviewCommentsHandler`:**
+
 - Happy path with pagination: returns `PaginatedResponse<PrReviewComment>`
 - Uses `cursor` as page number
 - Sets `hasMore` when result count equals limit
 - No cursor defaults to page 1
 
 **`githubUpdatePrReviewCommentHandler`:**
+
 - Happy path: calls `updatePrReviewComment`, returns updated comment
 - Schema validates `body` is present
 
 **`githubDeletePrReviewCommentHandler`:**
+
 - Happy path: calls `deletePrReviewComment`, returns `{ success: true }`
 - Schema validates `commentId` is positive int
 
 **`githubSubmitPrReviewHandler`:**
+
 - Happy path with `APPROVE`: calls `submitPrReview`, returns submitted review
 - With `comments`: verifies comments are passed through
 - Zod validation: rejects invalid event enum values

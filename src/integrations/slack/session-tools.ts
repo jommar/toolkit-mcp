@@ -80,8 +80,7 @@ const ADOPT_STEP =
   'that session here.';
 const STALE_SESSION_STEP =
   'The captured session no longer works. Reconnect Slack in dev-dashboard, then call slack_login again.';
-const READ_STEP =
-  'Read Slack with slack_search_messages, slack_get_messages, slack_get_threads or slack_get_channels.';
+const READ_STEP = 'Read Slack with slack_search_messages, slack_get_messages, slack_get_threads or slack_get_channels.';
 const CALLBACK_PENDING_STEP =
   'Open authorize_url in a browser and approve the workspace. The login finishes by itself; ' +
   'call slack_get_status to confirm.';
@@ -93,7 +92,7 @@ const UNVERIFIED_STEP =
   'Slack could not be reached to check the stored token. Call slack_get_status again, or use a read tool, ' +
   'which reports a rejected session.';
 const UNREVOKED_STEP =
-  'Slack did not confirm the revoke, so the token may still work there. Remove the app in Slack\'s app ' +
+  "Slack did not confirm the revoke, so the token may still work there. Remove the app in Slack's app " +
   'settings if needed, then call slack_login.';
 
 // Slack is asked at most once a minute per login; keying on the save time means a new login is always checked.
@@ -331,7 +330,10 @@ async function revokeStoredToken(ctx: SessionToolContext): Promise<boolean> {
 function namesWorkspace(workspace: string, stored: { team_id: string; team_domain: string }): boolean {
   const value = workspace.trim();
   if (stored.team_id && value === stored.team_id) return true;
-  const host = value.replace(/^https?:\/\//i, '').split('/')[0].toLowerCase();
+  const host = value
+    .replace(/^https?:\/\//i, '')
+    .split('/')[0]
+    .toLowerCase();
   const domain = /\.slack\.com$/.test(host) ? host.split('.')[0] : host;
   return domain === stored.team_domain;
 }
@@ -343,7 +345,10 @@ function describeTeam(captured: CapturedSession): string {
 // auth.test reports the workspace as a URL; its first label is the domain, Grid hosts included.
 function domainOfUrl(url: unknown): string | undefined {
   if (typeof url !== 'string') return undefined;
-  const host = url.replace(/^https?:\/\//i, '').split('/')[0].toLowerCase();
+  const host = url
+    .replace(/^https?:\/\//i, '')
+    .split('/')[0]
+    .toLowerCase();
   if (!host.endsWith('.slack.com')) return undefined;
   return host.split('.')[0] || undefined;
 }

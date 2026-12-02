@@ -4,12 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createClock } from './__fixtures__/tools/clock.js';
 import { createToolContext } from './__fixtures__/tools/context.js';
 import { parseResult } from './__fixtures__/tools/assertions.js';
-import {
-  createFakeSlack,
-  rawSearchMatch,
-  slackFailure,
-  type Route,
-} from './__fixtures__/tools/fake-slack.js';
+import { createFakeSlack, rawSearchMatch, slackFailure, type Route } from './__fixtures__/tools/fake-slack.js';
 import { CHANNEL_ONE, CHANNEL_TWO, EXAMPLE_TEAM, USER_PARTNER, channelLink, tsFor } from './__fixtures__/tools/ids.js';
 import {
   FIRST_PAGE_OFFSETS,
@@ -42,10 +37,13 @@ describe('slack_search_messages', () => {
 
   it('returns default file metadata and hasAttachments for search independently of requested fields', async () => {
     const matches = [
-      { ...rawSearchMatch({ ts: tsFor(400), channelId: CHANNEL_ONE, text: 'EXAMPLE-search-message' }), files: [
-        { id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, mimetype: 'text/plain' },
-        { id: 'F0EXAMPLE02' },
-      ] },
+      {
+        ...rawSearchMatch({ ts: tsFor(400), channelId: CHANNEL_ONE, text: 'EXAMPLE-search-message' }),
+        files: [
+          { id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, mimetype: 'text/plain' },
+          { id: 'F0EXAMPLE02' },
+        ],
+      },
       rawSearchMatch({ ts: tsFor(300), channelId: CHANNEL_ONE, text: 'EXAMPLE-search-message' }),
     ];
     for (const fields of [undefined, [], ['text']]) {
@@ -64,7 +62,8 @@ describe('slack_search_messages', () => {
       for (const item of items) {
         if (fields?.includes('text')) expect(item.text).toBe('EXAMPLE-search-message');
         else expect(item).not.toHaveProperty('text');
-        for (const key of ['files', 'author_name', 'channel_name', 'email', 'mrkdwn']) expect(item).not.toHaveProperty(key);
+        for (const key of ['files', 'author_name', 'channel_name', 'email', 'mrkdwn'])
+          expect(item).not.toHaveProperty(key);
       }
       expect(slack.calls.map((call) => call.method)).toEqual(['search.messages']);
       expect(slack.client.getUserDirectory).not.toHaveBeenCalled();
@@ -74,7 +73,8 @@ describe('slack_search_messages', () => {
   it('returns false without files including unfurl-only search messages and preserves previous data', async () => {
     const extras = [{}, { files: [] }, { attachments: [{ title: 'EXAMPLE-unfurl', text: 'EXAMPLE-preview' }] }];
     const matches = extras.map((extra, index) => ({
-      ...rawSearchMatch({ ts: tsFor(400 - index), channelId: CHANNEL_ONE }), ...extra,
+      ...rawSearchMatch({ ts: tsFor(400 - index), channelId: CHANNEL_ONE }),
+      ...extra,
     }));
     const slack = createFakeSlack({ routes: { 'search.messages': () => ({ messages: { total: 3, matches } }) } });
     const handler = slackSearchMessagesHandler(createToolContext({ slack, clock: clockAtPageOne() }));
@@ -83,17 +83,34 @@ describe('slack_search_messages', () => {
     const items = body.results[0].items;
     expect(items.map((item: any) => item.ts)).toEqual([tsFor(400), tsFor(399), tsFor(398)]);
     for (const item of items) {
-      expect(Object.keys(item).sort()).toEqual([
-        'at', 'author_id', 'channel_id', 'hasAttachments', 'is_bot', 'is_top_level',
-        'permalink', 'reply_count', 'thread_ts', 'ts',
-      ].sort());
+      expect(Object.keys(item).sort()).toEqual(
+        [
+          'at',
+          'author_id',
+          'channel_id',
+          'hasAttachments',
+          'is_bot',
+          'is_top_level',
+          'permalink',
+          'reply_count',
+          'thread_ts',
+          'ts',
+        ].sort(),
+      );
       expect(item).toMatchObject({
-        channel_id: 'C0EXAMPLE01', author_id: 'U0EXAMPLE01', reply_count: 0,
-        is_top_level: true, is_bot: false, hasAttachments: false, at: ({
-          '1700000400.000100': '2023-11-14T22:20:00.000Z',
-          '1700000399.000100': '2023-11-14T22:19:59.000Z',
-          '1700000398.000100': '2023-11-14T22:19:58.000Z',
-        } as Record<string, string>)[item.ts],
+        channel_id: 'C0EXAMPLE01',
+        author_id: 'U0EXAMPLE01',
+        reply_count: 0,
+        is_top_level: true,
+        is_bot: false,
+        hasAttachments: false,
+        at: (
+          {
+            '1700000400.000100': '2023-11-14T22:20:00.000Z',
+            '1700000399.000100': '2023-11-14T22:19:59.000Z',
+            '1700000398.000100': '2023-11-14T22:19:58.000Z',
+          } as Record<string, string>
+        )[item.ts],
       });
     }
     expect(slack.calls.map((call) => call.method)).toEqual(['search.messages']);
@@ -101,7 +118,9 @@ describe('slack_search_messages', () => {
 
   it('keeps sparse metadata and file presence separate from usable IDs in search results', async () => {
     const extras = [
-      { files: [null, [], 1, { id: 'F0EXAMPLE01', name: 1, size: -1, mimetype: false }, { id: 'F0EXAMPLE02', size: 0 }] },
+      {
+        files: [null, [], 1, { id: 'F0EXAMPLE01', name: 1, size: -1, mimetype: false }, { id: 'F0EXAMPLE02', size: 0 }],
+      },
       { files: [{}, { id: 'not-a-file' }] },
       { files: null },
       { files: 'EXAMPLE-not-a-list' },
@@ -109,14 +128,22 @@ describe('slack_search_messages', () => {
       {},
     ];
     const matches = extras.map((extra, index) => ({
-      ...rawSearchMatch({ ts: tsFor(400 - index), channelId: CHANNEL_ONE }), ...extra,
+      ...rawSearchMatch({ ts: tsFor(400 - index), channelId: CHANNEL_ONE }),
+      ...extra,
     }));
     const slack = createFakeSlack({ routes: { 'search.messages': () => ({ messages: { total: 6, matches } }) } });
     const handler = slackSearchMessagesHandler(createToolContext({ slack, clock: clockAtPageOne() }));
     const body = parseResult(await handler({ queries: [{ query: 'EXAMPLE-sparse' }] }));
     expect(body.results[0].status).toBe('ok');
     const items = body.results[0].items;
-    expect(items.map((item: any) => item.ts)).toEqual([tsFor(400), tsFor(399), tsFor(398), tsFor(397), tsFor(396), tsFor(395)]);
+    expect(items.map((item: any) => item.ts)).toEqual([
+      tsFor(400),
+      tsFor(399),
+      tsFor(398),
+      tsFor(397),
+      tsFor(396),
+      tsFor(395),
+    ]);
     expect(items.map((item: any) => item.hasAttachments)).toEqual([true, true, false, false, false, false]);
     expect(items[0].attachments).toEqual([{ file_id: 'F0EXAMPLE01' }, { file_id: 'F0EXAMPLE02', size: 0 }]);
     for (const item of items.slice(1)) expect(item).not.toHaveProperty('attachments');
@@ -128,24 +155,41 @@ describe('slack_search_messages', () => {
   });
 
   it('preserves attachment metadata and flags on search continuation', async () => {
-    const slack = createFakeSlack({ routes: { 'search.messages': (params) => params.cursor === '*'
-      ? {
-          messages: { total: 4, matches: [
-            { ...rawSearchMatch({ ts: tsFor(400), channelId: CHANNEL_ONE }), files: [
-              { id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, mimetype: 'text/plain' }, { id: 'F0EXAMPLE02' },
-            ] },
-            rawSearchMatch({ ts: tsFor(300), channelId: CHANNEL_ONE }),
-          ] },
-          response_metadata: { next_cursor: 'EXAMPLE-ATTACHMENTS-NEXT' },
-        }
-      : {
-          messages: { total: 4, matches: [
-            { ...rawSearchMatch({ ts: tsFor(200), channelId: CHANNEL_ONE }), files: [{ id: 'F0EXAMPLE03', size: 12 }] },
-            rawSearchMatch({ ts: tsFor(100), channelId: CHANNEL_ONE }),
-          ] },
-          response_metadata: {},
-        },
-    } });
+    const slack = createFakeSlack({
+      routes: {
+        'search.messages': (params) =>
+          params.cursor === '*'
+            ? {
+                messages: {
+                  total: 4,
+                  matches: [
+                    {
+                      ...rawSearchMatch({ ts: tsFor(400), channelId: CHANNEL_ONE }),
+                      files: [
+                        { id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, mimetype: 'text/plain' },
+                        { id: 'F0EXAMPLE02' },
+                      ],
+                    },
+                    rawSearchMatch({ ts: tsFor(300), channelId: CHANNEL_ONE }),
+                  ],
+                },
+                response_metadata: { next_cursor: 'EXAMPLE-ATTACHMENTS-NEXT' },
+              }
+            : {
+                messages: {
+                  total: 4,
+                  matches: [
+                    {
+                      ...rawSearchMatch({ ts: tsFor(200), channelId: CHANNEL_ONE }),
+                      files: [{ id: 'F0EXAMPLE03', size: 12 }],
+                    },
+                    rawSearchMatch({ ts: tsFor(100), channelId: CHANNEL_ONE }),
+                  ],
+                },
+                response_metadata: {},
+              },
+      },
+    });
     const handler = slackSearchMessagesHandler(createToolContext({ slack, clock: clockAtPageOne() }));
     const first = parseResult(await handler({ queries: [{ query: 'EXAMPLE-pages' }], limit: 2 }));
     expect(first.results[0].status).toBe('ok');
@@ -161,13 +205,15 @@ describe('slack_search_messages', () => {
     expect(items.map((item: any) => item.ts)).toEqual([tsFor(400), tsFor(300), tsFor(200), tsFor(100)]);
     expect(items.map((item: any) => item.hasAttachments)).toEqual([true, false, true, false]);
     expect(items[0].attachments).toEqual([
-      { file_id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, type: 'text/plain' }, { file_id: 'F0EXAMPLE02' },
+      { file_id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, type: 'text/plain' },
+      { file_id: 'F0EXAMPLE02' },
     ]);
     expect(items[2].attachments).toEqual([{ file_id: 'F0EXAMPLE03', size: 12 }]);
     for (const item of [items[1], items[3]]) expect(item).not.toHaveProperty('attachments');
     for (const item of items) expect(item).not.toHaveProperty('text');
     expect(slack.calls.map((call) => [call.method, call.params.cursor])).toEqual([
-      ['search.messages', '*'], ['search.messages', 'EXAMPLE-ATTACHMENTS-NEXT'],
+      ['search.messages', '*'],
+      ['search.messages', 'EXAMPLE-ATTACHMENTS-NEXT'],
     ]);
     expect(slack.calls[1].params.query).toBe(slack.calls[0].params.query);
   });
@@ -193,7 +239,12 @@ describe('slack_search_messages', () => {
     const handler = slackSearchMessagesHandler(createToolContext({ slack, clock: clockAtPageOne() }));
 
     const body = parseResult(
-      await handler({ queries: [{ query: 'alpha', ref: 'first' }, { query: 'beta', ref: 'second' }] }),
+      await handler({
+        queries: [
+          { query: 'alpha', ref: 'first' },
+          { query: 'beta', ref: 'second' },
+        ],
+      }),
     );
 
     expect(body.results).toHaveLength(2);
@@ -262,9 +313,7 @@ describe('slack_search_messages', () => {
 
     const pageOne = parseResult(await handler({ queries: [{ query: 'roadmap' }] }));
     clock.advance(60_000);
-    const pageTwo = parseResult(
-      await handler({ queries: [{ cursor: pageOne.results[0].nextPageToken }] }),
-    );
+    const pageTwo = parseResult(await handler({ queries: [{ cursor: pageOne.results[0].nextPageToken }] }));
 
     const pageOneTimestamps = pageOne.results[0].items.map((entry: any) => entry.ts);
     const pageTwoTimestamps = pageTwo.results[0].items.map((entry: any) => entry.ts);
@@ -289,9 +338,7 @@ describe('slack_search_messages', () => {
     const handler = slackSearchMessagesHandler(createToolContext({ slack, clock: clockAtPageOne() }));
 
     const pageOne = parseResult(await handler({ queries: [{ query: 'retro' }] }));
-    const lastPage = parseResult(
-      await handler({ queries: [{ cursor: pageOne.results[0].nextPageToken }] }),
-    );
+    const lastPage = parseResult(await handler({ queries: [{ cursor: pageOne.results[0].nextPageToken }] }));
 
     expect(pageOne.results[0].hasMore).toBe(true);
     expect(lastPage.results[0].status).toBe('ok');
@@ -331,7 +378,11 @@ describe('slack_search_messages: a cursor belongs to the search it was issued fo
 
   it.each([
     ['a different query', { query: 'alpha' }, { query: 'beta' }],
-    ['a different channel scope', { query: 'alpha', in_channels: [CHANNEL_ONE] }, { query: 'alpha', in_channels: [CHANNEL_TWO] }],
+    [
+      'a different channel scope',
+      { query: 'alpha', in_channels: [CHANNEL_ONE] },
+      { query: 'alpha', in_channels: [CHANNEL_TWO] },
+    ],
     ['a channel scope it was not issued with', { query: 'alpha' }, { query: 'alpha', in_channels: [CHANNEL_ONE] }],
     ['a sender filter it was not issued with', { query: 'alpha' }, { query: 'alpha', from_users: [USER_PARTNER] }],
     ['the top-level-only filter it was not issued with', { query: 'alpha' }, { query: 'alpha', top_level_only: true }],
@@ -345,7 +396,10 @@ describe('slack_search_messages: a cursor belongs to the search it was issued fo
 
       const body = parseResult(
         await handler({
-          queries: [{ ...carriedBy, cursor: cursorIssuedForOther, ref: 'mismatch' }, { query: 'gamma', ref: 'plain' }],
+          queries: [
+            { ...carriedBy, cursor: cursorIssuedForOther, ref: 'mismatch' },
+            { query: 'gamma', ref: 'plain' },
+          ],
         } as any),
       );
 
@@ -356,10 +410,14 @@ describe('slack_search_messages: a cursor belongs to the search it was issued fo
       expect(body.results[1].ref).toBe('plain');
       expect(body.results[1].status).toBe('ok');
       expect(body.results[1].items.map((entry: any) => entry.ts)).toEqual(firstPageTimestamps);
-      const returnedTimestamps = body.results.flatMap((result: any) => (result.items ?? []).map((entry: any) => entry.ts));
+      const returnedTimestamps = body.results.flatMap((result: any) =>
+        (result.items ?? []).map((entry: any) => entry.ts),
+      );
       for (const ts of secondPageTimestamps) expect(returnedTimestamps).not.toContain(ts);
       const callsAfter = slack.calls.slice(callsBefore);
-      expect(callsAfter.map((recorded) => [recorded.method, recorded.params.cursor])).toEqual([['search.messages', '*']]);
+      expect(callsAfter.map((recorded) => [recorded.method, recorded.params.cursor])).toEqual([
+        ['search.messages', '*'],
+      ]);
       expect(String(callsAfter[0].params.query)).toBe('gamma');
     },
   );

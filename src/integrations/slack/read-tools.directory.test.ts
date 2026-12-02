@@ -1,11 +1,6 @@
 import './__fixtures__/tools/home-sandbox.js';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import {
-  ALL_SCOPES,
-  removeSandbox,
-  resetSandbox,
-  seedToken,
-} from './__fixtures__/tools/home-sandbox.js';
+import { ALL_SCOPES, removeSandbox, resetSandbox, seedToken } from './__fixtures__/tools/home-sandbox.js';
 import { createClock } from './__fixtures__/tools/clock.js';
 import { createToolContext } from './__fixtures__/tools/context.js';
 import {
@@ -92,11 +87,7 @@ describe('slack_get_channels', () => {
 
     expect(body.results).toHaveLength(3);
     expect(body.results.map((result: any) => result.status)).toEqual(['ok', 'ok', 'ok']);
-    expect(body.results.map((result: any) => result.items[0].channel_id)).toEqual([
-      CHANNEL_ONE,
-      CHANNEL_TWO,
-      DM_ONE,
-    ]);
+    expect(body.results.map((result: any) => result.items[0].channel_id)).toEqual([CHANNEL_ONE, CHANNEL_TWO, DM_ONE]);
     expect(body.results.map((result: any) => result.items[0].type)).toEqual([
       'public_channel',
       'private_channel',
@@ -133,9 +124,7 @@ describe('slack_get_channels', () => {
       },
     });
 
-    const body = parseResult(
-      await slackGetChannelsHandler(ctx)({ channels: [{ name: 'unlisted-room' }] }),
-    );
+    const body = parseResult(await slackGetChannelsHandler(ctx)({ channels: [{ name: 'unlisted-room' }] }));
 
     expect(body.results[0].status).toBe('ok');
     expect(body.results[0].items[0].channel_id).toBe(CHANNEL_THREE);
@@ -145,9 +134,7 @@ describe('slack_get_channels', () => {
     expect(searchCalls[0].params.query).toContain('in:unlisted-room');
     const methodsInOrder = slack.calls.map((recorded) => recorded.method);
     expect(methodsInOrder.indexOf('conversations.list')).toBeGreaterThanOrEqual(0);
-    expect(methodsInOrder.indexOf('conversations.list')).toBeLessThan(
-      methodsInOrder.indexOf('search.messages'),
-    );
+    expect(methodsInOrder.indexOf('conversations.list')).toBeLessThan(methodsInOrder.indexOf('search.messages'));
   });
 });
 
@@ -167,17 +154,13 @@ describe('slack_get_users', () => {
     );
     const { slack, ctx } = harness({ directory: people });
 
-    const body = parseResult(
-      await slackGetUsersHandler(ctx)({ users: people.map((person) => ({ user: person.id })) }),
-    );
+    const body = parseResult(await slackGetUsersHandler(ctx)({ users: people.map((person) => ({ user: person.id })) }));
 
     expect(slack.client.getUserDirectory).toHaveBeenCalledTimes(1);
     expect(slack.callsTo('users.info')).toHaveLength(0);
     expect(body.results).toHaveLength(11);
     expect(body.results.map((result: any) => result.status)).toEqual(Array(11).fill('ok'));
-    expect(body.results.map((result: any) => result.items[0].user_id)).toEqual(
-      people.map((person) => person.id),
-    );
+    expect(body.results.map((result: any) => result.items[0].user_id)).toEqual(people.map((person) => person.id));
     expect(body.results.map((result: any) => result.items[0].display_name)).toEqual(
       people.map((_, offset) => `Example Person ${10 + offset}`),
     );
@@ -238,9 +221,7 @@ describe('slack_get_users', () => {
       directory: [ME],
     });
 
-    const body = parseResult(
-      await slackGetUsersHandler(ctx)({ users: [{ user: USER_ME }], fields: ['email'] }),
-    );
+    const body = parseResult(await slackGetUsersHandler(ctx)({ users: [{ user: USER_ME }], fields: ['email'] }));
 
     expect(body.results[0].status).toBe('ok');
     expect(body.results[0].items[0].email).toBeNull();
@@ -253,9 +234,7 @@ describe('slack_get_users', () => {
       directory: [ME],
     });
 
-    await expectInvalidParams(() =>
-      slackGetUsersHandler(ctx)({ users: [{ user: USER_ME }], fields: ['phone'] }),
-    );
+    await expectInvalidParams(() => slackGetUsersHandler(ctx)({ users: [{ user: USER_ME }], fields: ['phone'] }));
 
     expect(slack.calls).toHaveLength(0);
     expect(slack.client.getUserDirectory).not.toHaveBeenCalled();
@@ -330,7 +309,9 @@ describe('slack_get_users: a batch of user ids is bounded by upstream calls, not
     expect(pending.length).toBeGreaterThan(OTHER_USER_ITEM_CAP);
     for (const entry of pending) expect(typeof entry.nextPageToken).toBe('string');
 
-    const resumed = parseResult(await handler({ users: pending.map((entry: any) => ({ cursor: entry.nextPageToken })) }));
+    const resumed = parseResult(
+      await handler({ users: pending.map((entry: any) => ({ cursor: entry.nextPageToken })) }),
+    );
 
     expect(statusCounts(resumed.results)).toEqual({ ok: pending.length });
     expect(resumed.results.map((result: any) => result.items[0].user_id)).toEqual(
@@ -375,9 +356,7 @@ describe('slack_get_channels: the call budget counts real upstream calls', () =>
     );
 
     expect(resumed.results[0].status).toBe('ok');
-    expect(resumed.results[0].items.map((item: any) => item.channel_id)).toEqual(
-      budgetRoomIds(pending[0].index),
-    );
+    expect(resumed.results[0].items.map((item: any) => item.channel_id)).toEqual(budgetRoomIds(pending[0].index));
     expect(resumed.results[0].items).toHaveLength(MATCHES_PER_NAME);
   });
 });
@@ -392,9 +371,7 @@ describe('slack_get_users: a cursor belongs to the target it was issued for', ()
     removeSandbox();
   });
 
-  const COHORT = [0, 1, 2].map((offset) =>
-    rawUser({ id: personId(offset), displayName: `Example Cohort ${offset}` }),
-  );
+  const COHORT = [0, 1, 2].map((offset) => rawUser({ id: personId(offset), displayName: `Example Cohort ${offset}` }));
 
   async function firstQueryPage() {
     const { ctx } = harness({ routes: { 'users.info': usersInfoRoute(COHORT) }, directory: COHORT });
@@ -410,7 +387,10 @@ describe('slack_get_users: a cursor belongs to the target it was issued for', ()
 
     const body = parseResult(
       await handler({
-        users: [{ user: COHORT[2].id, cursor, ref: 'mismatch' }, { user: COHORT[1].id, ref: 'plain' }],
+        users: [
+          { user: COHORT[2].id, cursor, ref: 'mismatch' },
+          { user: COHORT[1].id, ref: 'plain' },
+        ],
         limit: 1,
       }),
     );

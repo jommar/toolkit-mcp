@@ -47,12 +47,12 @@ describe('jenkins module handlers', () => {
     });
 
     it('rejects an invalid cursor with ProtocolError (M9)', async () => {
-      await expect(
-        jenkinsGetJobsHandler({ jenkins: jenkins as any })({ limit: 2, cursor: 'abc' }),
-      ).rejects.toThrow(ProtocolError);
-      await expect(
-        jenkinsGetJobsHandler({ jenkins: jenkins as any })({ limit: 2, cursor: '-5' }),
-      ).rejects.toThrow(ProtocolError);
+      await expect(jenkinsGetJobsHandler({ jenkins: jenkins as any })({ limit: 2, cursor: 'abc' })).rejects.toThrow(
+        ProtocolError,
+      );
+      await expect(jenkinsGetJobsHandler({ jenkins: jenkins as any })({ limit: 2, cursor: '-5' })).rejects.toThrow(
+        ProtocolError,
+      );
     });
   });
 
@@ -102,14 +102,27 @@ describe('jenkins module handlers', () => {
   describe('jenkinsGetConsoleHandler tail', () => {
     it('passes tail through to the client', async () => {
       jenkins.getConsole.mockResolvedValue({ lines: ['l4', 'l5'], totalLines: 5, fromLine: 3, hasMore: false });
-      const result = await jenkinsGetConsoleHandler({ jenkins: jenkins as any })({ job: 'EZAT-backend-dev', limit: 2, tail: true });
-      expect(jenkins.getConsole).toHaveBeenCalledWith('EZAT-backend-dev', undefined, { offset: 0, limit: 2, tail: true });
+      const result = await jenkinsGetConsoleHandler({ jenkins: jenkins as any })({
+        job: 'EZAT-backend-dev',
+        limit: 2,
+        tail: true,
+      });
+      expect(jenkins.getConsole).toHaveBeenCalledWith('EZAT-backend-dev', undefined, {
+        offset: 0,
+        limit: 2,
+        tail: true,
+      });
       expect(JSON.parse(result.content[0].text).fromLine).toBe(3);
     });
 
     it('rejects tail combined with a cursor', async () => {
       await expect(
-        jenkinsGetConsoleHandler({ jenkins: jenkins as any })({ job: 'EZAT-backend-dev', limit: 2, tail: true, cursor: '2' }),
+        jenkinsGetConsoleHandler({ jenkins: jenkins as any })({
+          job: 'EZAT-backend-dev',
+          limit: 2,
+          tail: true,
+          cursor: '2',
+        }),
       ).rejects.toThrow('tail cannot be combined with cursor');
       expect(jenkins.getConsole).not.toHaveBeenCalled();
     });
@@ -162,7 +175,9 @@ describe('jenkins module handlers', () => {
       const result = await jenkinsHealthcheckHandler({ jenkins: jenkins as any })({});
       const body = JSON.parse(result.content[0].text);
       expect(body.healthy).toBe(true);
-      expect(body.building).toEqual([{ job: 'EZAT-backend-dev', buildUrl: 'http://jenkins/job/EZAT-backend-dev/168/' }]);
+      expect(body.building).toEqual([
+        { job: 'EZAT-backend-dev', buildUrl: 'http://jenkins/job/EZAT-backend-dev/168/' },
+      ]);
       expect(body.unhealthy).toEqual([]);
     });
 
@@ -234,16 +249,20 @@ describe('jenkins module handlers', () => {
   describe('error handling', () => {
     it('wraps a plain client error as a ProtocolError (not the raw Error)', async () => {
       jenkins.getJobs.mockRejectedValue(new Error('network down'));
-      await expect(jenkinsGetJobsHandler({ jenkins: jenkins as any })(jenkinsGetJobsSchema.parse({}))).rejects.toBeInstanceOf(ProtocolError);
-      await expect(jenkinsGetJobsHandler({ jenkins: jenkins as any })(jenkinsGetJobsSchema.parse({}))).rejects.toThrow('network down');
+      await expect(
+        jenkinsGetJobsHandler({ jenkins: jenkins as any })(jenkinsGetJobsSchema.parse({})),
+      ).rejects.toBeInstanceOf(ProtocolError);
+      await expect(jenkinsGetJobsHandler({ jenkins: jenkins as any })(jenkinsGetJobsSchema.parse({}))).rejects.toThrow(
+        'network down',
+      );
     });
 
     it('passes an existing ProtocolError through unchanged', async () => {
       const original = new ProtocolError(ProtocolErrorCode.InvalidParams, 'bad input');
       jenkins.getBuild.mockRejectedValue(original);
-      await expect(
-        jenkinsGetBuildHandler({ jenkins: jenkins as any })({ job: 'EZAT-backend-dev' }),
-      ).rejects.toBe(original);
+      await expect(jenkinsGetBuildHandler({ jenkins: jenkins as any })({ job: 'EZAT-backend-dev' })).rejects.toBe(
+        original,
+      );
     });
   });
 });

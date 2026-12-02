@@ -103,10 +103,7 @@ describe('SlackModule', () => {
       expect(descriptor.description).toContain('file_id');
       expect(descriptor.description).toContain('slack_download_file');
       const schema = inputJsonSchema(descriptor) as any;
-      const properties = schema.properties as Record<
-        string,
-        { type: string; items?: unknown; description: string }
-      >;
+      const properties = schema.properties as Record<string, { type: string; items?: unknown; description: string }>;
       expect(sorted(Object.keys(properties))).toEqual(sorted([batchKey, 'fields', 'limit', 'max_text_chars']));
       expect(schema.required).toEqual([batchKey]);
       expect(properties.fields.type).toBe('array');
@@ -166,10 +163,29 @@ describe('SlackModule', () => {
     });
 
     it.each([
-      ['slack_search_messages', 'queries', ['ref', 'cursor', 'query', 'exact_phrases', 'in_channels', 'from_users', 'after', 'before', 'top_level_only', 'include_bots']],
+      [
+        'slack_search_messages',
+        'queries',
+        [
+          'ref',
+          'cursor',
+          'query',
+          'exact_phrases',
+          'in_channels',
+          'from_users',
+          'after',
+          'before',
+          'top_level_only',
+          'include_bots',
+        ],
+      ],
       ['slack_get_messages', 'messages', ['ref', 'cursor', 'message', 'channel', 'after', 'before', 'top_level_only']],
       ['slack_get_threads', 'threads', ['ref', 'cursor', 'thread']],
-      ['slack_get_channels', 'channels', ['ref', 'cursor', 'channel', 'name', 'member_only', 'types', 'include_archived']],
+      [
+        'slack_get_channels',
+        'channels',
+        ['ref', 'cursor', 'channel', 'name', 'member_only', 'types', 'include_archived'],
+      ],
       ['slack_get_users', 'users', ['ref', 'cursor', 'user', 'me', 'query', 'members_of']],
     ])('shows the batch items of %s with their own described properties', (tool, batchKey, itemKeys) => {
       const batch = published(tool).properties[batchKey];

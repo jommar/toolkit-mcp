@@ -13,11 +13,11 @@ Node.js, TypeScript, MCP SDK, Zod, Axios (GitHub REST API)
 
 Changes across 3 files (plus tests):
 
-| File | Change |
-|------|--------|
-| `src/services/github/github-client.ts` | New `updatePullRequest()` method (~55 lines) |
-| `src/integrations/github/module.ts` | New `githubUpdatePrSchema` (Zod) + `githubUpdatePrHandler` (~40 lines) |
-| `src/integrations/github/index.ts` | Wiring the new tool into the handler map (~4 lines) |
+| File                                   | Change                                                                 |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| `src/services/github/github-client.ts` | New `updatePullRequest()` method (~55 lines)                           |
+| `src/integrations/github/module.ts`    | New `githubUpdatePrSchema` (Zod) + `githubUpdatePrHandler` (~40 lines) |
+| `src/integrations/github/index.ts`     | Wiring the new tool into the handler map (~4 lines)                    |
 
 ---
 
@@ -106,19 +106,19 @@ base: z
 
 ## Verified Safe
 
-| Concern | Status | Notes |
-|---------|--------|-------|
-| **Injection (A03)** | ✅ Safe | `repo` validated by Zod regex + `REPO_PATTERN`. All string fields bounded. `state` is `z.enum()`. No user input reaches `exec()`, `eval()`, or raw SQL. |
-| **Hardcoded secrets** | ✅ Safe | No tokens, passwords, or API keys in the diff. `GH_TOKEN` read from `process.env` only. `.env` is gitignored. |
-| **Authorization / Privilege escalation** | ✅ Safe | Uses the same `GH_TOKEN` bearer auth as all other tools. No way to escalate privileges beyond the token's scope. PATCH endpoint respects GitHub's permission model. |
-| **REPO_PATTERN restrictive enough** | ✅ Safe | `^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$` — no path traversal (`..`), no command injection characters, no protocol prefixes, no URL encoding tricks. Consistent with 10+ other methods. |
-| **`state` accepts only valid values** | ✅ Safe | `z.enum(['open', 'closed'])` at tool layer + TypeScript type `'open' | 'closed'` at client layer. |
-| **`maintainerCanModify` safe** | ✅ Safe | `z.boolean()` — no injection vector possible. |
-| **Oversized payloads** | ✅ Safe | `title` max 255, `body` max 65536, `base` max 255. All within GitHub API limits. |
-| **npm audit** | ✅ Clean | 0 high/critical vulnerabilities. |
-| **CSRF / SSRF** | N/A | This is an MCP server (stdio transport) — no web routes, no cookies, no server-side HTTP requests with user-controllable URLs outside the GitHub API. |
-| **Rate limiting** | ✅ Safe | Axios retry interceptor (max 3 retries) handles GitHub's 429 responses with exponential backoff + `Retry-After` header. |
-| **Multi-tenant leakage** | N/A | Not a multi-tenant system. |
+| Concern                                  | Status   | Notes                                                                                                                                                                              |
+| ---------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Injection (A03)**                      | ✅ Safe  | `repo` validated by Zod regex + `REPO_PATTERN`. All string fields bounded. `state` is `z.enum()`. No user input reaches `exec()`, `eval()`, or raw SQL.                            |
+| **Hardcoded secrets**                    | ✅ Safe  | No tokens, passwords, or API keys in the diff. `GH_TOKEN` read from `process.env` only. `.env` is gitignored.                                                                      |
+| **Authorization / Privilege escalation** | ✅ Safe  | Uses the same `GH_TOKEN` bearer auth as all other tools. No way to escalate privileges beyond the token's scope. PATCH endpoint respects GitHub's permission model.                |
+| **REPO_PATTERN restrictive enough**      | ✅ Safe  | `^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$` — no path traversal (`..`), no command injection characters, no protocol prefixes, no URL encoding tricks. Consistent with 10+ other methods. |
+| **`state` accepts only valid values**    | ✅ Safe  | `z.enum(['open', 'closed'])` at tool layer + TypeScript type `'open'                                                                                                               | 'closed'` at client layer. |
+| **`maintainerCanModify` safe**           | ✅ Safe  | `z.boolean()` — no injection vector possible.                                                                                                                                      |
+| **Oversized payloads**                   | ✅ Safe  | `title` max 255, `body` max 65536, `base` max 255. All within GitHub API limits.                                                                                                   |
+| **npm audit**                            | ✅ Clean | 0 high/critical vulnerabilities.                                                                                                                                                   |
+| **CSRF / SSRF**                          | N/A      | This is an MCP server (stdio transport) — no web routes, no cookies, no server-side HTTP requests with user-controllable URLs outside the GitHub API.                              |
+| **Rate limiting**                        | ✅ Safe  | Axios retry interceptor (max 3 retries) handles GitHub's 429 responses with exponential backoff + `Retry-After` header.                                                            |
+| **Multi-tenant leakage**                 | N/A      | Not a multi-tenant system.                                                                                                                                                         |
 
 ---
 

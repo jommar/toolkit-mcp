@@ -5,9 +5,9 @@ or to use the server's MCP resources and prompts.
 
 ## Health — always registered
 
-| Tool | Use for | Key params |
-|------|---------|-----------|
-| `mcp_get_health` | Server version, Node version and which integrations are active | _none_ |
+| Tool             | Use for                                                        | Key params |
+| ---------------- | -------------------------------------------------------------- | ---------- |
+| `mcp_get_health` | Server version, Node version and which integrations are active | _none_     |
 
 ## Resources and prompts (when a client surfaces them)
 
@@ -32,14 +32,14 @@ clients on protocol 2026-07-28 that support it.
 Tools register conditionally. Run `mcp_get_health` to see which integrations are live, then check the
 server's `.env` against `.env.example`:
 
-| Integration | Needs |
-|-------------|-------|
-| Jira | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_TOKEN` |
-| Confluence | the Jira credentials, or `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_TOKEN` |
-| GitHub | `GH_TOKEN` |
-| Jenkins | `JENKINS_URL`, `JENKINS_USER`, `JENKINS_TOKEN`, and the server reachable at startup |
-| Figma | `FIGMA_TOKEN` |
-| Slack | `SLACK_ENABLED=true` (exactly `true`) |
+| Integration | Needs                                                                                  |
+| ----------- | -------------------------------------------------------------------------------------- |
+| Jira        | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_TOKEN`                                            |
+| Confluence  | the Jira credentials, or `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_TOKEN` |
+| GitHub      | `GH_TOKEN`                                                                             |
+| Jenkins     | `JENKINS_URL`, `JENKINS_USER`, `JENKINS_TOKEN`, and the server reachable at startup    |
+| Figma       | `FIGMA_TOKEN`                                                                          |
+| Slack       | `SLACK_ENABLED=true` (exactly `true`)                                                  |
 
 The server starts with no env vars at all; only `mcp_get_health` is guaranteed. A tool or parameter
 added after the server started is not visible until it restarts (for example `/mcp` reconnect).

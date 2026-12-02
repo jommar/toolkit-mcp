@@ -38,28 +38,22 @@ describe('describeGitHubError', () => {
   });
 
   it('formats GitHub 422 error with errors array', () => {
-    const err = new axios.AxiosError(
-      'Request failed with status code 422',
-      'ERR_BAD_REQUEST',
-      undefined,
-      undefined,
-      {
-        status: 422,
-        data: {
-          message: 'Validation Failed',
-          errors: [
-            {
-              message: 'The listed repos cannot be searched',
-              resource: 'Search',
-              field: 'q',
-              code: 'invalid',
-            },
-          ],
-        },
-        headers: {},
-        statusText: 'Unprocessable Entity',
-      } as any,
-    );
+    const err = new axios.AxiosError('Request failed with status code 422', 'ERR_BAD_REQUEST', undefined, undefined, {
+      status: 422,
+      data: {
+        message: 'Validation Failed',
+        errors: [
+          {
+            message: 'The listed repos cannot be searched',
+            resource: 'Search',
+            field: 'q',
+            code: 'invalid',
+          },
+        ],
+      },
+      headers: {},
+      statusText: 'Unprocessable Entity',
+    } as any);
     // describeGitHubError now includes errors array details
     const msg = describeGitHubError(err);
     expect(msg).toBe('GitHub API error (422): Validation Failed: The listed repos cannot be searched');
@@ -68,39 +62,27 @@ describe('describeGitHubError', () => {
 
 describe('describeError (Jira)', () => {
   it('formats Jira 422 with errorMessages', () => {
-    const err = new axios.AxiosError(
-      'Request failed with status code 422',
-      'ERR_BAD_REQUEST',
-      undefined,
-      undefined,
-      {
-        status: 422,
-        data: {
-          errorMessages: ['Issue does not exist'],
-        },
-        headers: {},
-        statusText: 'Unprocessable Entity',
-      } as any,
-    );
+    const err = new axios.AxiosError('Request failed with status code 422', 'ERR_BAD_REQUEST', undefined, undefined, {
+      status: 422,
+      data: {
+        errorMessages: ['Issue does not exist'],
+      },
+      headers: {},
+      statusText: 'Unprocessable Entity',
+    } as any);
     const msg = describeError(err);
     expect(msg).toBe('Jira API error (422): Issue does not exist');
   });
 
   it('formats Jira error with errors object', () => {
-    const err = new axios.AxiosError(
-      'Request failed with status code 400',
-      'ERR_BAD_REQUEST',
-      undefined,
-      undefined,
-      {
-        status: 400,
-        data: {
-          errors: { summary: 'Summary is required' },
-        },
-        headers: {},
-        statusText: 'Bad Request',
-      } as any,
-    );
+    const err = new axios.AxiosError('Request failed with status code 400', 'ERR_BAD_REQUEST', undefined, undefined, {
+      status: 400,
+      data: {
+        errors: { summary: 'Summary is required' },
+      },
+      headers: {},
+      statusText: 'Bad Request',
+    } as any);
     const msg = describeError(err);
     expect(msg).toBe('Jira API error (400): summary: Summary is required');
   });

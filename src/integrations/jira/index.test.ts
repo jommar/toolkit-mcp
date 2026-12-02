@@ -10,10 +10,25 @@ vi.mock('../../services/index.js', async () => {
     JiraClient: class MockJiraClient {},
     toSlimIssue: vi.fn((issue: any) => issue),
     toSlimChangelog: actualSlim.toSlimChangelog,
-    describeError: (await vi.importActual<typeof import('../../services/jira/jira-client.js')>(
-      '../../services/jira/jira-client.js',
-    )).describeError,
-    DEV_FIELDS: ['summary', 'status', 'issuetype', 'assignee', 'reporter', 'priority', 'labels', 'created', 'updated', 'parent', 'subtasks', 'description', 'comment', 'attachment'],
+    describeError: (
+      await vi.importActual<typeof import('../../services/jira/jira-client.js')>('../../services/jira/jira-client.js')
+    ).describeError,
+    DEV_FIELDS: [
+      'summary',
+      'status',
+      'issuetype',
+      'assignee',
+      'reporter',
+      'priority',
+      'labels',
+      'created',
+      'updated',
+      'parent',
+      'subtasks',
+      'description',
+      'comment',
+      'attachment',
+    ],
     ISSUE_KEY_PATTERN: /^[A-Z][A-Z0-9]{0,10}-\d{1,6}$/i,
   };
 });
@@ -203,16 +218,12 @@ describe('JiraModule', () => {
 
     it('jira_create_issue validates required fields', async () => {
       const handlers = rawToolHandlers(mod, { jira: mockJira as any });
-      await expect(
-        handlers.jira_create_issue({}),
-      ).rejects.toThrow();
+      await expect(handlers.jira_create_issue({})).rejects.toThrow();
     });
 
     it('jira_link_issues throws when required fields missing', async () => {
       const handlers = rawToolHandlers(mod, { jira: mockJira as any });
-      await expect(
-        handlers.jira_link_issues({ inwardKey: 'TAP-1' }),
-      ).rejects.toThrow();
+      await expect(handlers.jira_link_issues({ inwardKey: 'TAP-1' })).rejects.toThrow();
     });
 
     it('jira_list_components lists the project components via the client', async () => {
@@ -267,9 +278,7 @@ describe('JiraModule', () => {
 
     it('jira_update_issue rejects an empty components array so it can never clear them', async () => {
       const handlers = rawToolHandlers(mod, { jira: mockJira as any });
-      await expect(
-        handlers.jira_update_issue({ key: 'TAP-1', fields: {}, components: [] }),
-      ).rejects.toThrow();
+      await expect(handlers.jira_update_issue({ key: 'TAP-1', fields: {}, components: [] })).rejects.toThrow();
       expect(mockJira.updateIssue).not.toHaveBeenCalled();
     });
 
@@ -298,20 +307,19 @@ describe('JiraModule', () => {
       expect(mockJira.updateComment).toHaveBeenNthCalledWith(2, 'TAP-1', '2', '{}', 'adf');
     });
 
-    it.each(['jira_add_comment', 'jira_update_comment'])('%s rejects an unknown format without writing', async (tool) => {
-      const handlers = rawToolHandlers(mod, { jira: mockJira as any });
-      await expect(
-        handlers[tool]({ key: 'TAP-1', commentId: '2', body: 'hi', format: 'html' }),
-      ).rejects.toThrow();
-      expect(mockJira.addComment).not.toHaveBeenCalled();
-      expect(mockJira.updateComment).not.toHaveBeenCalled();
-    });
+    it.each(['jira_add_comment', 'jira_update_comment'])(
+      '%s rejects an unknown format without writing',
+      async (tool) => {
+        const handlers = rawToolHandlers(mod, { jira: mockJira as any });
+        await expect(handlers[tool]({ key: 'TAP-1', commentId: '2', body: 'hi', format: 'html' })).rejects.toThrow();
+        expect(mockJira.addComment).not.toHaveBeenCalled();
+        expect(mockJira.updateComment).not.toHaveBeenCalled();
+      },
+    );
 
     it('jira_add_comment rejects a non-numeric parentId without posting', async () => {
       const handlers = rawToolHandlers(mod, { jira: mockJira as any });
-      await expect(
-        handlers.jira_add_comment({ key: 'TAP-1', body: 'hi', parentId: 'abc' }),
-      ).rejects.toThrow();
+      await expect(handlers.jira_add_comment({ key: 'TAP-1', body: 'hi', parentId: 'abc' })).rejects.toThrow();
       expect(mockJira.addComment).not.toHaveBeenCalled();
     });
 
@@ -364,7 +372,12 @@ describe('JiraModule', () => {
 
     it('has a descriptor for every handler', () => {
       const handlerNames = Object.keys(mod.createToolHandlers({ jira: makeMockJira() as any })).sort();
-      expect(mod.getToolDescriptors().map((d) => d.name).sort()).toEqual(handlerNames);
+      expect(
+        mod
+          .getToolDescriptors()
+          .map((d) => d.name)
+          .sort(),
+      ).toEqual(handlerNames);
     });
 
     it('each descriptor has name, description, and inputSchema', () => {
@@ -405,10 +418,7 @@ describe('JiraModule', () => {
       const rh = mod.getResourceHandler({ jira: mockJira as any });
       const result = await rh('jira://search/project%20%3D%20TAP');
 
-      expect(mockJira.searchSlim).toHaveBeenCalledWith(
-        'project = TAP',
-        { maxResults: 20 },
-      );
+      expect(mockJira.searchSlim).toHaveBeenCalledWith('project = TAP', { maxResults: 20 });
       expect(result.contents).toHaveLength(1);
     });
 
@@ -433,7 +443,10 @@ describe('JiraModule', () => {
       const rh = mod.getResourceHandler({ jira: mockJira as any });
       const call = rh('jira://unknown');
       await expect(call).rejects.toBeInstanceOf(ResourceNotFoundError);
-      await expect(call).rejects.toMatchObject({ code: ProtocolErrorCode.InvalidParams, data: { uri: 'jira://unknown' } });
+      await expect(call).rejects.toMatchObject({
+        code: ProtocolErrorCode.InvalidParams,
+        data: { uri: 'jira://unknown' },
+      });
     });
 
     it.each([
@@ -554,13 +567,9 @@ describe('JiraModule', () => {
         type: 'Bug',
         priority: 'High',
         description: 'Users cannot login',
-        comments: [
-          { created: '2024-01-01', author: 'alice', body: 'Looking into it' },
-        ],
+        comments: [{ created: '2024-01-01', author: 'alice', body: 'Looking into it' }],
       });
-      mockJira.listTransitions.mockResolvedValue([
-        { id: '41', name: 'Done', to: { id: '3' } },
-      ]);
+      mockJira.listTransitions.mockResolvedValue([{ id: '41', name: 'Done', to: { id: '3' } }]);
 
       const ph = mod.getPromptHandler({ jira: mockJira as any });
       const result = await ph('triage-issue', { key: 'TAP-1' });
@@ -606,9 +615,7 @@ describe('JiraModule', () => {
 
     it('throws for unknown prompt name', async () => {
       const ph = mod.getPromptHandler({ jira: mockJira as any });
-      await expect(ph('unknown-prompt', {})).rejects.toThrow(
-        'Unknown prompt',
-      );
+      await expect(ph('unknown-prompt', {})).rejects.toThrow('Unknown prompt');
     });
   });
 });

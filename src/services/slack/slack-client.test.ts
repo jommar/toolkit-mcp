@@ -6,13 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('axios', async () => (await import('./__fixtures__/axios-harness.js')).createAxiosModuleMock());
 
 import { SlackClient, type SlackArguments } from './slack-client.js';
-import {
-  axiosHarness,
-  forbidFetch,
-  slackFailure,
-  slackOk,
-  type HarnessReply,
-} from './__fixtures__/axios-harness.js';
+import { axiosHarness, forbidFetch, slackFailure, slackOk, type HarnessReply } from './__fixtures__/axios-harness.js';
 import { createTempHome, writeTokenFile, type TempHome } from './__fixtures__/temp-home.js';
 import { settle } from './__fixtures__/settle.js';
 import { recordDefaultAxiosRequestConfigs } from './__fixtures__/fix1-request-configs.js';
@@ -62,7 +56,11 @@ const SLACK_API_CALLS: Array<[string, string, (client: SlackClient) => Promise<u
     (client) => client.usersConversations({ types: 'public_channel', limit: 20 }),
   ],
   ['usersInfo', 'users.info', (client) => client.usersInfo({ user: USER_ID })],
-  ['searchMessages', 'search.messages', (client) => client.searchMessages({ query: 'fixture', cursor: '*', count: 20 })],
+  [
+    'searchMessages',
+    'search.messages',
+    (client) => client.searchMessages({ query: 'fixture', cursor: '*', count: 20 }),
+  ],
   ['postMessage', 'chat.postMessage', (client) => client.postMessage({ channel: CHANNEL_ID, text: 'hello' })],
   [
     'addReaction',
@@ -110,7 +108,10 @@ const WRITES_THAT_MUST_NOT_REPEAT: Array<[string, string, (client: SlackClient) 
 ];
 
 const RETRIED_READ_FAILURES: Array<[label: string, firstReply: HarnessReply]> = [
-  ['a 429 with a Retry-After of 1', { status: 429, headers: { 'retry-after': '1' }, data: { ok: false, error: 'ratelimited' } }],
+  [
+    'a 429 with a Retry-After of 1',
+    { status: 429, headers: { 'retry-after': '1' }, data: { ok: false, error: 'ratelimited' } },
+  ],
   ['a 403', { status: 403, data: { ok: false, error: 'forbidden' } }],
   ['a 500', { status: 500, data: { ok: false, error: 'fatal_error' } }],
 ];
@@ -172,12 +173,22 @@ const ACTIVITY_FEED_KEY = 'at_user-C0EXAMPLE01-1700000000.000200';
 const SESSION_TOKEN = () => tokenRecord({ access_token: CAPTURED_TOKEN_SENTINEL, cookie: CAPTURED_COOKIE_SENTINEL });
 
 const ACTIVITY_READS: Array<
-  [name: string, slackMethod: string, params: SlackArguments, invoke: (client: SlackClient, params: SlackArguments) => Promise<unknown>]
+  [
+    name: string,
+    slackMethod: string,
+    params: SlackArguments,
+    invoke: (client: SlackClient, params: SlackArguments) => Promise<unknown>,
+  ]
 > = [
   [
     'activityFeed',
     'activity.feed',
-    { types: 'at_user,at_channel,keyword,thread_v2,message_reaction', mode: 'chrono_reads_and_unreads', limit: 30, cursor: PAGE_CURSOR },
+    {
+      types: 'at_user,at_channel,keyword,thread_v2,message_reaction',
+      mode: 'chrono_reads_and_unreads',
+      limit: 30,
+      cursor: PAGE_CURSOR,
+    },
     (client, params) => client.activityFeed(params),
   ],
   ['clientCounts', 'client.counts', { include_all_channels: true }, (client, params) => client.clientCounts(params)],
@@ -187,7 +198,12 @@ const ACTIVITY_READS: Array<
     { channel: CHANNEL_ID, ts: ROOT_TS, oldest: REPLY_TS, latest: REPLY_TS, inclusive: true, limit: 2 },
     (client, params) => client.conversationsRepliesOnce(params),
   ],
-  ['conversationsInfoOnce', 'conversations.info', { channel: CHANNEL_ID }, (client, params) => client.conversationsInfoOnce(params)],
+  [
+    'conversationsInfoOnce',
+    'conversations.info',
+    { channel: CHANNEL_ID },
+    (client, params) => client.conversationsInfoOnce(params),
+  ],
 ];
 
 function everythingPrintedAbout(error: unknown): string {
@@ -259,7 +275,7 @@ describe('SlackClient', () => {
       expect(request.headers.cookie).toBe(`d=${CAPTURED_COOKIE_SENTINEL}`);
     });
 
-    it('returns Slack\'s response body for a successful call', async () => {
+    it("returns Slack's response body for a successful call", async () => {
       writeTokenFile(temp);
       const client = new SlackClient(temp.paths);
 
@@ -315,7 +331,7 @@ describe('SlackClient', () => {
 
   describe('a token Slack no longer accepts', () => {
     it.each(['invalid_auth', 'not_authed', 'token_revoked', 'token_expired', 'account_inactive'])(
-      'maps %s to session_rejected carrying Slack\'s code and keeps the token file',
+      "maps %s to session_rejected carrying Slack's code and keeps the token file",
       async (slackCode) => {
         writeTokenFile(temp);
         const before = fs.readFileSync(temp.paths.tokenFile, 'utf8');
@@ -334,7 +350,11 @@ describe('SlackClient', () => {
   describe('a rate limit that survives the retries', () => {
     it('maps a 429 with retry-after 7 to rate_limited with retry_after_s 7', async () => {
       writeTokenFile(temp);
-      axiosHarness.respond(() => ({ status: 429, headers: { 'Retry-After': '7' }, data: { ok: false, error: 'ratelimited' } }));
+      axiosHarness.respond(() => ({
+        status: 429,
+        headers: { 'Retry-After': '7' },
+        data: { ok: false, error: 'ratelimited' },
+      }));
       const client = new SlackClient(temp.paths);
 
       const outcome = await settle(() => client.conversationsHistory({ channel: CHANNEL_ID, limit: 20 }));
@@ -380,7 +400,7 @@ describe('SlackClient', () => {
         expect(axiosHarness.requestsFor(slackMethod)[0].params).toEqual(params);
       });
 
-      it('returns Slack\'s whole response body and fetches a single page', async () => {
+      it("returns Slack's whole response body and fetches a single page", async () => {
         writeTokenFile(temp);
         axiosHarness.respondBySlackMethod({ [slackMethod]: slackOk(replyBody) });
         const client = new SlackClient(temp.paths);
@@ -406,7 +426,11 @@ describe('SlackClient', () => {
 
       it('maps a 429 with retry-after 11 to rate_limited with retry_after_s 11', async () => {
         writeTokenFile(temp);
-        axiosHarness.respond(() => ({ status: 429, headers: { 'Retry-After': '11' }, data: { ok: false, error: 'ratelimited' } }));
+        axiosHarness.respond(() => ({
+          status: 429,
+          headers: { 'Retry-After': '11' },
+          data: { ok: false, error: 'ratelimited' },
+        }));
         const client = new SlackClient(temp.paths);
 
         const outcome = await settle(() => invoke(client, params));
@@ -582,18 +606,21 @@ describe('SlackClient', () => {
       expect(Object.keys(request.headers)).not.toContain('authorization');
     });
 
-    it.each(FAILURE_REPLIES)('keeps the token and the cookie out of the error for %s', async (_label, reply, errorCode) => {
-      writeTokenFile(temp, SESSION_TOKEN());
-      axiosHarness.respond(() => reply);
-      const client = new SlackClient(temp.paths);
+    it.each(FAILURE_REPLIES)(
+      'keeps the token and the cookie out of the error for %s',
+      async (_label, reply, errorCode) => {
+        writeTokenFile(temp, SESSION_TOKEN());
+        axiosHarness.respond(() => reply);
+        const client = new SlackClient(temp.paths);
 
-      const outcome = await settle(() => client.markActivity(mark));
+        const outcome = await settle(() => client.markActivity(mark));
 
-      expect(outcome.threw).toBe(true);
-      expect(outcome.error).toMatchObject({ code: errorCode });
-      expect(everythingPrintedAbout(outcome.error)).not.toContain(CAPTURED_TOKEN_SENTINEL);
-      expect(everythingPrintedAbout(outcome.error)).not.toContain(CAPTURED_COOKIE_SENTINEL);
-    });
+        expect(outcome.threw).toBe(true);
+        expect(outcome.error).toMatchObject({ code: errorCode });
+        expect(everythingPrintedAbout(outcome.error)).not.toContain(CAPTURED_TOKEN_SENTINEL);
+        expect(everythingPrintedAbout(outcome.error)).not.toContain(CAPTURED_COOKIE_SENTINEL);
+      },
+    );
   });
 
   describe('a request that got no answer', () => {
@@ -605,28 +632,36 @@ describe('SlackClient', () => {
     });
 
     describe.each(WRITES_THAT_MUST_NOT_REPEAT)('%s', (_name, slackMethod, invoke) => {
-      it.each(NO_ANSWER_CODES)('is attempted exactly once and surfaces as unreachable when it fails with %s', async (code) => {
+      it.each(NO_ANSWER_CODES)(
+        'is attempted exactly once and surfaces as unreachable when it fails with %s',
+        async (code) => {
+          writeTokenFile(temp);
+          network = await useRealAxiosInstances(() => ({ networkError: code }));
+          const client = new SlackClient(temp.paths);
+
+          const outcome = await settleWithRetryClock(() => invoke(client));
+
+          expect(network.calls.filter((call) => call.slackMethod === slackMethod)).toHaveLength(1);
+          expect(outcome.error).toMatchObject({ code: 'unreachable' });
+        },
+      );
+    });
+
+    it.each(RETRIED_READ_FAILURES)(
+      'still retries a GET once after %s and returns the later answer',
+      async (_label, firstReply) => {
         writeTokenFile(temp);
-        network = await useRealAxiosInstances(() => ({ networkError: code }));
+        let answers = 0;
+        network = await useRealAxiosInstances(() =>
+          answers++ === 0 ? firstReply : slackOk({ channel: { id: CHANNEL_ID } }),
+        );
         const client = new SlackClient(temp.paths);
 
-        const outcome = await settleWithRetryClock(() => invoke(client));
+        const outcome = await settleWithRetryClock(() => client.conversationsInfo({ channel: CHANNEL_ID }));
 
-        expect(network.calls.filter((call) => call.slackMethod === slackMethod)).toHaveLength(1);
-        expect(outcome.error).toMatchObject({ code: 'unreachable' });
-      });
-    });
-
-    it.each(RETRIED_READ_FAILURES)('still retries a GET once after %s and returns the later answer', async (_label, firstReply) => {
-      writeTokenFile(temp);
-      let answers = 0;
-      network = await useRealAxiosInstances(() => (answers++ === 0 ? firstReply : slackOk({ channel: { id: CHANNEL_ID } })));
-      const client = new SlackClient(temp.paths);
-
-      const outcome = await settleWithRetryClock(() => client.conversationsInfo({ channel: CHANNEL_ID }));
-
-      expect(outcome.threw).toBe(false);
-      expect(network.calls.filter((call) => call.slackMethod === 'conversations.info')).toHaveLength(2);
-    });
+        expect(outcome.threw).toBe(false);
+        expect(network.calls.filter((call) => call.slackMethod === 'conversations.info')).toHaveLength(2);
+      },
+    );
   });
 });

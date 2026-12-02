@@ -27,7 +27,9 @@ const isTestOrFixture = (file: string) => /\.test\.ts$/.test(file) || file.split
 
 /** Files whose import statements name `pkg` (or a subpath of it). */
 function importersOf(pkgName: string, files: string[]): string[] {
-  const pattern = new RegExp(`(?:from\\s+|import\\s*\\(\\s*|import\\s+|require\\s*\\(\\s*)['"]${pkgName.replace('/', '\\/')}(?:/[^'"]*)?['"]`);
+  const pattern = new RegExp(
+    `(?:from\\s+|import\\s*\\(\\s*|import\\s+|require\\s*\\(\\s*)['"]${pkgName.replace('/', '\\/')}(?:/[^'"]*)?['"]`,
+  );
   return files.filter((file) => pattern.test(readFileSync(file, 'latin1'))).map(rel);
 }
 
@@ -82,13 +84,18 @@ describe('removed names', () => {
   const DOCS = ['README.md', 'CLAUDE.md', '.env.example'].filter((doc) => existsSync(path.join(ROOT, doc)));
 
   // Test files are excluded: they name these to prove they are gone (e.g. MCP_TRANSPORT set and ignored).
-  it.each(['zodToJsonSchema', 'MCP_TRANSPORT', 'MCP_PORT'])('%s appears in no non-test source or doc (CHANGELOG excepted)', (name) => {
-    const hits = [
-      ...SOURCES.filter((file) => !/\.test\.ts$/.test(file)).filter((file) => readFileSync(file, 'latin1').includes(name)).map(rel),
-      ...DOCS.filter((doc) => read(doc).includes(name)),
-    ];
-    expect(hits).toEqual([]);
-  });
+  it.each(['zodToJsonSchema', 'MCP_TRANSPORT', 'MCP_PORT'])(
+    '%s appears in no non-test source or doc (CHANGELOG excepted)',
+    (name) => {
+      const hits = [
+        ...SOURCES.filter((file) => !/\.test\.ts$/.test(file))
+          .filter((file) => readFileSync(file, 'latin1').includes(name))
+          .map(rel),
+        ...DOCS.filter((doc) => read(doc).includes(name)),
+      ];
+      expect(hits).toEqual([]);
+    },
+  );
 });
 
 describe('changelog', () => {

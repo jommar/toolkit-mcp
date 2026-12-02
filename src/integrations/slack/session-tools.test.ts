@@ -26,7 +26,12 @@ import { constantRoute, createFakeSlack, slackFailure } from './__fixtures__/too
 import { expectSlackError, parseResult } from './__fixtures__/tools/assertions.js';
 import { CHANNEL_ONE, EXAMPLE_TEAM, OTHER_TEAM, USER_ME } from './__fixtures__/tools/ids.js';
 import type { AuthTestResponse } from '../../services/slack/slack-client.js';
-import { slackGetStatusHandler, slackLoginHandler, slackLogoutHandler, type SessionToolContext } from './session-tools.js';
+import {
+  slackGetStatusHandler,
+  slackLoginHandler,
+  slackLogoutHandler,
+  type SessionToolContext,
+} from './session-tools.js';
 import { slackGetMessagesHandler } from './read-tools.js';
 
 const AUTH_TEST_BODY: Pick<AuthTestResponse, 'url' | 'team' | 'team_id' | 'user' | 'user_id'> = {
@@ -39,17 +44,14 @@ const AUTH_TEST_BODY: Pick<AuthTestResponse, 'url' | 'team' | 'team_id' | 'user'
 
 const REDIRECTED_ADDRESS = 'http://localhost:8765/slack/oauth/callback?code=fixture-code&state=state-fixture-1';
 
-const FIRST_AUTHORIZE_URL =
-  'https://slack.com/oauth/v2/authorize?client_id=CLIENT-ID-FIXTURE&state=state-fixture-1';
+const FIRST_AUTHORIZE_URL = 'https://slack.com/oauth/v2/authorize?client_id=CLIENT-ID-FIXTURE&state=state-fixture-1';
 
 let clockOriginHours = 0;
 
 function createHarness() {
   // Each test gets its own clock origin, so nothing keyed on time can carry over between tests.
   clockOriginHours += 1;
-  const clock = createClock(
-    new Date(Date.parse(FIXTURE_START_ISO) + clockOriginHours * 3_600_000).toISOString(),
-  );
+  const clock = createClock(new Date(Date.parse(FIXTURE_START_ISO) + clockOriginHours * 3_600_000).toISOString());
   const slack = createFakeSlack({ routes: { 'auth.test': constantRoute(AUTH_TEST_BODY) } });
   const fakeOAuth = createFakeOAuth({ clock });
   const ctx = createToolContext({ slack, clock, oauth: fakeOAuth });
@@ -145,7 +147,7 @@ describe('session tools', () => {
       expect(status.scopes_missing).toEqual(['files:read']);
     });
 
-    it('reports expired with Slack\'s code when the token was revoked, keeping the token file', async () => {
+    it("reports expired with Slack's code when the token was revoked, keeping the token file", async () => {
       seedToken();
       const { ctx, slack } = createHarness();
       slack.setRoute('auth.test', () => {
@@ -237,9 +239,7 @@ describe('session tools', () => {
       seedAppConfig();
       const { ctx, fakeOAuth } = createHarness();
 
-      const status = parseResult(
-        await slackLoginHandler(ctx)({ workspace: 'example-team.enterprise.slack.com' }),
-      );
+      const status = parseResult(await slackLoginHandler(ctx)({ workspace: 'example-team.enterprise.slack.com' }));
 
       expect(status.state).toBe('connected');
       expect(status.team_domain).toBe(EXAMPLE_TEAM.domain);
@@ -267,10 +267,7 @@ describe('session tools', () => {
       await login({ workspace: OTHER_TEAM.domain });
       fakeOAuth.setOutcome(grantFor(EXAMPLE_TEAM));
 
-      const error = await expectSlackError(
-        () => login({ redirected_url: REDIRECTED_ADDRESS }),
-        'wrong_workspace',
-      );
+      const error = await expectSlackError(() => login({ redirected_url: REDIRECTED_ADDRESS }), 'wrong_workspace');
 
       expect(error.message).toContain(OTHER_TEAM.domain);
       expect(error.message).toContain(EXAMPLE_TEAM.domain);

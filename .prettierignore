@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+reports/
+.git/
+.orchestrator/
+.env
+.env.*
+*.log
+package-lock.json

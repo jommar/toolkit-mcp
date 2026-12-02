@@ -37,7 +37,7 @@ describe('slack app definition', () => {
       expect(TOOL_SCOPES.slack_get_status).toEqual([]);
     });
 
-    it('derives the read tools\' scopes from the methods they call', () => {
+    it("derives the read tools' scopes from the methods they call", () => {
       expect(sorted(TOOL_SCOPES.slack_search_messages)).toEqual(['search:read']);
       expect(sorted(TOOL_SCOPES.slack_get_messages)).toEqual(sorted(HISTORY_SCOPES));
       expect(sorted(TOOL_SCOPES.slack_get_threads)).toEqual(sorted(HISTORY_SCOPES));

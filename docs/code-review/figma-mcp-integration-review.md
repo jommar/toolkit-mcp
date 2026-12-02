@@ -21,28 +21,35 @@ This feature adds a full Figma MCP integration to `toolkit-mcp`:
 ## Things Done Well ✅
 
 ### 1. Auth header is `X-Figma-Token` (correct) ✅
+
 Line 137 of `figma-client.ts` uses `'X-Figma-Token': this.token` — matching the Figma API spec. Not `Authorization: Bearer`.
 
 ### 2. FigmaClient is a pure API client with no MCP awareness ✅
+
 No MCP SDK imports in the service layer. Uses plain `fetch()`. Clean separation: services know nothing about MCP; integrations wrap them.
 
 ### 3. Error propagation is correct ✅
+
 - **Service layer:** `request<T>()` throws `Error` with status code + body text on non-2xx.
 - **Integration layer:** `wrapError()` catches all client errors and re-throws as `McpError(ErrorCode.InternalError)`.
 - **Central dispatch** in `mcp-server.ts` also catches `ZodError` → `ErrorCode.InvalidParams`.
 
 ### 4. FigmaModule correctly implements IntegrationModule ✅
+
 - Generic parameter: `IntegrationModule<{ figma: FigmaClient }>` — matches the pattern.
 - `needsEnv()` returns `!!process.env.FIGMA_TOKEN` — consistent with GitHub's pattern.
 - No `getResourceHandler` or `getPromptHandler` overrides — correct per plan (no Figma URI scheme yet).
 
 ### 5. Module registry is properly updated ✅
+
 `src/integrations/index.ts` now imports `FigmaModule` and adds it to the array:
+
 ```typescript
 export const modules = [new JiraModule(), new GitHubModule(), new FigmaModule()];
 ```
 
 ### 6. Bootstrap wiring is thorough ✅
+
 - `figmaActive` flag uses `!!process.env.FIGMA_TOKEN` (line 31)
 - Log line shows active/inactive (line 35)
 - Client construction wrapped in try/catch (lines 55–62)
@@ -50,18 +57,23 @@ export const modules = [new JiraModule(), new GitHubModule(), new FigmaModule()]
 - Module loop skips figma if client construction failed (lines 89–93)
 
 ### 7. Health type includes `figma` field ✅
+
 `HealthResult.integrations.figma: boolean` is present in type, function parameter, and result construction.
 
 ### 8. Tool descriptions are exactly one sentence ✅
+
 All 8 descriptions match the "one sentence, concise, no filler" convention.
 
 ### 9. Services barrel export is complete ✅
+
 `src/services/index.ts` exports `FigmaClient` class and all 8 response types.
 
 ### 10. `.env.example` and `README.md` updated ✅
+
 `FIGMA_TOKEN` documented in `.env.example` and README's config table.
 
 ### 11. Test coverage is strong ✅
+
 - **25 new Figma-specific tests** (15 in `module.test.ts`, 10 in `index.test.ts`).
 - All 207 tests pass.
 - Uses the DI pattern: mock `FigmaClient`, call handler factories with mock.
@@ -76,6 +88,7 @@ All 8 descriptions match the "one sentence, concise, no filler" convention.
 **Severity:** Low | **File:** `src/mcp-health.test.ts`
 
 The health tests call `createHealthHandler` with **2 arguments** (the pre-Figma signature):
+
 ```typescript
 const handler = createHealthHandler(true, true);    // line 8
 const handler = createHealthHandler(false, false);  // line 19
@@ -170,18 +183,19 @@ The `mcp-server.test.ts` mocks all 3 clients (good), but the only test scenario 
 
 ## Verdict
 
-| Category        | Score    | Notes |
-| --------------- | -------- | ----- |
-| Correctness     | ✅ | Auth header, error handling, schema validation, bootstrap wiring all correct |
-| Edge cases      | ✅ | Empty fileKey rejected, invalid enum rejected, scale out-of-range rejected, null/undefined args for health |
-| Code quality    | ✅ | Clean separation of concerns, factory pattern, consistent with existing conventions |
-| Completeness    | ✅ | All 8 endpoints, all types exported, all integration points wired |
-| Test coverage   | 🟡 | 25 new Figma-specific tests pass; minor gap in `mcp-health.test.ts` (no `figma` field assertion) and `mcp-server.test.ts` (no Figma activation scenario) |
-| Backward compat | ✅ | `.env.example` and `README.md` updated; existing tests pass unchanged; health handler is backward-compatible |
+| Category        | Score | Notes                                                                                                                                                    |
+| --------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Correctness     | ✅    | Auth header, error handling, schema validation, bootstrap wiring all correct                                                                             |
+| Edge cases      | ✅    | Empty fileKey rejected, invalid enum rejected, scale out-of-range rejected, null/undefined args for health                                               |
+| Code quality    | ✅    | Clean separation of concerns, factory pattern, consistent with existing conventions                                                                      |
+| Completeness    | ✅    | All 8 endpoints, all types exported, all integration points wired                                                                                        |
+| Test coverage   | 🟡    | 25 new Figma-specific tests pass; minor gap in `mcp-health.test.ts` (no `figma` field assertion) and `mcp-server.test.ts` (no Figma activation scenario) |
+| Backward compat | ✅    | `.env.example` and `README.md` updated; existing tests pass unchanged; health handler is backward-compatible                                             |
 
 **Merge-blocking:** No
 
 **Should do before merge:**
+
 1. Address Issue 1 — add `figma` field assertions to `mcp-health.test.ts` (quick win, closes a coverage gap)
 2. Consider Issue 2 — adding default fallbacks in the handler is optional but defensive
 3. Consider Issue 3 — adding a Figma-activation test to `mcp-server.test.ts` would be nice-to-have

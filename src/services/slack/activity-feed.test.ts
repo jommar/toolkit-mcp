@@ -11,7 +11,10 @@ function mention(type: string, unread: boolean, extra: Record<string, unknown> =
     feed_ts: REPLY_TS,
     is_unread: unread,
     version: VERSION,
-    item: { type, message: { ts: REPLY_TS, channel: CHANNEL_ID, thread_ts: ROOT_TS, author_user_id: USER_ID, ...extra } },
+    item: {
+      type,
+      message: { ts: REPLY_TS, channel: CHANNEL_ID, thread_ts: ROOT_TS, author_user_id: USER_ID, ...extra },
+    },
   };
 }
 

@@ -1,10 +1,4 @@
-import {
-  JiraIssue,
-  JiraUser,
-  JiraTransition,
-  IssueLinkType,
-  JiraChangelogEntry,
-} from './jira/jira-client.js';
+import { JiraIssue, JiraUser, JiraTransition, IssueLinkType, JiraChangelogEntry } from './jira/jira-client.js';
 
 /**
  * The narrow set of issue fields worth fetching for day-to-day dev work.
@@ -211,10 +205,7 @@ function truncateChangelogValue(
 }
 
 /** Flatten a raw Jira changelog entry into the compact shape, dropping metadata and truncating long values. */
-export function toSlimChangelog(
-  entry: JiraChangelogEntry,
-  options: SlimChangelogOptions = {},
-): SlimChangelogEntry {
+export function toSlimChangelog(entry: JiraChangelogEntry, options: SlimChangelogOptions = {}): SlimChangelogEntry {
   const maxValueChars = options.maxValueChars ?? DEFAULT_MAX_CHANGELOG_VALUE_CHARS;
   const items: SlimChangelogItem[] = Array.isArray(entry.items)
     ? entry.items.map((item) => {

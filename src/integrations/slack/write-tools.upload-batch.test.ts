@@ -8,11 +8,7 @@ import { parseResult } from './__fixtures__/tools/assertions.js';
 import { removeSandbox, resetSandbox, seedToken } from './__fixtures__/tools/home-sandbox.js';
 import { slackFailure } from './__fixtures__/tools/fake-slack.js';
 import { CHANNEL_ONE, EXAMPLE_TEAM, channelLink } from './__fixtures__/tools/ids.js';
-import {
-  HELLO_CONTENT,
-  SECOND_CONTENT,
-  createUploadWorkdir,
-} from './__fixtures__/tools/upload-fixtures.js';
+import { HELLO_CONTENT, SECOND_CONTENT, createUploadWorkdir } from './__fixtures__/tools/upload-fixtures.js';
 import { createWriteFakeSlack } from './__fixtures__/tools/write-fixtures.js';
 
 const destination = channelLink(EXAMPLE_TEAM, CHANNEL_ONE);
@@ -68,11 +64,7 @@ describe('slack_prepare_write and slack_confirm_write: batches of uploads', () =
 
     const confirmed = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
 
-    expect(confirmed.results.map((result: { status: string }) => result.status)).toEqual([
-      'ok',
-      'error',
-      'ok',
-    ]);
+    expect(confirmed.results.map((result: { status: string }) => result.status)).toEqual(['ok', 'error', 'ok']);
     expect(confirmed.results[1].error.code).toBe('upload_rejected');
     expect(confirmed.results[1].error.step).toBe('get_upload_url');
     expect(confirmed.results[1].error.slack_code).toBe('file_upload_size_restricted');
@@ -83,9 +75,7 @@ describe('slack_prepare_write and slack_confirm_write: batches of uploads', () =
 
   it('puts ten uploads behind a single confirmation token', async () => {
     const { prepare } = setUp();
-    const items = Array.from({ length: 10 }, (_, index) =>
-      uploadItem(workdir.file(`ten-${index}.txt`, HELLO_CONTENT)),
-    );
+    const items = Array.from({ length: 10 }, (_, index) => uploadItem(workdir.file(`ten-${index}.txt`, HELLO_CONTENT)));
 
     const preview = parseResult(await prepare({ items }));
 

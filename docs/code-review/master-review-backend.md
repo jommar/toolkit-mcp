@@ -31,11 +31,11 @@ Adds `updatePullRequest()` to `GitHubClient` and wires it as the `github_update_
 
 ### Informational / Minor
 
-| # | File | Line(s) | Severity | Description |
-|---|------|---------|----------|-------------|
-| 1 | `github-client.ts` | 713–767 | **Info** | No JSDoc comment. Consistent with most other methods in the class (only `addPrComment` and `updatePrComment` have them). Not a regression. |
-| 2 | `module.ts` | 333–343 | **Info** | The handler passes `undefined` for unset optional fields (`body: args.body` → `undefined` when not provided). The client correctly filters these out with `!== undefined` checks. Behaviorally correct, but the handler could be slightly cleaner by spreading only defined fields. Not a bug — just a style observation. |
-| 3 | `module.ts` | 420 | **Info** | The tool descriptor description `'Update an existing pull request (title, body, state, base branch, or maintainer settings).'` is clear but omits mention of the `maintainerCanModify` boolean specifically — "maintainer settings" is fine as a summary but slightly vague. Not a functional issue. |
+| #   | File               | Line(s) | Severity | Description                                                                                                                                                                                                                                                                                                               |
+| --- | ------------------ | ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `github-client.ts` | 713–767 | **Info** | No JSDoc comment. Consistent with most other methods in the class (only `addPrComment` and `updatePrComment` have them). Not a regression.                                                                                                                                                                                |
+| 2   | `module.ts`        | 333–343 | **Info** | The handler passes `undefined` for unset optional fields (`body: args.body` → `undefined` when not provided). The client correctly filters these out with `!== undefined` checks. Behaviorally correct, but the handler could be slightly cleaner by spreading only defined fields. Not a bug — just a style observation. |
+| 3   | `module.ts`        | 420     | **Info** | The tool descriptor description `'Update an existing pull request (title, body, state, base branch, or maintainer settings).'` is clear but omits mention of the `maintainerCanModify` boolean specifically — "maintainer settings" is fine as a summary but slightly vague. Not a functional issue.                      |
 
 ---
 
@@ -49,14 +49,14 @@ Adds `updatePullRequest()` to `GitHubClient` and wires it as the `github_update_
 
 ### 2. Input Validation ✅
 
-| Guard | Where | Check |
-|-------|-------|-------|
-| Repo format | Zod `regex`, client `REPO_PATTERN` | `"owner/name"` enforced |
-| PR number | Zod `number().int().positive()` | No zero/negative values |
-| String lengths | Zod `max(255)` (title/base), `max(65536)` (body) | Reasonable bounds |
-| State enum | Zod `z.enum(['open', 'closed'])` | No invalid states |
-| At least one field | Zod `.refine()` + client `hasUpdate` check | Duplicated defensively — consistent with `searchPullRequestsByQuery` which also validates in both layers |
-| `maintainerCanModify: false` | `!== undefined` check (not falsy) | Boolean `false` is correctly treated as a provided value |
+| Guard                        | Where                                            | Check                                                                                                    |
+| ---------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Repo format                  | Zod `regex`, client `REPO_PATTERN`               | `"owner/name"` enforced                                                                                  |
+| PR number                    | Zod `number().int().positive()`                  | No zero/negative values                                                                                  |
+| String lengths               | Zod `max(255)` (title/base), `max(65536)` (body) | Reasonable bounds                                                                                        |
+| State enum                   | Zod `z.enum(['open', 'closed'])`                 | No invalid states                                                                                        |
+| At least one field           | Zod `.refine()` + client `hasUpdate` check       | Duplicated defensively — consistent with `searchPullRequestsByQuery` which also validates in both layers |
+| `maintainerCanModify: false` | `!== undefined` check (not falsy)                | Boolean `false` is correctly treated as a provided value                                                 |
 
 ### 3. Error Handling ✅
 
@@ -97,14 +97,14 @@ Adds `updatePullRequest()` to `GitHubClient` and wires it as the `github_update_
 
 ## Verdict
 
-| Category | Assessment |
-|----------|------------|
-| Correctness | ✅ No bugs found |
-| Security | ✅ Input validation, no injection vectors |
-| Consistency | ✅ Matches existing patterns exactly |
-| Test coverage | ✅ Client + module + integration wiring |
-| Blocking issues | **0** |
-| Non-blocking issues | **3** (all informational) |
+| Category            | Assessment                                |
+| ------------------- | ----------------------------------------- |
+| Correctness         | ✅ No bugs found                          |
+| Security            | ✅ Input validation, no injection vectors |
+| Consistency         | ✅ Matches existing patterns exactly      |
+| Test coverage       | ✅ Client + module + integration wiring   |
+| Blocking issues     | **0**                                     |
+| Non-blocking issues | **3** (all informational)                 |
 
 **Ready to merge.**
 
@@ -120,12 +120,12 @@ The `.min(1)` change is the **only** behavioral difference since the first revie
 
 ### Assessment
 
-| Concern | Check | Verdict |
-|---------|-------|---------|
-| Correct placement | `body: z.string().min(1).max(65536).optional()` — `.min(1)` on an `.optional()` field means "if omitted, skip; if provided, must be ≥1 char" | ✅ Correct |
-| Consistency | Matches `addPrComment` (line 56) and `updatePrComment` (line 121) which also use `.min(1)` | ✅ Consistent |
-| Backward compat | Field was already `.optional()` in the previous review; no response shape changed | ✅ No breakage |
-| Refine() interaction | `.refine()` still works — passing `body: ""` would fail `min(1)` before reaching refine, but omitting body passes through as `undefined` which correctly fails the refine if no other field is set | ✅ Correct |
+| Concern              | Check                                                                                                                                                                                              | Verdict        |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| Correct placement    | `body: z.string().min(1).max(65536).optional()` — `.min(1)` on an `.optional()` field means "if omitted, skip; if provided, must be ≥1 char"                                                       | ✅ Correct     |
+| Consistency          | Matches `addPrComment` (line 56) and `updatePrComment` (line 121) which also use `.min(1)`                                                                                                         | ✅ Consistent  |
+| Backward compat      | Field was already `.optional()` in the previous review; no response shape changed                                                                                                                  | ✅ No breakage |
+| Refine() interaction | `.refine()` still works — passing `body: ""` would fail `min(1)` before reaching refine, but omitting body passes through as `undefined` which correctly fails the refine if no other field is set | ✅ Correct     |
 
 ### Verdict
 

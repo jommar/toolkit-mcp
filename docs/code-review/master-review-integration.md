@@ -8,14 +8,14 @@
 
 ## Overview of Changes
 
-| File | Change |
-|------|--------|
-| `src/services/github/github-client.ts` | +52 lines: new `updatePullRequest()` method with field mapping, validation, PATCH call |
-| `src/services/github/github-client.test.ts` | +114 lines: 9 new tests for `updatePullRequest()` |
-| `src/integrations/github/module.ts` | +35 lines: `githubUpdatePrSchema` (Zod, inc. `.refine`), `githubUpdatePrHandler`, new descriptor entry |
-| `src/integrations/github/module.test.ts` | +94 lines: 2 new tests for `githubUpdatePrHandler` |
-| `src/integrations/github/index.ts` | +4 lines: wire `github_update_pr` into `createToolHandlers` map |
-| `src/integrations/github/index.test.ts` | +4 lines: update handler/descriptor counts 10→11, add `github_update_pr` property check |
+| File                                        | Change                                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `src/services/github/github-client.ts`      | +52 lines: new `updatePullRequest()` method with field mapping, validation, PATCH call                 |
+| `src/services/github/github-client.test.ts` | +114 lines: 9 new tests for `updatePullRequest()`                                                      |
+| `src/integrations/github/module.ts`         | +35 lines: `githubUpdatePrSchema` (Zod, inc. `.refine`), `githubUpdatePrHandler`, new descriptor entry |
+| `src/integrations/github/module.test.ts`    | +94 lines: 2 new tests for `githubUpdatePrHandler`                                                     |
+| `src/integrations/github/index.ts`          | +4 lines: wire `github_update_pr` into `createToolHandlers` map                                        |
+| `src/integrations/github/index.test.ts`     | +4 lines: update handler/descriptor counts 10→11, add `github_update_pr` property check                |
 
 ---
 
@@ -41,7 +41,7 @@
 **Severity:** High  
 **Lines:** 611–702 (new `githubUpdatePrHandler` describe block)
 
-The `githubUpdatePrSchema` includes a `.refine()` that rejects requests where none of `title`, `body`, `state`, `base`, or `maintainerCanModify` are provided. The client-layer tests cover this path (`github-client.test.ts:1185`, `updatePullRequest('Org/Repo', 42, {})`), but the **module handler tests do not**.  
+The `githubUpdatePrSchema` includes a `.refine()` that rejects requests where none of `title`, `body`, `state`, `base`, or `maintainerCanModify` are provided. The client-layer tests cover this path (`github-client.test.ts:1185`, `updatePullRequest('Org/Repo', 42, {})`), but the **module handler tests do not**.
 
 If the `.refine` is accidentally removed or broken (e.g., someone changes `data.title` to `!!data.title`), the handler would pass an empty updates object through to `updatePullRequest()` — relying entirely on the duplicate guard in the client. While the client guard is defense-in-depth, the MCP tool's own validation should be independently tested.
 
@@ -110,7 +110,7 @@ expect(mockGitHub.updatePullRequest).toHaveBeenCalledWith('Org/Repo', 42, {
 
 This is technically correct (the handler destructures args and passes `args.body`, `args.state`, etc. which are `undefined` when not provided), but it's fragile — if the handler changes to use spread or conditional object building, these assertions break.
 
-More concerningly, it means the *client* receives `undefined` values for unset fields. The client's `updatePullRequest` method correctly filters these out (lines 736–741 only add keys when the value `!== undefined`), so no `undefined` values reach the GitHub API. But the handler test doesn't verify this filtering — it asserts the raw call shape before filtering.
+More concerningly, it means the _client_ receives `undefined` values for unset fields. The client's `updatePullRequest` method correctly filters these out (lines 736–741 only add keys when the value `!== undefined`), so no `undefined` values reach the GitHub API. But the handler test doesn't verify this filtering — it asserts the raw call shape before filtering.
 
 **This is not a bug**, but it's a signal that the handler test is too tightly coupled to implementation detail. A more robust assertion would verify the `http.patch` call in the client test (which already does) and test the handler at a higher level.
 
@@ -126,7 +126,7 @@ More concerningly, it means the *client* receives `undefined` values for unset f
 
 The `makeMockGitHub()` in `index.test.ts` does not include `updatePullRequest`. This works today because `createToolHandlers` just returns a map of closures — no handler is invoked. However, if someone later adds a test that actually exercises `handlers.github_update_pr`, it would fail with `updatePullRequest is not a function`.
 
-The other handlers that *are* exercised in this file (lines 77–86, `github_get_prs`) have corresponding mock methods (`searchPrs`). It's not a current problem but creates a trap for future authors.
+The other handlers that _are_ exercised in this file (lines 77–86, `github_get_prs`) have corresponding mock methods (`searchPrs`). It's not a current problem but creates a trap for future authors.
 
 **Recommendation:** Add `updatePullRequest: vi.fn()` to `makeMockGitHub()` for consistency with the module test mock. Low priority.
 
@@ -148,76 +148,76 @@ This isn't a regression — those three were checked before this change too, and
 
 ## Missing Test Scenarios — Summary
 
-| # | Scenario | Layer | Severity | Precedent exists? |
-|---|----------|-------|----------|-------------------|
-| 1 | `.refine` validation: no update fields provided | Module | **High** | Yes (line 407: `githubGetPrDetailsSchema.parse` test) |
-| 2 | Zod repo format validation | Module | **High** | Yes (line 407: `githubGetPrDetailsSchema.parse` test) |
-| 3 | `maintainerCanModify` / `body` / `base` passthrough | Module | Medium | No (handler tests are sparse across the file) |
-| 4 | Descriptor name in explicit check list | Index | Low | Partial (`github_get_prs`, etc. already checked) |
-| 5 | Mock completeness for future test additions | Index | Low | No (but all other handlers exercised have their mocks) |
+| #   | Scenario                                            | Layer  | Severity | Precedent exists?                                      |
+| --- | --------------------------------------------------- | ------ | -------- | ------------------------------------------------------ |
+| 1   | `.refine` validation: no update fields provided     | Module | **High** | Yes (line 407: `githubGetPrDetailsSchema.parse` test)  |
+| 2   | Zod repo format validation                          | Module | **High** | Yes (line 407: `githubGetPrDetailsSchema.parse` test)  |
+| 3   | `maintainerCanModify` / `body` / `base` passthrough | Module | Medium   | No (handler tests are sparse across the file)          |
+| 4   | Descriptor name in explicit check list              | Index  | Low      | Partial (`github_get_prs`, etc. already checked)       |
+| 5   | Mock completeness for future test additions         | Index  | Low      | No (but all other handlers exercised have their mocks) |
 
 ---
 
 ## Test Coverage Matrix
 
-| Concern Area | Client Test | Module Test | Index Test |
-|-------------|-------------|-------------|------------|
-| Success: all field mappings | ✅ | ❌ (title + state only) | N/A |
-| State: open → open | ✅ | — | N/A |
-| State: closed | ✅ | ✅ | N/A |
-| State: closed + merged_at → merged | ✅ | ❌ | N/A |
-| Base branch update | ✅ | ❌ | N/A |
-| `maintainer_can_modify` mapping | ✅ | ❌ | N/A |
-| Multi-field update | ✅ | ❌ | N/A |
-| Invalid repo format | ✅ | ❌ | N/A |
-| No update fields (client guard) | ✅ | ❌ (`.refine` untested) | N/A |
-| No update fields (Zod `.refine`) | N/A | ❌ | N/A |
-| API error propagation | ✅ | ❌ | N/A |
-| Ghost user (null → 'unknown') | ✅ | ❌ | N/A |
-| Handler count updated | N/A | N/A | ✅ |
-| Descriptor count updated | N/A | N/A | ✅ |
-| Handler property exists | N/A | N/A | ✅ |
+| Concern Area                       | Client Test | Module Test             | Index Test |
+| ---------------------------------- | ----------- | ----------------------- | ---------- |
+| Success: all field mappings        | ✅          | ❌ (title + state only) | N/A        |
+| State: open → open                 | ✅          | —                       | N/A        |
+| State: closed                      | ✅          | ✅                      | N/A        |
+| State: closed + merged_at → merged | ✅          | ❌                      | N/A        |
+| Base branch update                 | ✅          | ❌                      | N/A        |
+| `maintainer_can_modify` mapping    | ✅          | ❌                      | N/A        |
+| Multi-field update                 | ✅          | ❌                      | N/A        |
+| Invalid repo format                | ✅          | ❌                      | N/A        |
+| No update fields (client guard)    | ✅          | ❌ (`.refine` untested) | N/A        |
+| No update fields (Zod `.refine`)   | N/A         | ❌                      | N/A        |
+| API error propagation              | ✅          | ❌                      | N/A        |
+| Ghost user (null → 'unknown')      | ✅          | ❌                      | N/A        |
+| Handler count updated              | N/A         | N/A                     | ✅         |
+| Descriptor count updated           | N/A         | N/A                     | ✅         |
+| Handler property exists            | N/A         | N/A                     | ✅         |
 
 ---
 
 ## Integration Boundary Checks
 
-| Concern | Status | Notes |
-|---------|--------|-------|
-| Zod schema ↔ client interface types match | ✅ | `title?`, `body?`, `state?`, `base?`, `maintainerCanModify?` align exactly |
-| Zod `.refine` ↔ client guard consistent | ✅ | Both check for at least one field — defense in depth |
-| `maintainerCanModify` → `maintainer_can_modify` mapping | ✅ | Client test verifies this (line 1157) |
-| Handler result shape consistent with other tools | ✅ | `{ content: [{ type: 'text', text: JSON.stringify(detail) }] }` — same pattern |
-| Tool descriptor shape | ✅ | `name`, `description`, `inputSchema` — same pattern |
-| No new env vars required | ✅ | Uses existing `GH_TOKEN` |
-| No new dependencies added | ✅ | Uses existing `axios` for PATCH |
+| Concern                                                 | Status | Notes                                                                          |
+| ------------------------------------------------------- | ------ | ------------------------------------------------------------------------------ |
+| Zod schema ↔ client interface types match               | ✅     | `title?`, `body?`, `state?`, `base?`, `maintainerCanModify?` align exactly     |
+| Zod `.refine` ↔ client guard consistent                 | ✅     | Both check for at least one field — defense in depth                           |
+| `maintainerCanModify` → `maintainer_can_modify` mapping | ✅     | Client test verifies this (line 1157)                                          |
+| Handler result shape consistent with other tools        | ✅     | `{ content: [{ type: 'text', text: JSON.stringify(detail) }] }` — same pattern |
+| Tool descriptor shape                                   | ✅     | `name`, `description`, `inputSchema` — same pattern                            |
+| No new env vars required                                | ✅     | Uses existing `GH_TOKEN`                                                       |
+| No new dependencies added                               | ✅     | Uses existing `axios` for PATCH                                                |
 
 ---
 
 ## Test Style Consistency
 
-| Criterion | Assessment |
-|-----------|------------|
-| Test file naming | ✅ `*.test.ts` (vitest) |
-| Framework imports | ✅ `vi, describe, it, expect, beforeEach` |
-| Mock factory pattern | ✅ `makeMockGitHub()` returns `vi.fn()` per method, `Record<string, unknown>` for mock data |
-| Handler instantiation | ✅ Same pattern: `handler = XHandler({ github: mockGitHub as any })` |
-| Result assertions | ✅ Same pattern: `JSON.parse(result.content[0].text)` then `toEqual` or `toHaveLength` |
-| vi.clearAllMocks in beforeEach | ✅ |
-| Describe block per handler | ✅ |
-| Test naming | ✅ Descriptive: "calls updatePullRequest with ...", "rejects invalid ..." |
+| Criterion                      | Assessment                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| Test file naming               | ✅ `*.test.ts` (vitest)                                                                     |
+| Framework imports              | ✅ `vi, describe, it, expect, beforeEach`                                                   |
+| Mock factory pattern           | ✅ `makeMockGitHub()` returns `vi.fn()` per method, `Record<string, unknown>` for mock data |
+| Handler instantiation          | ✅ Same pattern: `handler = XHandler({ github: mockGitHub as any })`                        |
+| Result assertions              | ✅ Same pattern: `JSON.parse(result.content[0].text)` then `toEqual` or `toHaveLength`      |
+| vi.clearAllMocks in beforeEach | ✅                                                                                          |
+| Describe block per handler     | ✅                                                                                          |
+| Test naming                    | ✅ Descriptive: "calls updatePullRequest with ...", "rejects invalid ..."                   |
 
 ---
 
 ## Verdict
 
-| Severity | Count | Merge-blocking? |
-|----------|-------|-----------------|
-| High | 2 | **Yes** — Zod `.refine` and repo format validation should be independently tested at the module layer |
-| Medium | 1 | No — field coverage gap is lower risk given identical passthrough logic, but adds technical debt |
-| Low | 3 | No — cosmetic completeness / future-proofing |
+| Severity | Count | Merge-blocking?                                                                                       |
+| -------- | ----- | ----------------------------------------------------------------------------------------------------- |
+| High     | 2     | **Yes** — Zod `.refine` and repo format validation should be independently tested at the module layer |
+| Medium   | 1     | No — field coverage gap is lower risk given identical passthrough logic, but adds technical debt      |
+| Low      | 3     | No — cosmetic completeness / future-proofing                                                          |
 
- **Overall:** The client-layer tests are excellent — thorough, correct, and well-structured. The integration-layer (module handler) tests are missing the 2 critical Zod schema validation tests that have clear precedent in the same file (line 407–409). The missing `.refine` test is the highest-risk gap: without it, a regression in the Zod schema could silently allow empty update payloads through, degrading the MCP tool's input validation gating. Fix those two before merging.
+**Overall:** The client-layer tests are excellent — thorough, correct, and well-structured. The integration-layer (module handler) tests are missing the 2 critical Zod schema validation tests that have clear precedent in the same file (line 407–409). The missing `.refine` test is the highest-risk gap: without it, a regression in the Zod schema could silently allow empty update payloads through, degrading the MCP tool's input validation gating. Fix those two before merging.
 
 ---
 
@@ -230,14 +230,14 @@ This isn't a regression — those three were checked before this change too, and
 
 ### Fix Verdicts
 
-| # | Issue | Severity | Fix Applied | Status |
-|---|-------|----------|-------------|--------|
-| H1 | Zod `.refine` validation test for no-update-fields | High | ✅ Schema-level parse test added in `module.test.ts` | **Fixed** |
-| H2 | Zod repo-format validation test for `githubUpdatePrSchema` | High | ✅ Schema-level parse test with invalid repo added in `module.test.ts` | **Fixed** |
-| M1 | Missing `maintainerCanModify`/`body`/`base` passthrough test | Medium | ✅ Test added: `calls updatePullRequest with maintainerCanModify and body` covering both fields | **Fixed** |
-| L1 | `body` field missing `.min(1)` in schema | Low | ✅ `.min(1)` added to `z.string()` for the `body` field in `module.ts` | **Fixed** |
-| L4 | `updatePullRequest: vi.fn()` missing from mock | Low | ✅ Added to `makeMockGitHub()` in both `module.test.ts` and `index.test.ts` | **Fixed** |
-| L5 | `github_update_pr` descriptor not in explicit `names` check | Low | ✅ `expect(names).toContain('github_update_pr')` added in `index.test.ts` | **Fixed** |
+| #   | Issue                                                        | Severity | Fix Applied                                                                                     | Status    |
+| --- | ------------------------------------------------------------ | -------- | ----------------------------------------------------------------------------------------------- | --------- |
+| H1  | Zod `.refine` validation test for no-update-fields           | High     | ✅ Schema-level parse test added in `module.test.ts`                                            | **Fixed** |
+| H2  | Zod repo-format validation test for `githubUpdatePrSchema`   | High     | ✅ Schema-level parse test with invalid repo added in `module.test.ts`                          | **Fixed** |
+| M1  | Missing `maintainerCanModify`/`body`/`base` passthrough test | Medium   | ✅ Test added: `calls updatePullRequest with maintainerCanModify and body` covering both fields | **Fixed** |
+| L1  | `body` field missing `.min(1)` in schema                     | Low      | ✅ `.min(1)` added to `z.string()` for the `body` field in `module.ts`                          | **Fixed** |
+| L4  | `updatePullRequest: vi.fn()` missing from mock               | Low      | ✅ Added to `makeMockGitHub()` in both `module.test.ts` and `index.test.ts`                     | **Fixed** |
+| L5  | `github_update_pr` descriptor not in explicit `names` check  | Low      | ✅ `expect(names).toContain('github_update_pr')` added in `index.test.ts`                       | **Fixed** |
 
 ### Detailed Confirmation
 
@@ -274,6 +274,7 @@ it('rejects invalid repo format (schema validation)', () => {
 **File:** `src/integrations/github/module.test.ts` (new `githubUpdatePrHandler` describe block)
 
 The test:
+
 - Calls the handler with `{ maintainerCanModify: true, body: 'Updated body' }`
 - Asserts `mockGitHub.updatePullRequest` was called with those values passed through
 - Verifies `parsed.body` is `'Updated body'` in the JSON response
@@ -293,11 +294,13 @@ body: z.string().min(1).max(65536).optional().describe('...')
 #### L4 — Mock completeness
 
 **File:** `src/integrations/github/module.test.ts`, `makeMockGitHub()`:
+
 ```typescript
 updatePullRequest: vi.fn(),
 ```
 
 **File:** `src/integrations/github/index.test.ts`, `makeMockGitHub()`:
+
 ```typescript
 updatePullRequest: vi.fn(),
 ```
@@ -307,6 +310,7 @@ updatePullRequest: vi.fn(),
 #### L5 — Descriptor name check
 
 **File:** `src/integrations/github/index.test.ts`
+
 ```typescript
 expect(names).toContain('github_update_pr');
 ```
@@ -315,11 +319,11 @@ expect(names).toContain('github_update_pr');
 
 ### Test Count Diff
 
-| Test File | Before | After | Δ |
-|-----------|--------|-------|---|
-| `module.test.ts` (github) | 2 tests for update PR | 5 tests for update PR | **+3** |
-| (other test files unchanged) | — | — | 0 |
-| **Total** | **263** | **266** | **+3** |
+| Test File                    | Before                | After                 | Δ      |
+| ---------------------------- | --------------------- | --------------------- | ------ |
+| `module.test.ts` (github)    | 2 tests for update PR | 5 tests for update PR | **+3** |
+| (other test files unchanged) | —                     | —                     | 0      |
+| **Total**                    | **263**               | **266**               | **+3** |
 
 ### Remaining Caveats
 
@@ -327,10 +331,10 @@ No unresolved issues from Round 1. The `.refine` guard is now tested at both the
 
 ### Verdict
 
-| Severity | Count | Merge-blocking? |
-|----------|-------|-----------------|
-| High (Round 1) | 2 → **0** | Resolved |
-| Medium (Round 1) | 1 → **0** | Resolved |
-| Low (Round 1) | 3 → **0** | Resolved |
+| Severity         | Count     | Merge-blocking? |
+| ---------------- | --------- | --------------- |
+| High (Round 1)   | 2 → **0** | Resolved        |
+| Medium (Round 1) | 1 → **0** | Resolved        |
+| Low (Round 1)    | 3 → **0** | Resolved        |
 
 **✅ All issues confirmed fixed. 266 tests pass. Typecheck clean. No further action required.**

@@ -409,7 +409,23 @@ describe('GitHubClient', () => {
   describe('construct PR state mapping', () => {
     it('maps open state correctly', async () => {
       http.get
-        .mockResolvedValueOnce({ data: { total_count: 1, items: [{ number: 1, title: 'PR', state: 'open', pull_request: {}, repository_url: 'https://api.github.com/repos/TransActComm/TravelTracker', user: { login: 'a' }, created_at: '', html_url: '' }] } })
+        .mockResolvedValueOnce({
+          data: {
+            total_count: 1,
+            items: [
+              {
+                number: 1,
+                title: 'PR',
+                state: 'open',
+                pull_request: {},
+                repository_url: 'https://api.github.com/repos/TransActComm/TravelTracker',
+                user: { login: 'a' },
+                created_at: '',
+                html_url: '',
+              },
+            ],
+          },
+        })
         .mockResolvedValueOnce({ data: { total_count: 0, items: [] } })
         .mockResolvedValueOnce({ data: { total_count: 0, items: [] } });
 
@@ -423,7 +439,23 @@ describe('GitHubClient', () => {
 
     it('maps closed without merge to "closed"', async () => {
       http.get
-        .mockResolvedValueOnce({ data: { total_count: 1, items: [{ number: 1, title: 'PR', state: 'closed', pull_request: {}, repository_url: 'https://api.github.com/repos/TransActComm/TravelTracker', user: { login: 'a' }, created_at: '', html_url: '' }] } })
+        .mockResolvedValueOnce({
+          data: {
+            total_count: 1,
+            items: [
+              {
+                number: 1,
+                title: 'PR',
+                state: 'closed',
+                pull_request: {},
+                repository_url: 'https://api.github.com/repos/TransActComm/TravelTracker',
+                user: { login: 'a' },
+                created_at: '',
+                html_url: '',
+              },
+            ],
+          },
+        })
         .mockResolvedValueOnce({ data: { total_count: 0, items: [] } })
         .mockResolvedValueOnce({ data: { total_count: 0, items: [] } });
 
@@ -437,7 +469,23 @@ describe('GitHubClient', () => {
 
     it('maps closed with merge to "merged"', async () => {
       http.get
-        .mockResolvedValueOnce({ data: { total_count: 1, items: [{ number: 1, title: 'PR', state: 'closed', pull_request: { merged_at: '2025-01-01T00:00:00Z' }, repository_url: 'https://api.github.com/repos/TransActComm/TravelTracker', user: { login: 'a' }, created_at: '', html_url: '' }] } })
+        .mockResolvedValueOnce({
+          data: {
+            total_count: 1,
+            items: [
+              {
+                number: 1,
+                title: 'PR',
+                state: 'closed',
+                pull_request: { merged_at: '2025-01-01T00:00:00Z' },
+                repository_url: 'https://api.github.com/repos/TransActComm/TravelTracker',
+                user: { login: 'a' },
+                created_at: '',
+                html_url: '',
+              },
+            ],
+          },
+        })
         .mockResolvedValueOnce({ data: { total_count: 0, items: [] } })
         .mockResolvedValueOnce({ data: { total_count: 0, items: [] } });
 
@@ -451,7 +499,23 @@ describe('GitHubClient', () => {
 
     it('handles missing user gracefully', async () => {
       http.get
-        .mockResolvedValueOnce({ data: { total_count: 1, items: [{ number: 1, title: 'PR', state: 'open', pull_request: {}, repository_url: 'https://api.github.com/repos/TransActComm/TravelTracker', user: null, created_at: '', html_url: '' }] } })
+        .mockResolvedValueOnce({
+          data: {
+            total_count: 1,
+            items: [
+              {
+                number: 1,
+                title: 'PR',
+                state: 'open',
+                pull_request: {},
+                repository_url: 'https://api.github.com/repos/TransActComm/TravelTracker',
+                user: null,
+                created_at: '',
+                html_url: '',
+              },
+            ],
+          },
+        })
         .mockResolvedValueOnce({ data: { total_count: 0, items: [] } })
         .mockResolvedValueOnce({ data: { total_count: 0, items: [] } });
 
@@ -515,9 +579,7 @@ describe('GitHubClient', () => {
 
     it('returns undefined for header without next rel', () => {
       const client = new GitHubClient();
-      const result = (client as any).parseNextLink(
-        '<https://api.github.com/search/issues?page=2>; rel="last"',
-      );
+      const result = (client as any).parseNextLink('<https://api.github.com/search/issues?page=2>; rel="last"');
       expect(result).toBeUndefined();
     });
 
@@ -703,9 +765,7 @@ describe('GitHubClient', () => {
 
     it('maps null user to "unknown"', async () => {
       http.get.mockResolvedValueOnce({
-        data: [
-          { id: 1, html_url: '', body: '', user: null, created_at: '' },
-        ],
+        data: [{ id: 1, html_url: '', body: '', user: null, created_at: '' }],
       });
 
       const client = new GitHubClient();
@@ -785,10 +845,7 @@ describe('GitHubClient', () => {
     it('calls git refs endpoint and /pulls endpoint', async () => {
       // Mock git refs response — page 1 returns branches, page 2 is empty (stops pagination)
       http.get.mockResolvedValueOnce({
-        data: [
-          { ref: 'refs/heads/feature/TRIPS-42-something' },
-          { ref: 'refs/heads/main' },
-        ],
+        data: [{ ref: 'refs/heads/feature/TRIPS-42-something' }, { ref: 'refs/heads/main' }],
       });
       http.get.mockResolvedValueOnce({ data: [] });
       // Mock pulls response for matching branch
@@ -840,9 +897,7 @@ describe('GitHubClient', () => {
 
     it('maps state to "merged" when /pulls response has top-level merged_at', async () => {
       http.get.mockResolvedValueOnce({
-        data: [
-          { ref: 'refs/heads/feature/TRIPS-77-merged' },
-        ],
+        data: [{ ref: 'refs/heads/feature/TRIPS-77-merged' }],
       });
       http.get.mockResolvedValueOnce({ data: [] });
       // /pulls response with merged_at at top level (not inside pull_request)
@@ -1063,10 +1118,9 @@ describe('GitHubClient', () => {
         const client = new GitHubClient();
         const result = await client.searchPrsByBranchName('TRIPS-42');
 
-        expect(http.get).not.toHaveBeenCalledWith(
-          '/repos/TransActComm/TravelTracker/pulls',
-          { params: { head: 'TransActComm:feature/TAP-42-after', state: 'open' } },
-        );
+        expect(http.get).not.toHaveBeenCalledWith('/repos/TransActComm/TravelTracker/pulls', {
+          params: { head: 'TransActComm:feature/TAP-42-after', state: 'open' },
+        });
         expect(result.get('TRIPS-42')!.map((pr) => pr.number)).toEqual([101]);
       });
     });
@@ -1195,12 +1249,23 @@ describe('GitHubClient', () => {
     it('passes through null mergeable', async () => {
       http.get.mockResolvedValueOnce({
         data: {
-          number: 1, title: 'PR', body: null, state: 'open',
-          html_url: '', user: { login: 'a' },
-          created_at: '', updated_at: '', closed_at: null, merged_at: null,
-          mergeable: null, merged_by: null,
-          base: { ref: 'main' }, head: { ref: 'f', sha: 's' },
-          changed_files: 0, additions: 0, deletions: 0,
+          number: 1,
+          title: 'PR',
+          body: null,
+          state: 'open',
+          html_url: '',
+          user: { login: 'a' },
+          created_at: '',
+          updated_at: '',
+          closed_at: null,
+          merged_at: null,
+          mergeable: null,
+          merged_by: null,
+          base: { ref: 'main' },
+          head: { ref: 'f', sha: 's' },
+          changed_files: 0,
+          additions: 0,
+          deletions: 0,
         },
       });
 
@@ -1212,12 +1277,23 @@ describe('GitHubClient', () => {
     it('maps null user to "unknown" (deleted account)', async () => {
       http.get.mockResolvedValueOnce({
         data: {
-          number: 1, title: 'PR', body: null, state: 'open',
-          html_url: '', user: null,
-          created_at: '', updated_at: '', closed_at: null, merged_at: null,
-          mergeable: true, merged_by: null,
-          base: { ref: 'main' }, head: { ref: 'f', sha: 's' },
-          changed_files: 0, additions: 0, deletions: 0,
+          number: 1,
+          title: 'PR',
+          body: null,
+          state: 'open',
+          html_url: '',
+          user: null,
+          created_at: '',
+          updated_at: '',
+          closed_at: null,
+          merged_at: null,
+          mergeable: true,
+          merged_by: null,
+          base: { ref: 'main' },
+          head: { ref: 'f', sha: 's' },
+          changed_files: 0,
+          additions: 0,
+          deletions: 0,
         },
       });
 
@@ -1229,13 +1305,23 @@ describe('GitHubClient', () => {
     it('passes through null merged_by', async () => {
       http.get.mockResolvedValueOnce({
         data: {
-          number: 1, title: 'PR', body: null, state: 'closed',
-          html_url: '', user: { login: 'a' },
-          created_at: '', updated_at: '',
-          closed_at: '2025-01-03T00:00:00Z', merged_at: '2025-01-03T12:00:00Z',
-          mergeable: null, merged_by: null,
-          base: { ref: 'main' }, head: { ref: 'f', sha: 's' },
-          changed_files: 0, additions: 0, deletions: 0,
+          number: 1,
+          title: 'PR',
+          body: null,
+          state: 'closed',
+          html_url: '',
+          user: { login: 'a' },
+          created_at: '',
+          updated_at: '',
+          closed_at: '2025-01-03T00:00:00Z',
+          merged_at: '2025-01-03T12:00:00Z',
+          mergeable: null,
+          merged_by: null,
+          base: { ref: 'main' },
+          head: { ref: 'f', sha: 's' },
+          changed_files: 0,
+          additions: 0,
+          deletions: 0,
         },
       });
 
@@ -1253,8 +1339,24 @@ describe('GitHubClient', () => {
   describe('getPrFiles', () => {
     it('returns files for a pull request', async () => {
       const apiFiles = [
-        { filename: 'src/a.ts', status: 'modified', additions: 10, deletions: 5, changes: 15, patch: '@@ -1 +1 @@\n- old code\n+ new code', previous_filename: null },
-        { filename: 'src/b.ts', status: 'added', additions: 20, deletions: 0, changes: 20, patch: '@@ -0,0 +1 @@\n+ new file', previous_filename: null },
+        {
+          filename: 'src/a.ts',
+          status: 'modified',
+          additions: 10,
+          deletions: 5,
+          changes: 15,
+          patch: '@@ -1 +1 @@\n- old code\n+ new code',
+          previous_filename: null,
+        },
+        {
+          filename: 'src/b.ts',
+          status: 'added',
+          additions: 20,
+          deletions: 0,
+          changes: 20,
+          patch: '@@ -0,0 +1 @@\n+ new file',
+          previous_filename: null,
+        },
       ];
       http.get.mockResolvedValueOnce({ data: apiFiles });
 
@@ -1278,7 +1380,15 @@ describe('GitHubClient', () => {
     it('returns previous_filename when present', async () => {
       http.get.mockResolvedValueOnce({
         data: [
-          { filename: 'src/moved.ts', status: 'renamed', additions: 0, deletions: 0, changes: 0, patch: null, previous_filename: 'src/old.ts' },
+          {
+            filename: 'src/moved.ts',
+            status: 'renamed',
+            additions: 0,
+            deletions: 0,
+            changes: 0,
+            patch: null,
+            previous_filename: 'src/old.ts',
+          },
         ],
       });
 
@@ -1291,9 +1401,7 @@ describe('GitHubClient', () => {
     it('truncates patch when it exceeds 2000 characters', async () => {
       const longPatch = 'x'.repeat(2500);
       http.get.mockResolvedValueOnce({
-        data: [
-          { filename: 'f.ts', status: 'modified', additions: 1, deletions: 1, changes: 2, patch: longPatch },
-        ],
+        data: [{ filename: 'f.ts', status: 'modified', additions: 1, deletions: 1, changes: 2, patch: longPatch }],
       });
 
       const client = new GitHubClient();
@@ -1306,9 +1414,7 @@ describe('GitHubClient', () => {
     it('does not truncate short patches', async () => {
       const shortPatch = 'x'.repeat(100);
       http.get.mockResolvedValueOnce({
-        data: [
-          { filename: 'f.ts', status: 'modified', additions: 1, deletions: 1, changes: 2, patch: shortPatch },
-        ],
+        data: [{ filename: 'f.ts', status: 'modified', additions: 1, deletions: 1, changes: 2, patch: shortPatch }],
       });
 
       const client = new GitHubClient();
@@ -1333,9 +1439,7 @@ describe('GitHubClient', () => {
 
     it('handles missing patch', async () => {
       http.get.mockResolvedValueOnce({
-        data: [
-          { filename: 'f.ts', status: 'modified', additions: 1, deletions: 1, changes: 2 },
-        ],
+        data: [{ filename: 'f.ts', status: 'modified', additions: 1, deletions: 1, changes: 2 }],
       });
 
       const client = new GitHubClient();
@@ -1367,12 +1471,18 @@ describe('GitHubClient', () => {
       const apiCommits = [
         {
           sha: 'abc123',
-          commit: { message: 'Fix the bug', author: { name: 'Alice', email: 'alice@example.com', date: '2025-01-01T00:00:00Z' } },
+          commit: {
+            message: 'Fix the bug',
+            author: { name: 'Alice', email: 'alice@example.com', date: '2025-01-01T00:00:00Z' },
+          },
           author: { login: 'alice' },
         },
         {
           sha: 'def456',
-          commit: { message: 'Add feature', author: { name: 'Bob', email: 'bob@example.com', date: '2025-01-02T00:00:00Z' } },
+          commit: {
+            message: 'Add feature',
+            author: { name: 'Bob', email: 'bob@example.com', date: '2025-01-02T00:00:00Z' },
+          },
           author: { login: 'bob' },
         },
       ];
@@ -1525,23 +1635,42 @@ describe('GitHubClient', () => {
     const next = { link: '<https://api.github.com/x?page=2>; rel="next"' };
 
     it.each([
-      ['getPrComments', (c: GitHubClient, o: any) => c.getPrComments('Org/Repo', 1, o), '/repos/Org/Repo/issues/1/comments'],
+      [
+        'getPrComments',
+        (c: GitHubClient, o: any) => c.getPrComments('Org/Repo', 1, o),
+        '/repos/Org/Repo/issues/1/comments',
+      ],
       ['listBranches', (c: GitHubClient, o: any) => c.listBranches('Org/Repo', o), '/repos/Org/Repo/branches'],
       ['getPrFiles', (c: GitHubClient, o: any) => c.getPrFiles('Org/Repo', 1, o), '/repos/Org/Repo/pulls/1/files'],
-      ['getPrCommits', (c: GitHubClient, o: any) => c.getPrCommits('Org/Repo', 1, o), '/repos/Org/Repo/pulls/1/commits'],
-      ['getPrReviewComments', (c: GitHubClient, o: any) => c.getPrReviewComments('Org/Repo', 1, o), '/repos/Org/Repo/pulls/1/comments'],
-      ['getPullRequestReviews', (c: GitHubClient, o: any) => c.getPullRequestReviews('Org/Repo', 1, o), '/repos/Org/Repo/pulls/1/reviews'],
-    ] as const)('%s never asks for more than 100 per page and takes hasMore from Link rel=next', async (_n, call, url) => {
-      http.get.mockResolvedValueOnce({ data: [], headers: next }).mockResolvedValueOnce({ data: [] });
-      const client = new GitHubClient();
+      [
+        'getPrCommits',
+        (c: GitHubClient, o: any) => c.getPrCommits('Org/Repo', 1, o),
+        '/repos/Org/Repo/pulls/1/commits',
+      ],
+      [
+        'getPrReviewComments',
+        (c: GitHubClient, o: any) => c.getPrReviewComments('Org/Repo', 1, o),
+        '/repos/Org/Repo/pulls/1/comments',
+      ],
+      [
+        'getPullRequestReviews',
+        (c: GitHubClient, o: any) => c.getPullRequestReviews('Org/Repo', 1, o),
+        '/repos/Org/Repo/pulls/1/reviews',
+      ],
+    ] as const)(
+      '%s never asks for more than 100 per page and takes hasMore from Link rel=next',
+      async (_n, call, url) => {
+        http.get.mockResolvedValueOnce({ data: [], headers: next }).mockResolvedValueOnce({ data: [] });
+        const client = new GitHubClient();
 
-      const first = await call(client, { perPage: 101, page: 1 });
-      expect(http.get).toHaveBeenNthCalledWith(1, url, { params: { per_page: 100, page: 1 } });
-      expect(first.hasMore).toBe(true);
+        const first = await call(client, { perPage: 101, page: 1 });
+        expect(http.get).toHaveBeenNthCalledWith(1, url, { params: { per_page: 100, page: 1 } });
+        expect(first.hasMore).toBe(true);
 
-      const last = await call(client, { perPage: 100, page: 2 });
-      expect(last.hasMore).toBe(false);
-    });
+        const last = await call(client, { perPage: 100, page: 2 });
+        expect(last.hasMore).toBe(false);
+      },
+    );
 
     it('searchPullRequestsByQuery clamps per_page to 100', async () => {
       http.get.mockResolvedValueOnce({ data: { items: [] } });
@@ -1556,9 +1685,30 @@ describe('GitHubClient', () => {
   describe('getPullRequestReviews', () => {
     it('returns reviews with correct field mapping', async () => {
       const reviews = [
-        { id: 1, user: { login: 'alice' }, state: 'APPROVED', body: 'LGTM', submitted_at: '2025-01-02T00:00:00Z', commit_id: 'abc' },
-        { id: 2, user: { login: 'bob' }, state: 'CHANGES_REQUESTED', body: 'Fix this', submitted_at: '2025-01-02T01:00:00Z', commit_id: 'abc' },
-        { id: 3, user: { login: 'carol' }, state: 'COMMENTED', body: null, submitted_at: '2025-01-02T02:00:00Z', commit_id: 'def' },
+        {
+          id: 1,
+          user: { login: 'alice' },
+          state: 'APPROVED',
+          body: 'LGTM',
+          submitted_at: '2025-01-02T00:00:00Z',
+          commit_id: 'abc',
+        },
+        {
+          id: 2,
+          user: { login: 'bob' },
+          state: 'CHANGES_REQUESTED',
+          body: 'Fix this',
+          submitted_at: '2025-01-02T01:00:00Z',
+          commit_id: 'abc',
+        },
+        {
+          id: 3,
+          user: { login: 'carol' },
+          state: 'COMMENTED',
+          body: null,
+          submitted_at: '2025-01-02T02:00:00Z',
+          commit_id: 'def',
+        },
       ];
       http.get.mockResolvedValueOnce({ data: reviews });
 
@@ -1591,9 +1741,7 @@ describe('GitHubClient', () => {
 
     it('maps null user to "unknown"', async () => {
       http.get.mockResolvedValueOnce({
-        data: [
-          { id: 1, user: null, state: 'APPROVED', body: null, submitted_at: '', commit_id: '' },
-        ],
+        data: [{ id: 1, user: null, state: 'APPROVED', body: null, submitted_at: '', commit_id: '' }],
       });
 
       const client = new GitHubClient();
@@ -1623,8 +1771,14 @@ describe('GitHubClient', () => {
   });
 
   describe('review lookups past the first page', () => {
-    const review = (id: number, login: string, state: string) =>
-      ({ id, user: { login }, state, body: null, submitted_at: '', commit_id: '' });
+    const review = (id: number, login: string, state: string) => ({
+      id,
+      user: { login },
+      state,
+      body: null,
+      submitted_at: '',
+      commit_id: '',
+    });
     const nextLink = { link: '<https://api.github.com/repositories/1/pulls/42/reviews?page=2>; rel="next"' };
 
     it('isPrApprovedByHuman finds an approval that sits on page 2', async () => {
@@ -1661,7 +1815,16 @@ describe('GitHubClient', () => {
 
     it('returns false when only a bot approved', async () => {
       http.get.mockResolvedValueOnce({
-        data: [{ id: 1, user: { login: 'copilot-pull-request-reviewer[bot]' }, state: 'APPROVED', body: '', submitted_at: '', commit_id: '' }],
+        data: [
+          {
+            id: 1,
+            user: { login: 'copilot-pull-request-reviewer[bot]' },
+            state: 'APPROVED',
+            body: '',
+            submitted_at: '',
+            commit_id: '',
+          },
+        ],
       });
 
       const client = new GitHubClient();
@@ -1671,7 +1834,14 @@ describe('GitHubClient', () => {
     it('returns false when reviews are COMMENTED only', async () => {
       http.get.mockResolvedValueOnce({
         data: [
-          { id: 1, user: { login: 'copilot-pull-request-reviewer[bot]' }, state: 'COMMENTED', body: '', submitted_at: '', commit_id: '' },
+          {
+            id: 1,
+            user: { login: 'copilot-pull-request-reviewer[bot]' },
+            state: 'COMMENTED',
+            body: '',
+            submitted_at: '',
+            commit_id: '',
+          },
           { id: 2, user: { login: 'alice' }, state: 'COMMENTED', body: 'nits', submitted_at: '', commit_id: '' },
         ],
       });
@@ -1683,7 +1853,14 @@ describe('GitHubClient', () => {
     it('returns true when a bot commented and a human approved', async () => {
       http.get.mockResolvedValueOnce({
         data: [
-          { id: 1, user: { login: 'copilot-pull-request-reviewer[bot]' }, state: 'COMMENTED', body: 'nits', submitted_at: '', commit_id: '' },
+          {
+            id: 1,
+            user: { login: 'copilot-pull-request-reviewer[bot]' },
+            state: 'COMMENTED',
+            body: 'nits',
+            submitted_at: '',
+            commit_id: '',
+          },
           { id: 2, user: { login: 'alice' }, state: 'APPROVED', body: 'LGTM', submitted_at: '', commit_id: '' },
         ],
       });
@@ -1705,21 +1882,45 @@ describe('GitHubClient', () => {
       // First http.get call: getPullRequest returns PR detail with head.sha
       http.get.mockResolvedValueOnce({
         data: {
-          number: 1, title: 'PR', body: null, state: 'open',
-          html_url: '', user: { login: 'a' },
-          created_at: '', updated_at: '', closed_at: null, merged_at: null,
-          mergeable: null, merged_by: null,
+          number: 1,
+          title: 'PR',
+          body: null,
+          state: 'open',
+          html_url: '',
+          user: { login: 'a' },
+          created_at: '',
+          updated_at: '',
+          closed_at: null,
+          merged_at: null,
+          mergeable: null,
+          merged_by: null,
           base: { ref: 'main' },
           head: { ref: 'feature', sha: 'abc123headsha' },
-          changed_files: 0, additions: 0, deletions: 0,
+          changed_files: 0,
+          additions: 0,
+          deletions: 0,
         },
       });
       // Second http.get call: check-runs endpoint
       http.get.mockResolvedValueOnce({
         data: {
           check_runs: [
-            { name: 'CI / Build', status: 'completed', conclusion: 'success', html_url: 'https://github.com/Org/Repo/actions/runs/1', started_at: '2025-01-01T00:00:00Z', completed_at: '2025-01-01T01:00:00Z' },
-            { name: 'Lint', status: 'completed', conclusion: 'success', html_url: null, started_at: '2025-01-01T00:00:00Z', completed_at: '2025-01-01T00:30:00Z' },
+            {
+              name: 'CI / Build',
+              status: 'completed',
+              conclusion: 'success',
+              html_url: 'https://github.com/Org/Repo/actions/runs/1',
+              started_at: '2025-01-01T00:00:00Z',
+              completed_at: '2025-01-01T01:00:00Z',
+            },
+            {
+              name: 'Lint',
+              status: 'completed',
+              conclusion: 'success',
+              html_url: null,
+              started_at: '2025-01-01T00:00:00Z',
+              completed_at: '2025-01-01T00:30:00Z',
+            },
           ],
         },
       });
@@ -1749,13 +1950,23 @@ describe('GitHubClient', () => {
     it('returns empty checks when check_runs is empty', async () => {
       http.get.mockResolvedValueOnce({
         data: {
-          number: 1, title: 'PR', body: null, state: 'open',
-          html_url: '', user: { login: 'a' },
-          created_at: '', updated_at: '', closed_at: null, merged_at: null,
-          mergeable: null, merged_by: null,
+          number: 1,
+          title: 'PR',
+          body: null,
+          state: 'open',
+          html_url: '',
+          user: { login: 'a' },
+          created_at: '',
+          updated_at: '',
+          closed_at: null,
+          merged_at: null,
+          mergeable: null,
+          merged_by: null,
           base: { ref: 'main' },
           head: { ref: 'feature', sha: 'emptysha' },
-          changed_files: 0, additions: 0, deletions: 0,
+          changed_files: 0,
+          additions: 0,
+          deletions: 0,
         },
       });
       http.get.mockResolvedValueOnce({
@@ -1771,21 +1982,52 @@ describe('GitHubClient', () => {
     it('maps check runs with mixed conclusions', async () => {
       http.get.mockResolvedValueOnce({
         data: {
-          number: 1, title: 'PR', body: null, state: 'open',
-          html_url: '', user: { login: 'a' },
-          created_at: '', updated_at: '', closed_at: null, merged_at: null,
-          mergeable: null, merged_by: null,
+          number: 1,
+          title: 'PR',
+          body: null,
+          state: 'open',
+          html_url: '',
+          user: { login: 'a' },
+          created_at: '',
+          updated_at: '',
+          closed_at: null,
+          merged_at: null,
+          mergeable: null,
+          merged_by: null,
           base: { ref: 'main' },
           head: { ref: 'feature', sha: 'mixedsha' },
-          changed_files: 0, additions: 0, deletions: 0,
+          changed_files: 0,
+          additions: 0,
+          deletions: 0,
         },
       });
       http.get.mockResolvedValueOnce({
         data: {
           check_runs: [
-            { name: 'Build', status: 'completed', conclusion: 'success', html_url: null, started_at: null, completed_at: null },
-            { name: 'Test', status: 'completed', conclusion: 'failure', html_url: null, started_at: null, completed_at: null },
-            { name: 'Lint', status: 'completed', conclusion: 'neutral', html_url: null, started_at: null, completed_at: null },
+            {
+              name: 'Build',
+              status: 'completed',
+              conclusion: 'success',
+              html_url: null,
+              started_at: null,
+              completed_at: null,
+            },
+            {
+              name: 'Test',
+              status: 'completed',
+              conclusion: 'failure',
+              html_url: null,
+              started_at: null,
+              completed_at: null,
+            },
+            {
+              name: 'Lint',
+              status: 'completed',
+              conclusion: 'neutral',
+              html_url: null,
+              started_at: null,
+              completed_at: null,
+            },
           ],
         },
       });
@@ -2100,9 +2342,7 @@ describe('GitHubClient', () => {
 
     it('throws for invalid repo format', async () => {
       const client = new GitHubClient();
-      await expect(client.updatePullRequest('invalid', 1, { title: 'x' })).rejects.toThrow(
-        'Invalid repo format',
-      );
+      await expect(client.updatePullRequest('invalid', 1, { title: 'x' })).rejects.toThrow('Invalid repo format');
       expect(http.patch).not.toHaveBeenCalled();
     });
 
@@ -2133,446 +2373,523 @@ describe('GitHubClient', () => {
   });
 
   describe('createPrReviewComment', () => {
-  it('calls POST /repos/{repo}/pulls/{number}/comments and returns mapped comment', async () => {
-    http.post.mockResolvedValue({
-      data: {
-        id: 1,
+    it('calls POST /repos/{repo}/pulls/{number}/comments and returns mapped comment', async () => {
+      http.post.mockResolvedValue({
+        data: {
+          id: 1,
+          path: 'src/file.ts',
+          line: 42,
+          body: 'Great comment',
+          commit_id: 'abc123',
+          side: 'RIGHT',
+          start_line: null,
+          start_side: null,
+          user: { login: 'alice' },
+          created_at: '2025-01-01T00:00:00Z',
+          updated_at: '2025-01-01T00:01:00Z',
+          html_url: 'https://github.com/Org/Repo/pull/42#discussion_r1',
+          in_reply_to_id: null,
+          original_line: null,
+          original_start_line: null,
+        },
+      });
+
+      const client = new GitHubClient();
+      const result = await client.createPrReviewComment('Org/Repo', 42, {
+        body: 'Great comment',
         path: 'src/file.ts',
+        commitId: 'abc123',
         line: 42,
+      });
+
+      expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/comments', {
         body: 'Great comment',
         commit_id: 'abc123',
-        side: 'RIGHT',
-        start_line: null,
-        start_side: null,
-        user: { login: 'alice' },
-        created_at: '2025-01-01T00:00:00Z',
-        updated_at: '2025-01-01T00:01:00Z',
-        html_url: 'https://github.com/Org/Repo/pull/42#discussion_r1',
-        in_reply_to_id: null,
-        original_line: null,
-        original_start_line: null,
-      },
+        path: 'src/file.ts',
+        line: 42,
+      });
+      expect(result.id).toBe(1);
+      expect(result.path).toBe('src/file.ts');
+      expect(result.line).toBe(42);
+      expect(result.body).toBe('Great comment');
+      expect(result.commitId).toBe('abc123');
+      expect(result.side).toBe('RIGHT');
+      expect(result.author).toBe('alice');
     });
 
-    const client = new GitHubClient();
-    const result = await client.createPrReviewComment('Org/Repo', 42, {
-      body: 'Great comment',
-      path: 'src/file.ts',
-      commitId: 'abc123',
-      line: 42,
-    });
-
-    expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/comments', {
-      body: 'Great comment',
-      commit_id: 'abc123',
-      path: 'src/file.ts',
-      line: 42,
-    });
-    expect(result.id).toBe(1);
-    expect(result.path).toBe('src/file.ts');
-    expect(result.line).toBe(42);
-    expect(result.body).toBe('Great comment');
-    expect(result.commitId).toBe('abc123');
-    expect(result.side).toBe('RIGHT');
-    expect(result.author).toBe('alice');
-  });
-
-  it('includes start_line and start_side when provided', async () => {
-    http.post.mockResolvedValue({
-      data: {
-        id: 2, path: 'src/file.ts', line: 50, body: 'Multi-line', commit_id: 'def456',
-        side: 'RIGHT', start_line: 45, start_side: 'RIGHT',
-        user: { login: 'bob' }, created_at: '', updated_at: '',
-        html_url: '', in_reply_to_id: null, original_line: null, original_start_line: null,
-      },
-    });
-
-    const client = new GitHubClient();
-    await client.createPrReviewComment('Org/Repo', 42, {
-      body: 'Multi-line',
-      path: 'src/file.ts',
-      commitId: 'def456',
-      line: 50,
-      startLine: 45,
-    });
-
-    expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/comments', {
-      body: 'Multi-line',
-      commit_id: 'def456',
-      path: 'src/file.ts',
-      line: 50,
-      start_line: 45,
-    });
-  });
-
-  it('includes side: LEFT when specified', async () => {
-    http.post.mockResolvedValue({
-      data: {
-        id: 3, path: 'src/file.ts', line: 10, body: 'Left side', commit_id: 'abc',
-        side: 'LEFT', start_line: null, start_side: null,
-        user: { login: 'carol' }, created_at: '', updated_at: '',
-        html_url: '', in_reply_to_id: null, original_line: null, original_start_line: null,
-      },
-    });
-
-    const client = new GitHubClient();
-    await client.createPrReviewComment('Org/Repo', 42, {
-      body: 'Left side',
-      path: 'src/file.ts',
-      commitId: 'abc',
-      line: 10,
-      side: 'LEFT',
-    });
-
-    expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/comments', {
-      body: 'Left side',
-      commit_id: 'abc',
-      path: 'src/file.ts',
-      line: 10,
-      side: 'LEFT',
-    });
-  });
-
-  it('throws for invalid repo format', async () => {
-    const client = new GitHubClient();
-    await expect(
-      client.createPrReviewComment('invalid', 1, { body: 'x', path: 'f', commitId: 'a', line: 1 }),
-    ).rejects.toThrow('Invalid repo format');
-    expect(http.post).not.toHaveBeenCalled();
-  });
-});
-
-describe('replyToPrReviewComment', () => {
-  it('posts to the replies endpoint with only a body', async () => {
-    http.post.mockResolvedValue({
-      data: {
-        id: 9, path: 'src/file.ts', line: 42, body: 'Agreed', commit_id: 'abc',
-        side: 'RIGHT', start_line: null, start_side: null,
-        user: { login: 'bob' }, created_at: '', updated_at: '',
-        html_url: 'https://github.com/Org/Repo/pull/42#discussion_r9',
-        in_reply_to_id: 5, original_line: null, original_start_line: null,
-      },
-    });
-
-    const client = new GitHubClient();
-    const result = await client.replyToPrReviewComment('Org/Repo', 42, 5, 'Agreed');
-
-    expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/comments/5/replies', {
-      body: 'Agreed',
-    });
-    expect(result.id).toBe(9);
-    expect(result.inReplyToId).toBe(5);
-  });
-
-  it('throws for invalid repo format', async () => {
-    const client = new GitHubClient();
-    await expect(
-      client.replyToPrReviewComment('invalid', 1, 5, 'x'),
-    ).rejects.toThrow('Invalid repo format');
-    expect(http.post).not.toHaveBeenCalled();
-  });
-});
-
-describe('setPullRequestDraft', () => {
-  const prDetail = {
-    number: 42,
-    node_id: 'PR_node123',
-    title: 'Title',
-    body: null,
-    state: 'open',
-    draft: false,
-    html_url: 'https://github.com/Org/Repo/pull/42',
-    user: { login: 'alice' },
-    created_at: '', updated_at: '', closed_at: null, merged_at: null,
-    mergeable: true, merged_by: null,
-    base: { ref: 'main' }, head: { ref: 'feature', sha: 'abc' },
-    changed_files: 1, additions: 1, deletions: 0,
-  };
-
-  it('converts to draft via the GraphQL mutation and returns refreshed details', async () => {
-    http.get
-      .mockResolvedValueOnce({ data: prDetail })
-      .mockResolvedValueOnce({ data: { ...prDetail, draft: true } });
-    http.post.mockResolvedValue({ data: { data: { convertPullRequestToDraft: { pullRequest: { isDraft: true } } } } });
-
-    const client = new GitHubClient();
-    const result = await client.setPullRequestDraft('Org/Repo', 42, true);
-
-    expect(http.post).toHaveBeenCalledWith('/graphql', {
-      query: expect.stringContaining('convertPullRequestToDraft'),
-      variables: { id: 'PR_node123' },
-    });
-    expect(result.draft).toBe(true);
-  });
-
-  it('marks ready for review when draft is false', async () => {
-    http.get
-      .mockResolvedValueOnce({ data: { ...prDetail, draft: true } })
-      .mockResolvedValueOnce({ data: prDetail });
-    http.post.mockResolvedValue({ data: { data: { markPullRequestReadyForReview: { pullRequest: { isDraft: false } } } } });
-
-    const client = new GitHubClient();
-    const result = await client.setPullRequestDraft('Org/Repo', 42, false);
-
-    expect(http.post).toHaveBeenCalledWith('/graphql', {
-      query: expect.stringContaining('markPullRequestReadyForReview'),
-      variables: { id: 'PR_node123' },
-    });
-    expect(result.draft).toBe(false);
-  });
-
-  it('throws when GraphQL returns errors', async () => {
-    http.get.mockResolvedValueOnce({ data: prDetail });
-    http.post.mockResolvedValue({ data: { errors: [{ message: 'Resource not accessible' }] } });
-
-    const client = new GitHubClient();
-    await expect(client.setPullRequestDraft('Org/Repo', 42, true)).rejects.toThrow(
-      'GitHub GraphQL error: Resource not accessible',
-    );
-  });
-
-  it('throws when the PR has no node id', async () => {
-    http.get.mockResolvedValueOnce({ data: { ...prDetail, node_id: undefined } });
-
-    const client = new GitHubClient();
-    await expect(client.setPullRequestDraft('Org/Repo', 42, true)).rejects.toThrow(
-      'Could not resolve node id for Org/Repo#42',
-    );
-    expect(http.post).not.toHaveBeenCalled();
-  });
-
-  it('throws for invalid repo format', async () => {
-    const client = new GitHubClient();
-    await expect(client.setPullRequestDraft('invalid', 42, true)).rejects.toThrow('Invalid repo format');
-    expect(http.get).not.toHaveBeenCalled();
-  });
-});
-
-describe('getPrReviewComments', () => {
-  it('returns mapped review comments from GET /repos/{repo}/pulls/{number}/comments', async () => {
-    http.get.mockResolvedValue({
-      data: [
-        {
-          id: 1, path: 'src/a.ts', line: 10, body: 'Nice', commit_id: 'abc',
-          side: 'RIGHT', start_line: null, start_side: null,
-          user: { login: 'alice' },
-          created_at: '2025-01-01T00:00:00Z', updated_at: '2025-01-01T00:01:00Z',
-          html_url: 'https://github.com/Org/Repo/pull/42#discussion_r1',
-          in_reply_to_id: null, original_line: null, original_start_line: null,
-        },
-        {
-          id: 2, path: 'src/b.ts', line: 20, body: 'Fix this', commit_id: 'def',
-          side: 'LEFT', start_line: 15, start_side: 'LEFT',
+    it('includes start_line and start_side when provided', async () => {
+      http.post.mockResolvedValue({
+        data: {
+          id: 2,
+          path: 'src/file.ts',
+          line: 50,
+          body: 'Multi-line',
+          commit_id: 'def456',
+          side: 'RIGHT',
+          start_line: 45,
+          start_side: 'RIGHT',
           user: { login: 'bob' },
-          created_at: '2025-01-02T00:00:00Z', updated_at: '2025-01-02T00:01:00Z',
-          html_url: 'https://github.com/Org/Repo/pull/42#discussion_r2',
-          in_reply_to_id: 1, original_line: 10, original_start_line: null,
+          created_at: '',
+          updated_at: '',
+          html_url: '',
+          in_reply_to_id: null,
+          original_line: null,
+          original_start_line: null,
         },
-      ],
+      });
+
+      const client = new GitHubClient();
+      await client.createPrReviewComment('Org/Repo', 42, {
+        body: 'Multi-line',
+        path: 'src/file.ts',
+        commitId: 'def456',
+        line: 50,
+        startLine: 45,
+      });
+
+      expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/comments', {
+        body: 'Multi-line',
+        commit_id: 'def456',
+        path: 'src/file.ts',
+        line: 50,
+        start_line: 45,
+      });
     });
 
-    const client = new GitHubClient();
-    const { items: result } = await client.getPrReviewComments('Org/Repo', 42);
-
-    expect(http.get).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/comments', {
-      params: { per_page: 100, page: 1 },
-    });
-    expect(result).toHaveLength(2);
-    expect(result[0].id).toBe(1);
-    expect(result[0].author).toBe('alice');
-    expect(result[0].side).toBe('RIGHT');
-    expect(result[1].id).toBe(2);
-    expect(result[1].author).toBe('bob');
-    expect(result[1].side).toBe('LEFT');
-    expect(result[1].startLine).toBe(15);
-    expect(result[1].startSide).toBe('LEFT');
-    expect(result[1].inReplyToId).toBe(1);
-    expect(result[1].originalLine).toBe(10);
-  });
-
-  it('passes perPage and page params', async () => {
-    http.get.mockResolvedValue({ data: [] });
-
-    const client = new GitHubClient();
-    await client.getPrReviewComments('Org/Repo', 42, { perPage: 50, page: 2 });
-
-    expect(http.get).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/comments', {
-      params: { per_page: 50, page: 2 },
-    });
-  });
-
-  it('returns empty array for no comments', async () => {
-    http.get.mockResolvedValue({ data: [] });
-
-    const client = new GitHubClient();
-    const { items: result } = await client.getPrReviewComments('Org/Repo', 42);
-    expect(result).toEqual([]);
-  });
-
-  it('throws for invalid repo format', async () => {
-    const client = new GitHubClient();
-    await expect(client.getPrReviewComments('invalid', 1)).rejects.toThrow('Invalid repo format');
-  });
-
-  it('maps null user to "unknown"', async () => {
-    http.get.mockResolvedValue({
-      data: [
-        {
-          id: 1, path: 'f.ts', line: 1, body: '', commit_id: 'a',
-          side: 'RIGHT', start_line: null, start_side: null,
-          user: null,
-          created_at: '', updated_at: '',
-          html_url: '', in_reply_to_id: null, original_line: null, original_start_line: null,
+    it('includes side: LEFT when specified', async () => {
+      http.post.mockResolvedValue({
+        data: {
+          id: 3,
+          path: 'src/file.ts',
+          line: 10,
+          body: 'Left side',
+          commit_id: 'abc',
+          side: 'LEFT',
+          start_line: null,
+          start_side: null,
+          user: { login: 'carol' },
+          created_at: '',
+          updated_at: '',
+          html_url: '',
+          in_reply_to_id: null,
+          original_line: null,
+          original_start_line: null,
         },
-      ],
+      });
+
+      const client = new GitHubClient();
+      await client.createPrReviewComment('Org/Repo', 42, {
+        body: 'Left side',
+        path: 'src/file.ts',
+        commitId: 'abc',
+        line: 10,
+        side: 'LEFT',
+      });
+
+      expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/comments', {
+        body: 'Left side',
+        commit_id: 'abc',
+        path: 'src/file.ts',
+        line: 10,
+        side: 'LEFT',
+      });
     });
 
-    const client = new GitHubClient();
-    const { items: result } = await client.getPrReviewComments('Org/Repo', 42);
-    expect(result[0].author).toBe('unknown');
+    it('throws for invalid repo format', async () => {
+      const client = new GitHubClient();
+      await expect(
+        client.createPrReviewComment('invalid', 1, { body: 'x', path: 'f', commitId: 'a', line: 1 }),
+      ).rejects.toThrow('Invalid repo format');
+      expect(http.post).not.toHaveBeenCalled();
+    });
   });
-});
 
-describe('updatePrReviewComment', () => {
-  it('calls PATCH /repos/{repo}/pulls/comments/{id} and returns mapped comment', async () => {
-    http.patch.mockResolvedValue({
-      data: {
-        id: 1, path: 'src/file.ts', line: 42, body: 'Updated comment', commit_id: 'abc',
-        side: 'RIGHT', start_line: null, start_side: null,
-        user: { login: 'alice' },
-        created_at: '2025-01-01T00:00:00Z', updated_at: '2025-01-02T00:00:00Z',
-        html_url: 'https://github.com/Org/Repo/pull/42#discussion_r1',
-        in_reply_to_id: null, original_line: null, original_start_line: null,
-      },
+  describe('replyToPrReviewComment', () => {
+    it('posts to the replies endpoint with only a body', async () => {
+      http.post.mockResolvedValue({
+        data: {
+          id: 9,
+          path: 'src/file.ts',
+          line: 42,
+          body: 'Agreed',
+          commit_id: 'abc',
+          side: 'RIGHT',
+          start_line: null,
+          start_side: null,
+          user: { login: 'bob' },
+          created_at: '',
+          updated_at: '',
+          html_url: 'https://github.com/Org/Repo/pull/42#discussion_r9',
+          in_reply_to_id: 5,
+          original_line: null,
+          original_start_line: null,
+        },
+      });
+
+      const client = new GitHubClient();
+      const result = await client.replyToPrReviewComment('Org/Repo', 42, 5, 'Agreed');
+
+      expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/comments/5/replies', {
+        body: 'Agreed',
+      });
+      expect(result.id).toBe(9);
+      expect(result.inReplyToId).toBe(5);
     });
 
-    const client = new GitHubClient();
-    const result = await client.updatePrReviewComment('Org/Repo', 1, 'Updated comment');
-
-    expect(http.patch).toHaveBeenCalledWith('/repos/Org/Repo/pulls/comments/1', { body: 'Updated comment' });
-    expect(result.body).toBe('Updated comment');
-    expect(result.id).toBe(1);
-    expect(result.updatedAt).toBe('2025-01-02T00:00:00Z');
+    it('throws for invalid repo format', async () => {
+      const client = new GitHubClient();
+      await expect(client.replyToPrReviewComment('invalid', 1, 5, 'x')).rejects.toThrow('Invalid repo format');
+      expect(http.post).not.toHaveBeenCalled();
+    });
   });
 
-  it('throws for invalid repo format', async () => {
-    const client = new GitHubClient();
-    await expect(client.updatePrReviewComment('invalid', 1, 'x')).rejects.toThrow('Invalid repo format');
-    expect(http.patch).not.toHaveBeenCalled();
+  describe('setPullRequestDraft', () => {
+    const prDetail = {
+      number: 42,
+      node_id: 'PR_node123',
+      title: 'Title',
+      body: null,
+      state: 'open',
+      draft: false,
+      html_url: 'https://github.com/Org/Repo/pull/42',
+      user: { login: 'alice' },
+      created_at: '',
+      updated_at: '',
+      closed_at: null,
+      merged_at: null,
+      mergeable: true,
+      merged_by: null,
+      base: { ref: 'main' },
+      head: { ref: 'feature', sha: 'abc' },
+      changed_files: 1,
+      additions: 1,
+      deletions: 0,
+    };
+
+    it('converts to draft via the GraphQL mutation and returns refreshed details', async () => {
+      http.get.mockResolvedValueOnce({ data: prDetail }).mockResolvedValueOnce({ data: { ...prDetail, draft: true } });
+      http.post.mockResolvedValue({
+        data: { data: { convertPullRequestToDraft: { pullRequest: { isDraft: true } } } },
+      });
+
+      const client = new GitHubClient();
+      const result = await client.setPullRequestDraft('Org/Repo', 42, true);
+
+      expect(http.post).toHaveBeenCalledWith('/graphql', {
+        query: expect.stringContaining('convertPullRequestToDraft'),
+        variables: { id: 'PR_node123' },
+      });
+      expect(result.draft).toBe(true);
+    });
+
+    it('marks ready for review when draft is false', async () => {
+      http.get.mockResolvedValueOnce({ data: { ...prDetail, draft: true } }).mockResolvedValueOnce({ data: prDetail });
+      http.post.mockResolvedValue({
+        data: { data: { markPullRequestReadyForReview: { pullRequest: { isDraft: false } } } },
+      });
+
+      const client = new GitHubClient();
+      const result = await client.setPullRequestDraft('Org/Repo', 42, false);
+
+      expect(http.post).toHaveBeenCalledWith('/graphql', {
+        query: expect.stringContaining('markPullRequestReadyForReview'),
+        variables: { id: 'PR_node123' },
+      });
+      expect(result.draft).toBe(false);
+    });
+
+    it('throws when GraphQL returns errors', async () => {
+      http.get.mockResolvedValueOnce({ data: prDetail });
+      http.post.mockResolvedValue({ data: { errors: [{ message: 'Resource not accessible' }] } });
+
+      const client = new GitHubClient();
+      await expect(client.setPullRequestDraft('Org/Repo', 42, true)).rejects.toThrow(
+        'GitHub GraphQL error: Resource not accessible',
+      );
+    });
+
+    it('throws when the PR has no node id', async () => {
+      http.get.mockResolvedValueOnce({ data: { ...prDetail, node_id: undefined } });
+
+      const client = new GitHubClient();
+      await expect(client.setPullRequestDraft('Org/Repo', 42, true)).rejects.toThrow(
+        'Could not resolve node id for Org/Repo#42',
+      );
+      expect(http.post).not.toHaveBeenCalled();
+    });
+
+    it('throws for invalid repo format', async () => {
+      const client = new GitHubClient();
+      await expect(client.setPullRequestDraft('invalid', 42, true)).rejects.toThrow('Invalid repo format');
+      expect(http.get).not.toHaveBeenCalled();
+    });
   });
-});
 
-describe('deletePrReviewComment', () => {
-  it('calls DELETE /repos/{repo}/pulls/comments/{id} and returns void', async () => {
-    http.delete.mockResolvedValue({ status: 204 });
+  describe('getPrReviewComments', () => {
+    it('returns mapped review comments from GET /repos/{repo}/pulls/{number}/comments', async () => {
+      http.get.mockResolvedValue({
+        data: [
+          {
+            id: 1,
+            path: 'src/a.ts',
+            line: 10,
+            body: 'Nice',
+            commit_id: 'abc',
+            side: 'RIGHT',
+            start_line: null,
+            start_side: null,
+            user: { login: 'alice' },
+            created_at: '2025-01-01T00:00:00Z',
+            updated_at: '2025-01-01T00:01:00Z',
+            html_url: 'https://github.com/Org/Repo/pull/42#discussion_r1',
+            in_reply_to_id: null,
+            original_line: null,
+            original_start_line: null,
+          },
+          {
+            id: 2,
+            path: 'src/b.ts',
+            line: 20,
+            body: 'Fix this',
+            commit_id: 'def',
+            side: 'LEFT',
+            start_line: 15,
+            start_side: 'LEFT',
+            user: { login: 'bob' },
+            created_at: '2025-01-02T00:00:00Z',
+            updated_at: '2025-01-02T00:01:00Z',
+            html_url: 'https://github.com/Org/Repo/pull/42#discussion_r2',
+            in_reply_to_id: 1,
+            original_line: 10,
+            original_start_line: null,
+          },
+        ],
+      });
 
-    const client = new GitHubClient();
-    await client.deletePrReviewComment('Org/Repo', 1);
+      const client = new GitHubClient();
+      const { items: result } = await client.getPrReviewComments('Org/Repo', 42);
 
-    expect(http.delete).toHaveBeenCalledWith('/repos/Org/Repo/pulls/comments/1');
+      expect(http.get).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/comments', {
+        params: { per_page: 100, page: 1 },
+      });
+      expect(result).toHaveLength(2);
+      expect(result[0].id).toBe(1);
+      expect(result[0].author).toBe('alice');
+      expect(result[0].side).toBe('RIGHT');
+      expect(result[1].id).toBe(2);
+      expect(result[1].author).toBe('bob');
+      expect(result[1].side).toBe('LEFT');
+      expect(result[1].startLine).toBe(15);
+      expect(result[1].startSide).toBe('LEFT');
+      expect(result[1].inReplyToId).toBe(1);
+      expect(result[1].originalLine).toBe(10);
+    });
+
+    it('passes perPage and page params', async () => {
+      http.get.mockResolvedValue({ data: [] });
+
+      const client = new GitHubClient();
+      await client.getPrReviewComments('Org/Repo', 42, { perPage: 50, page: 2 });
+
+      expect(http.get).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/comments', {
+        params: { per_page: 50, page: 2 },
+      });
+    });
+
+    it('returns empty array for no comments', async () => {
+      http.get.mockResolvedValue({ data: [] });
+
+      const client = new GitHubClient();
+      const { items: result } = await client.getPrReviewComments('Org/Repo', 42);
+      expect(result).toEqual([]);
+    });
+
+    it('throws for invalid repo format', async () => {
+      const client = new GitHubClient();
+      await expect(client.getPrReviewComments('invalid', 1)).rejects.toThrow('Invalid repo format');
+    });
+
+    it('maps null user to "unknown"', async () => {
+      http.get.mockResolvedValue({
+        data: [
+          {
+            id: 1,
+            path: 'f.ts',
+            line: 1,
+            body: '',
+            commit_id: 'a',
+            side: 'RIGHT',
+            start_line: null,
+            start_side: null,
+            user: null,
+            created_at: '',
+            updated_at: '',
+            html_url: '',
+            in_reply_to_id: null,
+            original_line: null,
+            original_start_line: null,
+          },
+        ],
+      });
+
+      const client = new GitHubClient();
+      const { items: result } = await client.getPrReviewComments('Org/Repo', 42);
+      expect(result[0].author).toBe('unknown');
+    });
   });
 
-  it('throws for invalid repo format', async () => {
-    const client = new GitHubClient();
-    await expect(client.deletePrReviewComment('invalid', 1)).rejects.toThrow('Invalid repo format');
-    expect(http.delete).not.toHaveBeenCalled();
-  });
-});
+  describe('updatePrReviewComment', () => {
+    it('calls PATCH /repos/{repo}/pulls/comments/{id} and returns mapped comment', async () => {
+      http.patch.mockResolvedValue({
+        data: {
+          id: 1,
+          path: 'src/file.ts',
+          line: 42,
+          body: 'Updated comment',
+          commit_id: 'abc',
+          side: 'RIGHT',
+          start_line: null,
+          start_side: null,
+          user: { login: 'alice' },
+          created_at: '2025-01-01T00:00:00Z',
+          updated_at: '2025-01-02T00:00:00Z',
+          html_url: 'https://github.com/Org/Repo/pull/42#discussion_r1',
+          in_reply_to_id: null,
+          original_line: null,
+          original_start_line: null,
+        },
+      });
 
-describe('submitPrReview', () => {
-  it('posts to /repos/{repo}/pulls/{number}/reviews and returns submitted review', async () => {
-    http.post.mockResolvedValue({
-      data: {
-        id: 100,
-        state: 'APPROVED',
+      const client = new GitHubClient();
+      const result = await client.updatePrReviewComment('Org/Repo', 1, 'Updated comment');
+
+      expect(http.patch).toHaveBeenCalledWith('/repos/Org/Repo/pulls/comments/1', { body: 'Updated comment' });
+      expect(result.body).toBe('Updated comment');
+      expect(result.id).toBe(1);
+      expect(result.updatedAt).toBe('2025-01-02T00:00:00Z');
+    });
+
+    it('throws for invalid repo format', async () => {
+      const client = new GitHubClient();
+      await expect(client.updatePrReviewComment('invalid', 1, 'x')).rejects.toThrow('Invalid repo format');
+      expect(http.patch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deletePrReviewComment', () => {
+    it('calls DELETE /repos/{repo}/pulls/comments/{id} and returns void', async () => {
+      http.delete.mockResolvedValue({ status: 204 });
+
+      const client = new GitHubClient();
+      await client.deletePrReviewComment('Org/Repo', 1);
+
+      expect(http.delete).toHaveBeenCalledWith('/repos/Org/Repo/pulls/comments/1');
+    });
+
+    it('throws for invalid repo format', async () => {
+      const client = new GitHubClient();
+      await expect(client.deletePrReviewComment('invalid', 1)).rejects.toThrow('Invalid repo format');
+      expect(http.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('submitPrReview', () => {
+    it('posts to /repos/{repo}/pulls/{number}/reviews and returns submitted review', async () => {
+      http.post.mockResolvedValue({
+        data: {
+          id: 100,
+          state: 'APPROVED',
+          body: 'Looks good!',
+          commit_id: 'abc123',
+          html_url: 'https://github.com/Org/Repo/pull/42#pullrequestreview-100',
+        },
+      });
+
+      const client = new GitHubClient();
+      const result = await client.submitPrReview('Org/Repo', 42, {
+        event: 'APPROVE',
         body: 'Looks good!',
-        commit_id: 'abc123',
-        html_url: 'https://github.com/Org/Repo/pull/42#pullrequestreview-100',
-      },
+      });
+
+      expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/reviews', {
+        event: 'APPROVE',
+        body: 'Looks good!',
+      });
+      expect(result.id).toBe(100);
+      expect(result.state).toBe('APPROVED');
+      expect(result.body).toBe('Looks good!');
+      expect(result.commitId).toBe('abc123');
     });
 
-    const client = new GitHubClient();
-    const result = await client.submitPrReview('Org/Repo', 42, {
-      event: 'APPROVE',
-      body: 'Looks good!',
+    it('includes comments array when provided', async () => {
+      http.post.mockResolvedValue({
+        data: {
+          id: 101,
+          state: 'COMMENT',
+          body: 'Review with comments',
+          commit_id: 'def456',
+          html_url: '',
+        },
+      });
+
+      const client = new GitHubClient();
+      await client.submitPrReview('Org/Repo', 42, {
+        event: 'COMMENT',
+        body: 'Review with comments',
+        comments: [
+          { path: 'src/a.ts', body: 'Fix this', line: 10, commitId: 'def456' },
+          { path: 'src/b.ts', body: 'And this', line: 20, commitId: 'def456', startLine: 18, side: 'LEFT' },
+        ],
+      });
+
+      expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/reviews', {
+        event: 'COMMENT',
+        body: 'Review with comments',
+        comments: [
+          { path: 'src/a.ts', body: 'Fix this', line: 10, commit_id: 'def456' },
+          { path: 'src/b.ts', body: 'And this', line: 20, commit_id: 'def456', start_line: 18, side: 'LEFT' },
+        ],
+      });
     });
 
-    expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/reviews', {
-      event: 'APPROVE',
-      body: 'Looks good!',
+    it('includes commitId when provided', async () => {
+      http.post.mockResolvedValue({
+        data: { id: 102, state: 'APPROVED', body: null, commit_id: 'fixed123', html_url: '' },
+      });
+
+      const client = new GitHubClient();
+      await client.submitPrReview('Org/Repo', 42, {
+        event: 'APPROVE',
+        commitId: 'fixed123',
+      });
+
+      expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/reviews', {
+        event: 'APPROVE',
+        commit_id: 'fixed123',
+      });
     });
-    expect(result.id).toBe(100);
-    expect(result.state).toBe('APPROVED');
-    expect(result.body).toBe('Looks good!');
-    expect(result.commitId).toBe('abc123');
+
+    it('sends minimal valid body (event only)', async () => {
+      http.post.mockResolvedValue({
+        data: { id: 103, state: 'COMMENT', body: null, commit_id: '', html_url: '' },
+      });
+
+      const client = new GitHubClient();
+      await client.submitPrReview('Org/Repo', 42, { event: 'COMMENT' });
+
+      expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/reviews', {
+        event: 'COMMENT',
+      });
+    });
+
+    it('throws for invalid repo format', async () => {
+      const client = new GitHubClient();
+      await expect(client.submitPrReview('invalid', 1, { event: 'COMMENT' })).rejects.toThrow('Invalid repo format');
+      expect(http.post).not.toHaveBeenCalled();
+    });
   });
 
-  it('includes comments array when provided', async () => {
-    http.post.mockResolvedValue({
-      data: {
-        id: 101, state: 'COMMENT', body: 'Review with comments', commit_id: 'def456',
-        html_url: '',
-      },
-    });
-
-    const client = new GitHubClient();
-    await client.submitPrReview('Org/Repo', 42, {
-      event: 'COMMENT',
-      body: 'Review with comments',
-      comments: [
-        { path: 'src/a.ts', body: 'Fix this', line: 10, commitId: 'def456' },
-        { path: 'src/b.ts', body: 'And this', line: 20, commitId: 'def456', startLine: 18, side: 'LEFT' },
-      ],
-    });
-
-    expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/reviews', {
-      event: 'COMMENT',
-      body: 'Review with comments',
-      comments: [
-        { path: 'src/a.ts', body: 'Fix this', line: 10, commit_id: 'def456' },
-        { path: 'src/b.ts', body: 'And this', line: 20, commit_id: 'def456', start_line: 18, side: 'LEFT' },
-      ],
-    });
-  });
-
-  it('includes commitId when provided', async () => {
-    http.post.mockResolvedValue({
-      data: { id: 102, state: 'APPROVED', body: null, commit_id: 'fixed123', html_url: '' },
-    });
-
-    const client = new GitHubClient();
-    await client.submitPrReview('Org/Repo', 42, {
-      event: 'APPROVE',
-      commitId: 'fixed123',
-    });
-
-    expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/reviews', {
-      event: 'APPROVE',
-      commit_id: 'fixed123',
-    });
-  });
-
-  it('sends minimal valid body (event only)', async () => {
-    http.post.mockResolvedValue({
-      data: { id: 103, state: 'COMMENT', body: null, commit_id: '', html_url: '' },
-    });
-
-    const client = new GitHubClient();
-    await client.submitPrReview('Org/Repo', 42, { event: 'COMMENT' });
-
-    expect(http.post).toHaveBeenCalledWith('/repos/Org/Repo/pulls/42/reviews', {
-      event: 'COMMENT',
-    });
-  });
-
-  it('throws for invalid repo format', async () => {
-    const client = new GitHubClient();
-    await expect(client.submitPrReview('invalid', 1, { event: 'COMMENT' })).rejects.toThrow('Invalid repo format');
-    expect(http.post).not.toHaveBeenCalled();
-  });
-});
-
-describe('getReviewStatus regression', () => {
+  describe('getReviewStatus regression', () => {
     it('returns APPROVED when a review is approved', async () => {
       http.get.mockResolvedValueOnce({ data: [{ state: 'APPROVED' }] });
 
@@ -2607,10 +2924,7 @@ describe('getReviewStatus regression', () => {
 
     it('returns APPROVED despite CHANGES_REQUESTED (APPROVED beats all)', async () => {
       http.get.mockResolvedValueOnce({
-        data: [
-          { state: 'CHANGES_REQUESTED' },
-          { state: 'APPROVED' },
-        ],
+        data: [{ state: 'CHANGES_REQUESTED' }, { state: 'APPROVED' }],
       });
 
       const client = new GitHubClient();
@@ -2620,10 +2934,7 @@ describe('getReviewStatus regression', () => {
 
     it('returns CHANGES_REQUESTED over COMMENTED', async () => {
       http.get.mockResolvedValueOnce({
-        data: [
-          { state: 'COMMENTED' },
-          { state: 'CHANGES_REQUESTED' },
-        ],
+        data: [{ state: 'COMMENTED' }, { state: 'CHANGES_REQUESTED' }],
       });
 
       const client = new GitHubClient();
@@ -2637,16 +2948,31 @@ describe('getReviewStatus regression', () => {
       // Mock the REST call for node_id resolution
       http.get.mockResolvedValueOnce({ data: { node_id: 'PR_node1' } });
       // Mock the GraphQL POST
-      http.post.mockResolvedValueOnce({ data: { data: { convertPullRequestToDraft: { pullRequest: { isDraft: true } } } } });
+      http.post.mockResolvedValueOnce({
+        data: { data: { convertPullRequestToDraft: { pullRequest: { isDraft: true } } } },
+      });
       // Mock the follow-up getPullRequest call
-      http.get.mockResolvedValueOnce({ data: {
-        number: 42, title: 'PR', body: null, state: 'open',
-        html_url: '', user: { login: 'u' },
-        created_at: '', updated_at: '', closed_at: null, merged_at: null,
-        mergeable: null, merged_by: null,
-        base: { ref: 'main' }, head: { ref: 'f', sha: 's' },
-        changed_files: 1, additions: 1, deletions: 0,
-      } });
+      http.get.mockResolvedValueOnce({
+        data: {
+          number: 42,
+          title: 'PR',
+          body: null,
+          state: 'open',
+          html_url: '',
+          user: { login: 'u' },
+          created_at: '',
+          updated_at: '',
+          closed_at: null,
+          merged_at: null,
+          mergeable: null,
+          merged_by: null,
+          base: { ref: 'main' },
+          head: { ref: 'f', sha: 's' },
+          changed_files: 1,
+          additions: 1,
+          deletions: 0,
+        },
+      });
 
       const client = new GitHubClient();
       const result = await client.setPullRequestDraft('Org/Repo', 42, true);
@@ -2685,7 +3011,9 @@ describe('getReviewStatus regression', () => {
 
   describe('mergePr', () => {
     it('sends PUT to the merge endpoint with default method', async () => {
-      http.put.mockResolvedValueOnce({ data: { merged: true, message: 'Pull Request successfully merged', sha: 'abc' } });
+      http.put.mockResolvedValueOnce({
+        data: { merged: true, message: 'Pull Request successfully merged', sha: 'abc' },
+      });
 
       const client = new GitHubClient();
       const result = await client.mergePr('Org/Repo', 42);
@@ -2791,13 +3119,26 @@ describe('getReviewStatus regression', () => {
 
   describe('getCopilotUnresolvedPrs', () => {
     const threadPage = (nodes: unknown[], endCursor: string | null = null, hasNextPage = false) => ({
-      data: { data: { repository: { pullRequest: { reviewThreads: {
-        nodes, pageInfo: { endCursor, hasNextPage },
-      } } } } },
+      data: {
+        data: {
+          repository: {
+            pullRequest: {
+              reviewThreads: {
+                nodes,
+                pageInfo: { endCursor, hasNextPage },
+              },
+            },
+          },
+        },
+      },
     });
     const copilotThread = {
       isResolved: false,
-      comments: { nodes: [{ body: 'Check the return value.', author: { __typename: 'Bot', login: 'copilot-pull-request-reviewer' } }] },
+      comments: {
+        nodes: [
+          { body: 'Check the return value.', author: { __typename: 'Bot', login: 'copilot-pull-request-reviewer' } },
+        ],
+      },
     };
     const candidatePage = (nodes: unknown[], endCursor: string | null = null, hasNextPage = false) => ({
       data: { data: { repository: { pullRequests: { nodes, pageInfo: { endCursor, hasNextPage } } } } },
@@ -2805,16 +3146,58 @@ describe('getReviewStatus regression', () => {
 
     it('collects full unresolved originating bodies across all pages after an earlier match', async () => {
       http.post
-        .mockResolvedValueOnce(threadPage([
-          { isResolved: false, comments: { nodes: [{ body: 'First concern.\n\n```ts\nreturn value;\n```', author: { __typename: 'Bot', login: 'Copilot' } }] } },
-          { isResolved: true, comments: { nodes: [{ body: 'Resolved concern must not appear.', author: { __typename: 'Bot', login: 'Copilot' } }] } },
-        ], 'threads-1', true))
-        .mockResolvedValueOnce(threadPage([
-          { isResolved: false, isOutdated: true, comments: { nodes: [{ body: 'Later unresolved concern.', author: { __typename: 'Bot', login: 'Copilot' } }] } },
-          { isResolved: true, comments: { nodes: [{ body: 'Another resolved concern.', author: { __typename: 'Bot', login: 'Copilot' } }] } },
-        ]));
+        .mockResolvedValueOnce(
+          threadPage(
+            [
+              {
+                isResolved: false,
+                comments: {
+                  nodes: [
+                    {
+                      body: 'First concern.\n\n```ts\nreturn value;\n```',
+                      author: { __typename: 'Bot', login: 'Copilot' },
+                    },
+                  ],
+                },
+              },
+              {
+                isResolved: true,
+                comments: {
+                  nodes: [
+                    { body: 'Resolved concern must not appear.', author: { __typename: 'Bot', login: 'Copilot' } },
+                  ],
+                },
+              },
+            ],
+            'threads-1',
+            true,
+          ),
+        )
+        .mockResolvedValueOnce(
+          threadPage([
+            {
+              isResolved: false,
+              isOutdated: true,
+              comments: {
+                nodes: [{ body: 'Later unresolved concern.', author: { __typename: 'Bot', login: 'Copilot' } }],
+              },
+            },
+            {
+              isResolved: true,
+              comments: {
+                nodes: [{ body: 'Another resolved concern.', author: { __typename: 'Bot', login: 'Copilot' } }],
+              },
+            },
+          ]),
+        );
       expect(await new GitHubClient().getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [42] })).toEqual({
-        items: [{ repo: 'Org/Repo', prNumber: 42, comments: ['First concern.\n\n```ts\nreturn value;\n```', 'Later unresolved concern.'] }],
+        items: [
+          {
+            repo: 'Org/Repo',
+            prNumber: 42,
+            comments: ['First concern.\n\n```ts\nreturn value;\n```', 'Later unresolved concern.'],
+          },
+        ],
         hasMore: false,
       });
       expect(http.post).toHaveBeenCalledTimes(2);
@@ -2822,12 +3205,17 @@ describe('getReviewStatus regression', () => {
     });
 
     it('returns an empty originating body as a valid unresolved comment', async () => {
-      http.post.mockResolvedValueOnce(threadPage([{
-        isResolved: false,
-        comments: { nodes: [{ body: '', author: { __typename: 'Bot', login: 'Copilot' } }] },
-      }]));
+      http.post.mockResolvedValueOnce(
+        threadPage([
+          {
+            isResolved: false,
+            comments: { nodes: [{ body: '', author: { __typename: 'Bot', login: 'Copilot' } }] },
+          },
+        ]),
+      );
       expect(await new GitHubClient().getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [42] })).toEqual({
-        items: [{ repo: 'Org/Repo', prNumber: 42, comments: [''] }], hasMore: false,
+        items: [{ repo: 'Org/Repo', prNumber: 42, comments: [''] }],
+        hasMore: false,
       });
     });
 
@@ -2852,13 +3240,20 @@ describe('getReviewStatus regression', () => {
               repository: {
                 pullRequest: {
                   reviewThreads: {
-                    nodes: [{
-                      isResolved: false,
-                      isOutdated: false,
-                      comments: {
-                        nodes: [{ body: 'Check the return value.', author: { __typename: 'Bot', login: 'copilot-pull-request-reviewer' } }],
+                    nodes: [
+                      {
+                        isResolved: false,
+                        isOutdated: false,
+                        comments: {
+                          nodes: [
+                            {
+                              body: 'Check the return value.',
+                              author: { __typename: 'Bot', login: 'copilot-pull-request-reviewer' },
+                            },
+                          ],
+                        },
                       },
-                    }],
+                    ],
                     pageInfo: { endCursor: null, hasNextPage: false },
                   },
                 },
@@ -2876,17 +3271,18 @@ describe('getReviewStatus regression', () => {
     });
 
     it('deduplicates explicit numbers and inspects them without viewer, author or state discovery', async () => {
-      http.post
-        .mockResolvedValueOnce(threadPage([copilotThread]))
-        .mockResolvedValueOnce(threadPage([copilotThread]));
+      http.post.mockResolvedValueOnce(threadPage([copilotThread])).mockResolvedValueOnce(threadPage([copilotThread]));
       const result = await new GitHubClient().getCopilotUnresolvedPrs({
-        repo: 'Org/Repo', prNumbers: [42, 7, 42], state: 'closed',
+        repo: 'Org/Repo',
+        prNumbers: [42, 7, 42],
+        state: 'closed',
       });
       expect(result).toEqual({
         items: [
           { repo: 'Org/Repo', prNumber: 42, comments: ['Check the return value.'] },
           { repo: 'Org/Repo', prNumber: 7, comments: ['Check the return value.'] },
-        ], hasMore: false,
+        ],
+        hasMore: false,
       });
       expect(http.post).toHaveBeenCalledTimes(2);
       expect(http.post.mock.calls.map((call) => call[1].variables.prNumber)).toEqual([42, 7]);
@@ -2894,16 +3290,24 @@ describe('getReviewStatus regression', () => {
     });
 
     it.each([
-      [undefined, ['OPEN']], ['closed', ['CLOSED', 'MERGED']], ['all', null],
+      [undefined, ['OPEN']],
+      ['closed', ['CLOSED', 'MERGED']],
+      ['all', null],
     ] as const)('discovers all authors with [] and state %s in one bounded repository page', async (state, states) => {
       http.post
-        .mockResolvedValueOnce(candidatePage([
-          { number: 11, author: { login: 'bob' } }, { number: 12, author: null },
-        ]))
+        .mockResolvedValueOnce(
+          candidatePage([
+            { number: 11, author: { login: 'bob' } },
+            { number: 12, author: null },
+          ]),
+        )
         .mockResolvedValueOnce(threadPage([copilotThread]))
         .mockResolvedValueOnce(threadPage([]));
       const result = await new GitHubClient().getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [], state });
-      expect(result).toEqual({ items: [{ repo: 'Org/Repo', prNumber: 11, comments: ['Check the return value.'] }], hasMore: false });
+      expect(result).toEqual({
+        items: [{ repo: 'Org/Repo', prNumber: 11, comments: ['Check the return value.'] }],
+        hasMore: false,
+      });
       expect(http.post).toHaveBeenNthCalledWith(1, '/graphql', {
         query: expect.stringContaining('states: $states'),
         variables: { owner: 'Org', name: 'Repo', limit: 20, states, cursor: null },
@@ -2917,7 +3321,10 @@ describe('getReviewStatus regression', () => {
         .mockResolvedValueOnce(threadPage([{ ...copilotThread, isOutdated: true }], 'threads-2', true))
         .mockResolvedValueOnce(threadPage([]));
       const result = await new GitHubClient().getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [42] });
-      expect(result).toEqual({ items: [{ repo: 'Org/Repo', prNumber: 42, comments: ['Check the return value.'] }], hasMore: false });
+      expect(result).toEqual({
+        items: [{ repo: 'Org/Repo', prNumber: 42, comments: ['Check the return value.'] }],
+        hasMore: false,
+      });
       expect(http.post).toHaveBeenCalledTimes(3);
       expect(http.post).toHaveBeenNthCalledWith(2, '/graphql', {
         query: expect.stringContaining('reviewThreads(first: 100, after: $cursor)'),
@@ -2937,22 +3344,39 @@ describe('getReviewStatus regression', () => {
       ['human lookalike', { __typename: 'User', login: 'copilot-pull-request-reviewer' }, false, false],
       ['human origin with Copilot reply', { __typename: 'User', login: 'alice' }, false, false],
     ])('classifies %s by the first comment only', async (_label, author, isResolved, matches) => {
-      http.post.mockResolvedValueOnce(threadPage([{
-        isResolved, comments: { nodes: [
-          { body: 'Originating concern.', author },
-          { body: 'Reply must not appear.', author: { __typename: 'Bot', login: 'Copilot' } },
-        ] },
-      }]));
+      http.post.mockResolvedValueOnce(
+        threadPage([
+          {
+            isResolved,
+            comments: {
+              nodes: [
+                { body: 'Originating concern.', author },
+                { body: 'Reply must not appear.', author: { __typename: 'Bot', login: 'Copilot' } },
+              ],
+            },
+          },
+        ]),
+      );
       const result = await new GitHubClient().getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [42] });
-      expect(result).toEqual({ items: matches ? [{ repo: 'Org/Repo', prNumber: 42, comments: ['Originating concern.'] }] : [], hasMore: false });
+      expect(result).toEqual({
+        items: matches ? [{ repo: 'Org/Repo', prNumber: 42, comments: ['Originating concern.'] }] : [],
+        hasMore: false,
+      });
     });
 
     it('continues sparse viewer-filtered candidate pages without skipping or fetching hidden pages', async () => {
       http.post
         .mockResolvedValueOnce({ data: { data: { viewer: { login: 'alice' } } } })
-        .mockResolvedValueOnce(candidatePage([
-          { number: 1, author: { login: 'bob' } }, { number: 2, author: null },
-        ], 'prs-2', true))
+        .mockResolvedValueOnce(
+          candidatePage(
+            [
+              { number: 1, author: { login: 'bob' } },
+              { number: 2, author: null },
+            ],
+            'prs-2',
+            true,
+          ),
+        )
         .mockResolvedValueOnce({ data: { data: { viewer: { login: 'alice' } } } })
         .mockResolvedValueOnce(candidatePage([{ number: 3, author: { login: 'alice' } }]))
         .mockResolvedValueOnce(threadPage([copilotThread]));
@@ -2961,7 +3385,10 @@ describe('getReviewStatus regression', () => {
       expect(first).toEqual({ items: [], hasMore: true, nextPageToken: expect.any(String) });
       expect(http.post).toHaveBeenCalledTimes(2);
       const second = await client.getCopilotUnresolvedPrs({ repo: 'Org/Repo', limit: 2, cursor: first.nextPageToken });
-      expect(second).toEqual({ items: [{ repo: 'Org/Repo', prNumber: 3, comments: ['Check the return value.'] }], hasMore: false });
+      expect(second).toEqual({
+        items: [{ repo: 'Org/Repo', prNumber: 3, comments: ['Check the return value.'] }],
+        hasMore: false,
+      });
       expect(http.post).toHaveBeenNthCalledWith(4, '/graphql', {
         query: expect.stringContaining('after: $cursor'),
         variables: { owner: 'Org', name: 'Repo', limit: 2, states: ['OPEN'], cursor: 'prs-2' },
@@ -2976,78 +3403,120 @@ describe('getReviewStatus regression', () => {
         .mockResolvedValueOnce(threadPage([copilotThread]));
       const client = new GitHubClient();
       const first = await client.getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [7, 7, 42, 9], limit: 2 });
-      expect(first).toEqual({ items: [{ repo: 'Org/Repo', prNumber: 42, comments: ['Check the return value.'] }], hasMore: true, nextPageToken: expect.any(String) });
+      expect(first).toEqual({
+        items: [{ repo: 'Org/Repo', prNumber: 42, comments: ['Check the return value.'] }],
+        hasMore: true,
+        nextPageToken: expect.any(String),
+      });
       expect(http.post).toHaveBeenCalledTimes(2);
       const second = await client.getCopilotUnresolvedPrs({
-        repo: 'Org/Repo', prNumbers: [7, 42, 9], limit: 2, state: 'all', cursor: first.nextPageToken,
+        repo: 'Org/Repo',
+        prNumbers: [7, 42, 9],
+        limit: 2,
+        state: 'all',
+        cursor: first.nextPageToken,
       });
-      expect(second).toEqual({ items: [{ repo: 'Org/Repo', prNumber: 9, comments: ['Check the return value.'] }], hasMore: false });
+      expect(second).toEqual({
+        items: [{ repo: 'Org/Repo', prNumber: 9, comments: ['Check the return value.'] }],
+        hasMore: false,
+      });
       expect(http.post.mock.calls.map((call) => call[1].variables.prNumber)).toEqual([7, 42, 9]);
     });
 
     it.each([
-      { repo: 'bad' }, { repo: '../Repo' },
+      { repo: 'bad' },
+      { repo: '../Repo' },
       ...[0, -1, 1.5, NaN, Infinity, 2147483648, '42', null].map((value) => ({ prNumbers: [value] })),
-      { prNumbers: '42' }, { prNumbers: null },
+      { prNumbers: '42' },
+      { prNumbers: null },
       ...[0, -1, 1.5, 101, NaN, Infinity, '20', null].map((limit) => ({ limit })),
       { state: 'merged' },
     ])('rejects invalid selection options before any API call: %j', async (overrides) => {
-      await expect(new GitHubClient().getCopilotUnresolvedPrs({
-        repo: 'Org/Repo', prNumbers: [42], ...overrides,
-      } as any)).rejects.toThrow(/Invalid/);
+      await expect(
+        new GitHubClient().getCopilotUnresolvedPrs({
+          repo: 'Org/Repo',
+          prNumbers: [42],
+          ...overrides,
+        } as any),
+      ).rejects.toThrow(/Invalid/);
       expect(http.post).not.toHaveBeenCalled();
       expect(http.get).not.toHaveBeenCalled();
     });
 
     it.each<Partial<CopilotUnresolvedPrsOptions>>([
-      { repo: 'Other/Repo' }, { state: 'closed' }, { prNumbers: undefined }, { prNumbers: [1, 2] }, { limit: 3 },
+      { repo: 'Other/Repo' },
+      { state: 'closed' },
+      { prNumbers: undefined },
+      { prNumbers: [1, 2] },
+      { limit: 3 },
     ])('binds discovery cursors to their selection scope: %j', async (changes) => {
       http.post.mockResolvedValueOnce(candidatePage([], 'prs-2', true));
       const client = new GitHubClient();
       const first = await client.getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [], limit: 2 });
       http.post.mockClear();
-      await expect(client.getCopilotUnresolvedPrs({
-        repo: 'Org/Repo', prNumbers: [], limit: 2, ...changes, cursor: first.nextPageToken,
-      })).rejects.toThrow('Invalid cursor');
+      await expect(
+        client.getCopilotUnresolvedPrs({
+          repo: 'Org/Repo',
+          prNumbers: [],
+          limit: 2,
+          ...changes,
+          cursor: first.nextPageToken,
+        }),
+      ).rejects.toThrow('Invalid cursor');
       expect(http.post).not.toHaveBeenCalled();
     });
 
     it.each(['', 'not-base64!', 'e30', 'bnVsbA', 'W10', 'eyJwb3NpdGlvbiI6MH0', 12, null])(
-      'rejects malformed cursor %j before API calls', async (cursor) => {
-        await expect(new GitHubClient().getCopilotUnresolvedPrs({
-          repo: 'Org/Repo', prNumbers: [42], cursor,
-        } as any)).rejects.toThrow('Invalid cursor');
+      'rejects malformed cursor %j before API calls',
+      async (cursor) => {
+        await expect(
+          new GitHubClient().getCopilotUnresolvedPrs({
+            repo: 'Org/Repo',
+            prNumbers: [42],
+            cursor,
+          } as any),
+        ).rejects.toThrow('Invalid cursor');
         expect(http.post).not.toHaveBeenCalled();
       },
     );
 
     it.each([undefined, null, -1, 0, 0.5, 3, 100000000000000000000, '1', {}, []].map((position) => ({ position })))(
-      'rejects invalid explicit cursor positions %j even with a matching scope', async ({ position }) => {
+      'rejects invalid explicit cursor positions %j even with a matching scope',
+      async ({ position }) => {
         http.post.mockResolvedValueOnce(threadPage([]));
         const client = new GitHubClient();
         const first = await client.getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [1, 2, 3], limit: 1 });
         const payload = JSON.parse(Buffer.from(first.nextPageToken!, 'base64url').toString());
         payload.position = position;
         http.post.mockClear();
-        await expect(client.getCopilotUnresolvedPrs({
-          repo: 'Org/Repo', prNumbers: [1, 2, 3], limit: 1,
-          cursor: Buffer.from(JSON.stringify(payload)).toString('base64url'),
-        })).rejects.toThrow('Invalid cursor');
+        await expect(
+          client.getCopilotUnresolvedPrs({
+            repo: 'Org/Repo',
+            prNumbers: [1, 2, 3],
+            limit: 1,
+            cursor: Buffer.from(JSON.stringify(payload)).toString('base64url'),
+          }),
+        ).rejects.toThrow('Invalid cursor');
         expect(http.post).not.toHaveBeenCalled();
       },
     );
 
     it.each([undefined, null, '', 1, {}, []].map((position) => ({ position })))(
-      'rejects malformed repository continuation position %j before API calls', async ({ position }) => {
+      'rejects malformed repository continuation position %j before API calls',
+      async ({ position }) => {
         http.post.mockResolvedValueOnce(candidatePage([], 'prs-1', true));
         const client = new GitHubClient();
         const first = await client.getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [] });
         const payload = JSON.parse(Buffer.from(first.nextPageToken!, 'base64url').toString());
         payload.position = position;
         http.post.mockClear();
-        await expect(client.getCopilotUnresolvedPrs({
-          repo: 'Org/Repo', prNumbers: [], cursor: Buffer.from(JSON.stringify(payload)).toString('base64url'),
-        })).rejects.toThrow('Invalid cursor');
+        await expect(
+          client.getCopilotUnresolvedPrs({
+            repo: 'Org/Repo',
+            prNumbers: [],
+            cursor: Buffer.from(JSON.stringify(payload)).toString('base64url'),
+          }),
+        ).rejects.toThrow('Invalid cursor');
         expect(http.post).not.toHaveBeenCalled();
       },
     );
@@ -3059,8 +3528,9 @@ describe('getReviewStatus regression', () => {
         .mockResolvedValueOnce({ data: { data: { viewer: { login: 'bob' } } } });
       const client = new GitHubClient();
       const first = await client.getCopilotUnresolvedPrs({ repo: 'Org/Repo' });
-      await expect(client.getCopilotUnresolvedPrs({ repo: 'Org/Repo', cursor: first.nextPageToken }))
-        .rejects.toThrow('Invalid cursor');
+      await expect(client.getCopilotUnresolvedPrs({ repo: 'Org/Repo', cursor: first.nextPageToken })).rejects.toThrow(
+        'Invalid cursor',
+      );
       expect(http.post).toHaveBeenCalledTimes(3);
     });
 
@@ -3071,7 +3541,9 @@ describe('getReviewStatus regression', () => {
         .mockResolvedValueOnce({ data: { data: { repository: { pullRequest: null } } } })
         .mockResolvedValueOnce(threadPage([copilotThread]));
       const result = await new GitHubClient().getCopilotUnresolvedPrs({
-        repo: 'Org/Repo', prNumbers: [1, 2, 3, 4, 5], limit: 4,
+        repo: 'Org/Repo',
+        prNumbers: [1, 2, 3, 4, 5],
+        limit: 4,
       });
       expect(result).toEqual({
         items: [
@@ -3082,22 +3554,27 @@ describe('getReviewStatus regression', () => {
           { repo: 'Org/Repo', prNumber: 2, error: 'Unable to inspect review threads.' },
           { repo: 'Org/Repo', prNumber: 3, error: 'Unable to inspect review threads.' },
         ],
-        hasMore: true, nextPageToken: expect.any(String),
+        hasMore: true,
+        nextPageToken: expect.any(String),
       });
       expect(http.post).toHaveBeenCalledTimes(4);
     });
 
-    it.each([null, 'same-cursor'])('reports incomplete thread pagination instead of a false negative (%j)', async (endCursor) => {
-      http.post
-        .mockResolvedValueOnce(threadPage([], 'same-cursor', true))
-        .mockResolvedValueOnce(threadPage([], endCursor, true));
-      const result = await new GitHubClient().getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [42] });
-      expect(result).toEqual({
-        items: [], hasMore: false,
-        errors: [{ repo: 'Org/Repo', prNumber: 42, error: 'Unable to inspect review threads.' }],
-      });
-      expect(http.post).toHaveBeenCalledTimes(2);
-    });
+    it.each([null, 'same-cursor'])(
+      'reports incomplete thread pagination instead of a false negative (%j)',
+      async (endCursor) => {
+        http.post
+          .mockResolvedValueOnce(threadPage([], 'same-cursor', true))
+          .mockResolvedValueOnce(threadPage([], endCursor, true));
+        const result = await new GitHubClient().getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [42] });
+        expect(result).toEqual({
+          items: [],
+          hasMore: false,
+          errors: [{ repo: 'Org/Repo', prNumber: 42, error: 'Unable to inspect review threads.' }],
+        });
+        expect(http.post).toHaveBeenCalledTimes(2);
+      },
+    );
 
     it.each([
       { data: { data: { viewer: null } } },
@@ -3116,8 +3593,7 @@ describe('getReviewStatus regression', () => {
       { data: { errors: [{ message: 'Repository access denied' }] } },
     ])('fails the call for inaccessible or incomplete repository discovery', async (response) => {
       http.post.mockResolvedValueOnce(response);
-      await expect(new GitHubClient().getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [] }))
-        .rejects.toThrow();
+      await expect(new GitHubClient().getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [] })).rejects.toThrow();
       expect(http.post).toHaveBeenCalledTimes(1);
     });
 
@@ -3130,9 +3606,12 @@ describe('getReviewStatus regression', () => {
       const payload = JSON.parse(Buffer.from(first.nextPageToken!, 'base64url').toString());
       delete payload.viewer;
       http.post.mockClear();
-      await expect(client.getCopilotUnresolvedPrs({
-        repo: 'Org/Repo', cursor: Buffer.from(JSON.stringify(payload)).toString('base64url'),
-      })).rejects.toThrow('Invalid cursor');
+      await expect(
+        client.getCopilotUnresolvedPrs({
+          repo: 'Org/Repo',
+          cursor: Buffer.from(JSON.stringify(payload)).toString('base64url'),
+        }),
+      ).rejects.toThrow('Invalid cursor');
       expect(http.post).not.toHaveBeenCalled();
     });
 
@@ -3140,27 +3619,33 @@ describe('getReviewStatus regression', () => {
       { data: { errors: [{ message: 'Resource not accessible' }] } },
       { data: { data: { repository: { pullRequest: null } } } },
     ])('discards incomplete comment collection when a later thread page fails', async (failure) => {
-      http.post
-        .mockResolvedValueOnce(threadPage([copilotThread], 'threads-1', true))
-        .mockResolvedValueOnce(failure);
+      http.post.mockResolvedValueOnce(threadPage([copilotThread], 'threads-1', true)).mockResolvedValueOnce(failure);
       expect(await new GitHubClient().getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [42] })).toEqual({
-        items: [], hasMore: false,
+        items: [],
+        hasMore: false,
         errors: [{ repo: 'Org/Repo', prNumber: 42, error: 'Unable to inspect review threads.' }],
       });
       expect(http.post).toHaveBeenCalledTimes(2);
     });
 
     it('rejects sparse explicit number arrays before API access', async () => {
-      await expect(new GitHubClient().getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: new Array(1) }))
-        .rejects.toThrow('Invalid prNumbers');
+      await expect(
+        new GitHubClient().getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: new Array(1) }),
+      ).rejects.toThrow('Invalid prNumbers');
       expect(http.post).not.toHaveBeenCalled();
     });
 
-    it.each([{ limit: undefined, calls: 20 }, { limit: 100, calls: 100 }])(
-      'bounds explicit scans at %j candidates and accepts the maximum GraphQL PR integer', async ({ limit, calls }) => {
+    it.each([
+      { limit: undefined, calls: 20 },
+      { limit: 100, calls: 100 },
+    ])(
+      'bounds explicit scans at %j candidates and accepts the maximum GraphQL PR integer',
+      async ({ limit, calls }) => {
         http.post.mockResolvedValue(threadPage([]));
         const result = await new GitHubClient().getCopilotUnresolvedPrs({
-          repo: 'Org/Repo', prNumbers: [2147483647, ...Array.from({ length: 100 }, (_, index) => index + 1)], limit,
+          repo: 'Org/Repo',
+          prNumbers: [2147483647, ...Array.from({ length: 100 }, (_, index) => index + 1)],
+          limit,
         });
         expect(result).toEqual({ items: [], hasMore: true, nextPageToken: expect.any(String) });
         expect(http.post).toHaveBeenCalledTimes(calls);
@@ -3168,13 +3653,17 @@ describe('getReviewStatus regression', () => {
       },
     );
 
-    it.each([[2, 1, 3], [1, 2, 4]])('rejects a cursor for a changed explicit selection %j', async (...prNumbers) => {
+    it.each([
+      [2, 1, 3],
+      [1, 2, 4],
+    ])('rejects a cursor for a changed explicit selection %j', async (...prNumbers) => {
       http.post.mockResolvedValueOnce(threadPage([]));
       const client = new GitHubClient();
       const first = await client.getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers: [1, 2, 3], limit: 1 });
       http.post.mockClear();
-      await expect(client.getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers, limit: 1, cursor: first.nextPageToken }))
-        .rejects.toThrow('Invalid cursor');
+      await expect(
+        client.getCopilotUnresolvedPrs({ repo: 'Org/Repo', prNumbers, limit: 1, cursor: first.nextPageToken }),
+      ).rejects.toThrow('Invalid cursor');
       expect(http.post).not.toHaveBeenCalled();
     });
   });

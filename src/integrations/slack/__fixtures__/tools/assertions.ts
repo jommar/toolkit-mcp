@@ -36,9 +36,7 @@ export async function expectSlackError(
 }
 
 /** The action must throw a ProtocolError carrying the InvalidParams code. */
-export async function expectInvalidParams(
-  action: Promise<unknown> | (() => unknown),
-): Promise<ProtocolError> {
+export async function expectInvalidParams(action: Promise<unknown> | (() => unknown)): Promise<ProtocolError> {
   const error = await rejectionOf(action);
   expect(error, 'expected a thrown InvalidParams error').toBeInstanceOf(ProtocolError);
   expect((error as ProtocolError).code).toBe(ProtocolErrorCode.InvalidParams);

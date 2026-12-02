@@ -15,8 +15,7 @@ export interface CursorPayload {
 }
 
 export type CursorDecoding =
-  | { ok: true; payload: CursorPayload }
-  | { ok: false; error: { code: 'invalid_cursor'; message: string } };
+  { ok: true; payload: CursorPayload } | { ok: false; error: { code: 'invalid_cursor'; message: string } };
 
 interface CursorRecord extends CursorPayload {
   tool: string;

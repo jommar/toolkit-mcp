@@ -229,7 +229,7 @@ describe('credential store', () => {
   });
 
   describe('the dashboard session file in the parent directory', () => {
-    it('is never mistaken for this module\'s token, rewritten or removed', async () => {
+    it("is never mistaken for this module's token, rewritten or removed", async () => {
       writeDashboardSession(temp);
       const before = fs.readFileSync(temp.dashboardSessionFile, 'utf8');
       const mtimeBefore = fs.statSync(temp.dashboardSessionFile).mtimeMs;

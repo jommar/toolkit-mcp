@@ -11,10 +11,10 @@ Slack's public API only accepts tokens minted for a **registered Slack app**
 "sign in as yourself" public flow. If registering an app is off the table, the
 only way in is the credential the Slack **web client** already holds:
 
-| Credential | Where it lives | Shape |
-| --- | --- | --- |
-| user token | `localStorage.localConfig_v2` → `teams.<id>.token` | `xoxc-…` (~110 chars) |
-| session cookie `d` | cookie on `.slack.com`, `HttpOnly`, ~1 year | `xoxd-…` (~220 chars) |
+| Credential         | Where it lives                                     | Shape                 |
+| ------------------ | -------------------------------------------------- | --------------------- |
+| user token         | `localStorage.localConfig_v2` → `teams.<id>.token` | `xoxc-…` (~110 chars) |
+| session cookie `d` | cookie on `.slack.com`, `HttpOnly`, ~1 year        | `xoxd-…` (~220 chars) |
 
 Send both: `Authorization: Bearer xoxc-…` **and** `Cookie: d=xoxd-…`. Neither
 works alone. The pair carries the full privileges of that browser session —
@@ -23,7 +23,7 @@ treated as a password.
 
 Trade-off, stated plainly: this is an unsupported surface. Slack can rotate the
 token, expire the cookie, or change the localStorage key without notice. Build
-everything around "it can vanish at any time" (see *Failure modes*).
+everything around "it can vanish at any time" (see _Failure modes_).
 
 ## Capturing the credentials
 
@@ -188,12 +188,12 @@ mentions render as raw `@U0661R66QRF`.
 
 ## Failure modes to design for
 
-| Symptom | Cause | Response |
-| --- | --- | --- |
-| `ok: false, error: invalid_auth` / `not_authed` | token rotated or session revoked | treat as "not connected"; re-capture |
-| HTTP 200 but everything empty | wrong/missing `d` cookie | same |
-| `thread_not_found` | thread deleted or ts from a different channel | skip that row, don't fail the list |
-| network error / timeout | Slack unreachable | keep the stored credential, mark "unverified", never block callers |
+| Symptom                                         | Cause                                         | Response                                                           |
+| ----------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
+| `ok: false, error: invalid_auth` / `not_authed` | token rotated or session revoked              | treat as "not connected"; re-capture                               |
+| HTTP 200 but everything empty                   | wrong/missing `d` cookie                      | same                                                               |
+| `thread_not_found`                              | thread deleted or ts from a different channel | skip that row, don't fail the list                                 |
+| network error / timeout                         | Slack unreachable                             | keep the stored credential, mark "unverified", never block callers |
 
 Principle used in `dev-dashboard`: **no Slack failure is an error.** Status
 degrades to `connected: false`, list endpoints return `{ available: false }`, and
@@ -226,13 +226,13 @@ override.
 
 Candidate tools (deliberately read-only at first):
 
-| Tool | Purpose |
-| --- | --- |
-| `slack_whoami` | verify the session, report user/team |
-| `slack_channels` | channel list (+ whether the user is a member) |
-| `slack_threads` | threads started by the user and/or mentioning them in one channel, newest activity first, with a `needsReply` flag |
-| `slack_thread` | full replies of one thread (message text, author, ts) |
-| `slack_search` | `search.messages` wrapper scoped to a channel |
+| Tool             | Purpose                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `slack_whoami`   | verify the session, report user/team                                                                               |
+| `slack_channels` | channel list (+ whether the user is a member)                                                                      |
+| `slack_threads`  | threads started by the user and/or mentioning them in one channel, newest activity first, with a `needsReply` flag |
+| `slack_thread`   | full replies of one thread (message text, author, ts)                                                              |
+| `slack_search`   | `search.messages` wrapper scoped to a channel                                                                      |
 
 Posting (`chat.postMessage` with the same credentials) does work, but it acts as
 the human, cannot be audited as a bot, and is the one call that is hard to undo.

@@ -92,7 +92,8 @@ function spawnServer(): Session {
     stdoutLines,
     stderr: () => stderr,
     exited,
-    notify: (method, params) => send(params === undefined ? { jsonrpc: '2.0', method } : { jsonrpc: '2.0', method, params }),
+    notify: (method, params) =>
+      send(params === undefined ? { jsonrpc: '2.0', method } : { jsonrpc: '2.0', method, params }),
     request: (id, method, params) => {
       const reply = new Promise<JsonRpcMessage>((resolve, reject) => {
         const timer = setTimeout(
@@ -105,7 +106,11 @@ function spawnServer(): Session {
         });
         exited.then(({ code, signal }) => {
           clearTimeout(timer);
-          reject(new Error(`server exited (code ${code}, signal ${signal}) before replying to ${method}; stderr:\n${stderr}`));
+          reject(
+            new Error(
+              `server exited (code ${code}, signal ${signal}) before replying to ${method}; stderr:\n${stderr}`,
+            ),
+          );
         });
       });
       send(params === undefined ? { jsonrpc: '2.0', id, method } : { jsonrpc: '2.0', id, method, params });
@@ -125,10 +130,7 @@ async function initializeLegacy(session: Session, protocolVersion = LEGACY_VERSI
 }
 
 function exitWithin(session: Session, ms: number) {
-  return Promise.race([
-    session.exited,
-    new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), ms)),
-  ]);
+  return Promise.race([session.exited, new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), ms))]);
 }
 
 const healthBody = (reply: JsonRpcMessage) => JSON.parse(reply.result.content[0].text);
@@ -164,7 +166,9 @@ describe('legacy client', () => {
       const resources = await session.request(3, 'resources/list');
       expect(resources.result.resources.map((r: { uri: string }) => r.uri)).toEqual(['skill://toolkit-mcp/SKILL.md']);
       const templates = await session.request(4, 'resources/templates/list');
-      expect(templates.result.resourceTemplates.map((t: { uriTemplate: string }) => t.uriTemplate)).toEqual(['skill://{+path}']);
+      expect(templates.result.resourceTemplates.map((t: { uriTemplate: string }) => t.uriTemplate)).toEqual([
+        'skill://{+path}',
+      ]);
       const read = await session.request(5, 'resources/read', { uri: 'skill://toolkit-mcp/references/slack.md' });
       expect(read.result.contents[0].text).toContain('slack_prepare_write');
     },
@@ -212,7 +216,10 @@ describe('modern client', () => {
       expect(list.result.skills.map((s: { uri: string }) => s.uri)).toEqual(['skill://toolkit-mcp/SKILL.md']);
       expect(list.result.skills[0].frontmatter.name).toBe('toolkit-mcp');
 
-      const read = await session.request(3, 'resources/read', { uri: 'skill://toolkit-mcp/references/jira.md', _meta: meta });
+      const read = await session.request(3, 'resources/read', {
+        uri: 'skill://toolkit-mcp/references/jira.md',
+        _meta: meta,
+      });
       expect(read.error).toBeUndefined();
       expect(read.result.contents[0].text).toContain('jira_get_issues');
     },
@@ -234,7 +241,11 @@ describe('health', () => {
       const ok = await session.request(2, 'tools/call', { name: 'mcp_get_health', arguments: {} });
       expect(ok.error).toBeUndefined();
       expect(healthBody(ok).node).toMatch(/^v\d+\.\d+\.\d+$/);
-      expect(healthBody(ok)).toEqual({ serverVersion: PKG.version, node: SPAWNED_NODE_VERSION, integrations: ALL_INACTIVE });
+      expect(healthBody(ok)).toEqual({
+        serverVersion: PKG.version,
+        node: SPAWNED_NODE_VERSION,
+        integrations: ALL_INACTIVE,
+      });
 
       const refused = await session.request(3, 'tools/call', { name: 'mcp_get_health', arguments: { a: 1 } });
       expect(refused.error).toBeUndefined();
@@ -251,7 +262,11 @@ describe('health', () => {
       const ok = await session.request(1, 'tools/call', { name: 'mcp_get_health', arguments: {}, _meta: MODERN_META });
       expect(ok.error).toBeUndefined();
       expect(healthBody(ok).node).toMatch(/^v\d+\.\d+\.\d+$/);
-      expect(healthBody(ok)).toEqual({ serverVersion: PKG.version, node: SPAWNED_NODE_VERSION, integrations: ALL_INACTIVE });
+      expect(healthBody(ok)).toEqual({
+        serverVersion: PKG.version,
+        node: SPAWNED_NODE_VERSION,
+        integrations: ALL_INACTIVE,
+      });
 
       const refused = await session.request(2, 'tools/call', {
         name: 'mcp_get_health',

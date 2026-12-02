@@ -65,7 +65,7 @@ import {
 } from './module.js';
 
 /** One page of a list endpoint, as the client now returns it. */
-const page = <T,>(items: T[], hasMore = false) => ({ items, hasMore });
+const page = <T>(items: T[], hasMore = false) => ({ items, hasMore });
 
 function makeMockGitHub() {
   return {
@@ -109,108 +109,191 @@ function makeMockGitHub() {
 type MockGitHub = ReturnType<typeof makeMockGitHub>;
 
 describe('githubGetCopilotUnresolvedPrsHandler', () => {
-  it.each([
-    { prNumbers: [] },
-    { prNumbers: [42, 7, 42] },
-  ])('forwards selection and continuation unchanged: %j', async ({ prNumbers }) => {
-    const mockGitHub = makeMockGitHub();
-    mockGitHub.getCopilotUnresolvedPrs.mockResolvedValue({
-      items: [], hasMore: true, nextPageToken: 'next_opaque-token',
-    });
-    const args = githubGetCopilotUnresolvedPrsSchema.parse({
-      repo: 'Org/Repo', prNumbers, state: 'all', limit: 2, cursor: 'previous_opaque-token',
-    });
+  it.each([{ prNumbers: [] }, { prNumbers: [42, 7, 42] }])(
+    'forwards selection and continuation unchanged: %j',
+    async ({ prNumbers }) => {
+      const mockGitHub = makeMockGitHub();
+      mockGitHub.getCopilotUnresolvedPrs.mockResolvedValue({
+        items: [],
+        hasMore: true,
+        nextPageToken: 'next_opaque-token',
+      });
+      const args = githubGetCopilotUnresolvedPrsSchema.parse({
+        repo: 'Org/Repo',
+        prNumbers,
+        state: 'all',
+        limit: 2,
+        cursor: 'previous_opaque-token',
+      });
 
-    const result = await githubGetCopilotUnresolvedPrsHandler({ github: mockGitHub as any })(args);
+      const result = await githubGetCopilotUnresolvedPrsHandler({ github: mockGitHub as any })(args);
 
-    expect(mockGitHub.getCopilotUnresolvedPrs).toHaveBeenCalledExactlyOnceWith({
-      repo: 'Org/Repo', prNumbers, state: 'all', limit: 2, cursor: 'previous_opaque-token',
-    });
-    expect(result).toEqual({ content: [{
-      type: 'text', text: '{"items":[],"hasMore":true,"nextPageToken":"next_opaque-token"}',
-    }] });
-  });
+      expect(mockGitHub.getCopilotUnresolvedPrs).toHaveBeenCalledExactlyOnceWith({
+        repo: 'Org/Repo',
+        prNumbers,
+        state: 'all',
+        limit: 2,
+        cursor: 'previous_opaque-token',
+      });
+      expect(result).toEqual({
+        content: [
+          {
+            type: 'text',
+            text: '{"items":[],"hasMore":true,"nextPageToken":"next_opaque-token"}',
+          },
+        ],
+      });
+    },
+  );
 
   it('preserves successful PR comments and compact per-PR errors', async () => {
     const mockGitHub = makeMockGitHub();
     mockGitHub.getCopilotUnresolvedPrs.mockResolvedValue({
-      items: [{ repo: 'Org/Repo', prNumber: 42, comments: ['Handle the empty response.'] }], hasMore: false, nextPageToken: undefined,
+      items: [{ repo: 'Org/Repo', prNumber: 42, comments: ['Handle the empty response.'] }],
+      hasMore: false,
+      nextPageToken: undefined,
       errors: [{ repo: 'Org/Repo', prNumber: 7, error: 'Unable to inspect review threads.' }],
     });
 
-    const result = await githubGetCopilotUnresolvedPrsHandler({ github: mockGitHub as any })(githubGetCopilotUnresolvedPrsSchema.parse({ repo: 'Org/Repo' }));
+    const result = await githubGetCopilotUnresolvedPrsHandler({ github: mockGitHub as any })(
+      githubGetCopilotUnresolvedPrsSchema.parse({ repo: 'Org/Repo' }),
+    );
 
-    expect(result).toEqual({ content: [{
-      type: 'text',
-      text: '{"items":[{"repo":"Org/Repo","prNumber":42,"comments":["Handle the empty response."]}],"hasMore":false,"errors":[{"repo":"Org/Repo","prNumber":7,"error":"Unable to inspect review threads."}]}',
-    }] });
+    expect(result).toEqual({
+      content: [
+        {
+          type: 'text',
+          text: '{"items":[{"repo":"Org/Repo","prNumber":42,"comments":["Handle the empty response."]}],"hasMore":false,"errors":[{"repo":"Org/Repo","prNumber":7,"error":"Unable to inspect review threads."}]}',
+        },
+      ],
+    });
   });
 
   it('propagates call-level discovery and cursor failures', async () => {
     const mockGitHub = makeMockGitHub();
     const handler = githubGetCopilotUnresolvedPrsHandler({ github: mockGitHub as any });
     mockGitHub.getCopilotUnresolvedPrs.mockRejectedValueOnce(new Error('Unable to identify authenticated viewer.'));
-    await expect(handler(githubGetCopilotUnresolvedPrsSchema.parse({ repo: 'Org/Repo' }))).rejects.toThrow('Unable to identify authenticated viewer.');
+    await expect(handler(githubGetCopilotUnresolvedPrsSchema.parse({ repo: 'Org/Repo' }))).rejects.toThrow(
+      'Unable to identify authenticated viewer.',
+    );
     mockGitHub.getCopilotUnresolvedPrs.mockRejectedValueOnce(new Error('Invalid cursor.'));
-    await expect(handler(githubGetCopilotUnresolvedPrsSchema.parse({
-      repo: 'Org/Repo', cursor: 'invalid_scope',
-    }))).rejects.toThrow('Invalid cursor.');
+    await expect(
+      handler(
+        githubGetCopilotUnresolvedPrsSchema.parse({
+          repo: 'Org/Repo',
+          cursor: 'invalid_scope',
+        }),
+      ),
+    ).rejects.toThrow('Invalid cursor.');
   });
 
   it('delegates omitted selection and retains every unresolved Copilot comment body', async () => {
     const mockGitHub = makeMockGitHub();
     mockGitHub.getCopilotUnresolvedPrs.mockResolvedValue({
-      items: [{ repo: 'Org/Repo', prNumber: 42, comments: [
-        'Handle the empty response before reading its first item.',
-        'Use a bounded retry:\n```suggestion\nretry({ attempts: 3 });\n```',
-      ] }], hasMore: false,
+      items: [
+        {
+          repo: 'Org/Repo',
+          prNumber: 42,
+          comments: [
+            'Handle the empty response before reading its first item.',
+            'Use a bounded retry:\n```suggestion\nretry({ attempts: 3 });\n```',
+          ],
+        },
+      ],
+      hasMore: false,
     });
 
-    const result = await githubGetCopilotUnresolvedPrsHandler({ github: mockGitHub as any })(githubGetCopilotUnresolvedPrsSchema.parse({ repo: 'Org/Repo' }));
+    const result = await githubGetCopilotUnresolvedPrsHandler({ github: mockGitHub as any })(
+      githubGetCopilotUnresolvedPrsSchema.parse({ repo: 'Org/Repo' }),
+    );
 
-    expect(mockGitHub.getCopilotUnresolvedPrs).toHaveBeenCalledExactlyOnceWith({ repo: 'Org/Repo', state: 'open', limit: 20 });
-    expect(result).toEqual({ content: [{
-      type: 'text', text: '{"items":[{"repo":"Org/Repo","prNumber":42,"comments":["Handle the empty response before reading its first item.","Use a bounded retry:\\n```suggestion\\nretry({ attempts: 3 });\\n```"]}],"hasMore":false}',
-    }] });
+    expect(mockGitHub.getCopilotUnresolvedPrs).toHaveBeenCalledExactlyOnceWith({
+      repo: 'Org/Repo',
+      state: 'open',
+      limit: 20,
+    });
+    expect(result).toEqual({
+      content: [
+        {
+          type: 'text',
+          text: '{"items":[{"repo":"Org/Repo","prNumber":42,"comments":["Handle the empty response before reading its first item.","Use a bounded retry:\\n```suggestion\\nretry({ attempts: 3 });\\n```"]}],"hasMore":false}',
+        },
+      ],
+    });
   });
 });
 
 describe('githubGetCopilotUnresolvedPrsSchema', () => {
   it('accepts numeric boundaries and service envelope cursors longer than legacy page tokens', () => {
-    const cursor = Buffer.from(JSON.stringify({
-      scope: 'a'.repeat(64), position: 'Y3Vyc29yOnYyOpHOAA==', viewer: 'octocat',
-    })).toString('base64url');
+    const cursor = Buffer.from(
+      JSON.stringify({
+        scope: 'a'.repeat(64),
+        position: 'Y3Vyc29yOnYyOpHOAA==',
+        viewer: 'octocat',
+      }),
+    ).toString('base64url');
     expect(cursor.length).toBeGreaterThan(50);
-    expect(githubGetCopilotUnresolvedPrsSchema.parse({
-      repo: 'Org/Repo', prNumbers: [1, 2147483647], state: 'all', limit: 100, cursor,
-    })).toEqual({ repo: 'Org/Repo', prNumbers: [1, 2147483647], state: 'all', limit: 100, cursor });
+    expect(
+      githubGetCopilotUnresolvedPrsSchema.parse({
+        repo: 'Org/Repo',
+        prNumbers: [1, 2147483647],
+        state: 'all',
+        limit: 100,
+        cursor,
+      }),
+    ).toEqual({ repo: 'Org/Repo', prNumbers: [1, 2147483647], state: 'all', limit: 100, cursor });
   });
 
   it.each([
-    {}, { repo: 'Repo' }, { repo: 'Org/Repo/Extra' },
-    { repo: 'Org/Repo', prNumbers: [0] }, { repo: 'Org/Repo', prNumbers: [-1] },
-    { repo: 'Org/Repo', prNumbers: [1.5] }, { repo: 'Org/Repo', prNumbers: [2147483648] },
-    { repo: 'Org/Repo', prNumbers: ['42'] }, { repo: 'Org/Repo', prNumbers: null },
-    { repo: 'Org/Repo', limit: 0 }, { repo: 'Org/Repo', limit: 101 },
-    { repo: 'Org/Repo', limit: 1.5 }, { repo: 'Org/Repo', limit: '20' },
-    { repo: 'Org/Repo', state: 'merged' }, { repo: 'Org/Repo', state: null },
-    { repo: 'Org/Repo', cursor: '' }, { repo: 'Org/Repo', cursor: 'a b' },
-    { repo: 'Org/Repo', cursor: 'abc=' }, { repo: 'Org/Repo', cursor: 1 },
+    {},
+    { repo: 'Repo' },
+    { repo: 'Org/Repo/Extra' },
+    { repo: 'Org/Repo', prNumbers: [0] },
+    { repo: 'Org/Repo', prNumbers: [-1] },
+    { repo: 'Org/Repo', prNumbers: [1.5] },
+    { repo: 'Org/Repo', prNumbers: [2147483648] },
+    { repo: 'Org/Repo', prNumbers: ['42'] },
+    { repo: 'Org/Repo', prNumbers: null },
+    { repo: 'Org/Repo', limit: 0 },
+    { repo: 'Org/Repo', limit: 101 },
+    { repo: 'Org/Repo', limit: 1.5 },
+    { repo: 'Org/Repo', limit: '20' },
+    { repo: 'Org/Repo', state: 'merged' },
+    { repo: 'Org/Repo', state: null },
+    { repo: 'Org/Repo', cursor: '' },
+    { repo: 'Org/Repo', cursor: 'a b' },
+    { repo: 'Org/Repo', cursor: 'abc=' },
+    { repo: 'Org/Repo', cursor: 1 },
   ])('rejects invalid input %j', (args) => {
     expect(githubGetCopilotUnresolvedPrsSchema.safeParse(args).success).toBe(false);
   });
 
   it('preserves omitted, empty and explicit selections with discovery defaults', () => {
     expect(githubGetCopilotUnresolvedPrsSchema.parse({ repo: 'Org/Repo' })).toEqual({
-      repo: 'Org/Repo', state: 'open', limit: 20,
+      repo: 'Org/Repo',
+      state: 'open',
+      limit: 20,
     });
     expect(githubGetCopilotUnresolvedPrsSchema.parse({ repo: 'Org/Repo', prNumbers: [] })).toEqual({
-      repo: 'Org/Repo', prNumbers: [], state: 'open', limit: 20,
+      repo: 'Org/Repo',
+      prNumbers: [],
+      state: 'open',
+      limit: 20,
     });
-    expect(githubGetCopilotUnresolvedPrsSchema.parse({
-      repo: 'Org/Repo', prNumbers: [42, 7, 42], state: 'closed', limit: 1, cursor: 'eyJzY29wZSI6InRlc3QifQ',
-    })).toEqual({
-      repo: 'Org/Repo', prNumbers: [42, 7, 42], state: 'closed', limit: 1, cursor: 'eyJzY29wZSI6InRlc3QifQ',
+    expect(
+      githubGetCopilotUnresolvedPrsSchema.parse({
+        repo: 'Org/Repo',
+        prNumbers: [42, 7, 42],
+        state: 'closed',
+        limit: 1,
+        cursor: 'eyJzY29wZSI6InRlc3QifQ',
+      }),
+    ).toEqual({
+      repo: 'Org/Repo',
+      prNumbers: [42, 7, 42],
+      state: 'closed',
+      limit: 1,
+      cursor: 'eyJzY29wZSI6InRlc3QifQ',
     });
   });
 });
@@ -224,9 +307,7 @@ describe('githubGetPrsHandler', () => {
   });
 
   it('returns PRs for a single issueKey', async () => {
-    const prs = [
-      { number: 42, title: 'Fix bug', repo: 'Org/Repo', state: 'open' as const },
-    ];
+    const prs = [{ number: 42, title: 'Fix bug', repo: 'Org/Repo', state: 'open' as const }];
     mockGitHub.searchPrs.mockResolvedValue(prs);
 
     const handler = githubGetPrsHandler({ github: mockGitHub as any });
@@ -240,21 +321,14 @@ describe('githubGetPrsHandler', () => {
 
   it('returns PRs for multiple keys', async () => {
     const grouped = new Map<string, any[]>();
-    grouped.set('TAP-1', [
-      { number: 1, title: 'PR 1', repo: 'Org/A', state: 'open' as const },
-    ]);
-    grouped.set('TAP-2', [
-      { number: 2, title: 'PR 2', repo: 'Org/B', state: 'open' as const },
-    ]);
+    grouped.set('TAP-1', [{ number: 1, title: 'PR 1', repo: 'Org/A', state: 'open' as const }]);
+    grouped.set('TAP-2', [{ number: 2, title: 'PR 2', repo: 'Org/B', state: 'open' as const }]);
     mockGitHub.findPrsForIssueKeys.mockResolvedValue(grouped);
 
     const handler = githubGetPrsHandler({ github: mockGitHub as any });
     const result = await handler(githubGetPrsSchema.parse({ keys: ['TAP-1', 'TAP-2'] }));
 
-    expect(mockGitHub.findPrsForIssueKeys).toHaveBeenCalledWith(
-      ['TAP-1', 'TAP-2'],
-      'open',
-    );
+    expect(mockGitHub.findPrsForIssueKeys).toHaveBeenCalledWith(['TAP-1', 'TAP-2'], 'open');
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.items).toHaveLength(2);
     expect(parsed.items[0].title).toBe('PR 1');
@@ -281,18 +355,14 @@ describe('githubGetPrsHandler', () => {
     const handler = githubGetPrsHandler({ github: mockGitHub as any });
 
     await expect(handler(githubGetPrsSchema.parse({}))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubGetPrsSchema.parse({}))).rejects.toThrow(
-      'Provide either issueKey or keys',
-    );
+    await expect(handler(githubGetPrsSchema.parse({}))).rejects.toThrow('Provide either issueKey or keys');
   });
 
   it('throws when keys is an empty array', async () => {
     const handler = githubGetPrsHandler({ github: mockGitHub as any });
 
     await expect(handler(githubGetPrsSchema.parse({ keys: [] }))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubGetPrsSchema.parse({ keys: [] }))).rejects.toThrow(
-      'Provide either issueKey or keys',
-    );
+    await expect(handler(githubGetPrsSchema.parse({ keys: [] }))).rejects.toThrow('Provide either issueKey or keys');
   });
 
   it('rejects more than 20 keys via schema validation (M3)', () => {
@@ -308,9 +378,7 @@ describe('githubGetPrsHandler', () => {
       { number: 1, title: 'PR 1', repo: 'Org/A', state: 'open' as const, htmlUrl: 'url1' },
     ]);
     const branchMap = new Map<string, any[]>();
-    branchMap.set('TAP-1', [
-      { number: 2, title: 'PR 2', repo: 'Org/B', state: 'open' as const, htmlUrl: 'url2' },
-    ]);
+    branchMap.set('TAP-1', [{ number: 2, title: 'PR 2', repo: 'Org/B', state: 'open' as const, htmlUrl: 'url2' }]);
     mockGitHub.searchPrsByBranchName.mockResolvedValue(branchMap);
 
     const handler = githubGetPrsHandler({ github: mockGitHub as any });
@@ -326,9 +394,7 @@ describe('githubGetPrsHandler', () => {
       { number: 1, title: 'PR 1', repo: 'Org/A', state: 'open' as const, htmlUrl: 'url1' },
     ]);
     const branchMap = new Map<string, any[]>();
-    branchMap.set('TAP-1', [
-      { number: 1, title: 'PR 1', repo: 'Org/A', state: 'open' as const, htmlUrl: 'url1' },
-    ]);
+    branchMap.set('TAP-1', [{ number: 1, title: 'PR 1', repo: 'Org/A', state: 'open' as const, htmlUrl: 'url1' }]);
     mockGitHub.searchPrsByBranchName.mockResolvedValue(branchMap);
 
     const handler = githubGetPrsHandler({ github: mockGitHub as any });
@@ -349,12 +415,18 @@ describe('githubGetPrsHandler', () => {
 
   it('sets hasMore on the issueKey path when the extra PR comes back', async () => {
     const found = Array.from({ length: 11 }, (_, i) => ({
-      number: i, title: `PR ${i}`, repo: 'Org/Repo', state: 'open' as const, htmlUrl: `url${i}`,
+      number: i,
+      title: `PR ${i}`,
+      repo: 'Org/Repo',
+      state: 'open' as const,
+      htmlUrl: `url${i}`,
     }));
     mockGitHub.searchPrs.mockResolvedValue(found);
 
     const handler = githubGetPrsHandler({ github: mockGitHub as any });
-    const parsed = JSON.parse((await handler(githubGetPrsSchema.parse({ issueKey: 'TAP-1', limit: 10 }))).content[0].text);
+    const parsed = JSON.parse(
+      (await handler(githubGetPrsSchema.parse({ issueKey: 'TAP-1', limit: 10 }))).content[0].text,
+    );
 
     expect(parsed.items).toHaveLength(10);
     expect(parsed.hasMore).toBe(true);
@@ -363,7 +435,10 @@ describe('githubGetPrsHandler', () => {
 
   it('uses cursor as offset (C3)', async () => {
     const allPrs = Array.from({ length: 50 }, (_, i) => ({
-      number: i, title: `PR ${i}`, repo: 'Org/Repo', state: 'open' as const,
+      number: i,
+      title: `PR ${i}`,
+      repo: 'Org/Repo',
+      state: 'open' as const,
       htmlUrl: `url${i}`,
     }));
     mockGitHub.searchPrs.mockResolvedValue(allPrs);
@@ -392,15 +467,22 @@ describe('githubGetPrsHandler', () => {
   it('rejects invalid cursor (M9)', async () => {
     const handler = githubGetPrsHandler({ github: mockGitHub as any });
 
-    await expect(handler(githubGetPrsSchema.parse({ issueKey: 'TAP-1', cursor: 'abc' }))).rejects.toThrow(ProtocolError);
+    await expect(handler(githubGetPrsSchema.parse({ issueKey: 'TAP-1', cursor: 'abc' }))).rejects.toThrow(
+      ProtocolError,
+    );
     await expect(handler(githubGetPrsSchema.parse({ issueKey: 'TAP-1', cursor: '-1' }))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubGetPrsSchema.parse({ issueKey: 'TAP-1', cursor: '1.5' }))).rejects.toThrow(ProtocolError);
+    await expect(handler(githubGetPrsSchema.parse({ issueKey: 'TAP-1', cursor: '1.5' }))).rejects.toThrow(
+      ProtocolError,
+    );
   });
 
   it('uses cursor as offset for keys path (C3)', async () => {
     const grouped = new Map<string, any[]>();
     const allPrs = Array.from({ length: 30 }, (_, i) => ({
-      number: i, title: `PR ${i}`, repo: 'Org/Repo', state: 'open' as const,
+      number: i,
+      title: `PR ${i}`,
+      repo: 'Org/Repo',
+      state: 'open' as const,
       htmlUrl: `url${i}`,
     }));
     grouped.set('TAP-1', allPrs);
@@ -483,13 +565,9 @@ describe('githubGetCodeReviewReadyHandler', () => {
 
   it('marks a ticket pending when any PR lacks a human approval', async () => {
     mockJira.searchAllSlim.mockResolvedValue([makeIssue('TAP-200', 'Two PRs')]);
-    const grouped = new Map([
-      ['TAP-200', [makePr(2, 'Org/Repo'), makePr(3, 'Org/Other')]],
-    ]);
+    const grouped = new Map([['TAP-200', [makePr(2, 'Org/Repo'), makePr(3, 'Org/Other')]]]);
     mockGitHub.findPrsForIssueKeys.mockResolvedValue(grouped);
-    mockGitHub.isPrApprovedByHuman
-      .mockResolvedValueOnce(true)
-      .mockResolvedValueOnce(false);
+    mockGitHub.isPrApprovedByHuman.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 
     const handler = githubGetCodeReviewReadyHandler({ github: mockGitHub as any, jira: mockJira as any });
     const parsed = JSON.parse((await handler(githubGetCodeReviewReadySchema.parse({}))).content[0].text);
@@ -542,9 +620,7 @@ describe('githubGetCodeReviewReadyHandler', () => {
     const handler = githubGetCodeReviewReadyHandler({ github: mockGitHub as any, jira: mockJira as any });
     await handler({ status: 'In Review', project: 'TEST', assignee: 'alice', prState: 'all' });
 
-    expect(mockJira.searchAllSlim).toHaveBeenCalledWith(
-      "project = TEST AND assignee = alice AND status = 'In Review'",
-    );
+    expect(mockJira.searchAllSlim).toHaveBeenCalledWith("project = TEST AND assignee = alice AND status = 'In Review'");
   });
 
   it('throws when the Jira client is not configured', async () => {
@@ -615,7 +691,13 @@ describe('githubAddPrCommentHandler', () => {
   });
 
   it('calls addPrComment with correct args and returns the created comment', async () => {
-    const comment = { id: 555, htmlUrl: 'https://github.com/Org/Repo/pull/42#issuecomment-555', body: 'Looks good', user: 'alice', createdAt: '2025-01-01T00:00:00Z' };
+    const comment = {
+      id: 555,
+      htmlUrl: 'https://github.com/Org/Repo/pull/42#issuecomment-555',
+      body: 'Looks good',
+      user: 'alice',
+      createdAt: '2025-01-01T00:00:00Z',
+    };
     mockGitHub.addPrComment.mockResolvedValue(comment);
 
     const handler = githubAddPrCommentHandler({ github: mockGitHub as any });
@@ -638,8 +720,20 @@ describe('githubGetPrCommentsHandler', () => {
 
   it('calls getPrComments with correct args and returns paginated response', async () => {
     const comments = [
-      { id: 1, htmlUrl: 'https://github.com/Org/Repo/pull/42#issuecomment-1', body: 'First!', user: 'alice', createdAt: '2025-01-01T00:00:00Z' },
-      { id: 2, htmlUrl: 'https://github.com/Org/Repo/pull/42#issuecomment-2', body: 'Second', user: 'bob', createdAt: '2025-01-02T00:00:00Z' },
+      {
+        id: 1,
+        htmlUrl: 'https://github.com/Org/Repo/pull/42#issuecomment-1',
+        body: 'First!',
+        user: 'alice',
+        createdAt: '2025-01-01T00:00:00Z',
+      },
+      {
+        id: 2,
+        htmlUrl: 'https://github.com/Org/Repo/pull/42#issuecomment-2',
+        body: 'Second',
+        user: 'bob',
+        createdAt: '2025-01-02T00:00:00Z',
+      },
     ];
     mockGitHub.getPrComments.mockResolvedValue(page(comments));
 
@@ -708,9 +802,15 @@ describe('githubGetPrCommentsHandler', () => {
   it('rejects invalid cursor (M9)', async () => {
     const handler = githubGetPrCommentsHandler({ github: mockGitHub as any });
 
-    await expect(handler(githubGetPrCommentsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: 'abc' }))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubGetPrCommentsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '0' }))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubGetPrCommentsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '-5' }))).rejects.toThrow(ProtocolError);
+    await expect(
+      handler(githubGetPrCommentsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: 'abc' })),
+    ).rejects.toThrow(ProtocolError);
+    await expect(
+      handler(githubGetPrCommentsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '0' })),
+    ).rejects.toThrow(ProtocolError);
+    await expect(
+      handler(githubGetPrCommentsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '-5' })),
+    ).rejects.toThrow(ProtocolError);
   });
 });
 
@@ -723,7 +823,13 @@ describe('githubUpdatePrCommentHandler', () => {
   });
 
   it('calls updatePrComment with correct args and returns updated comment', async () => {
-    const updated = { id: 555, htmlUrl: 'https://github.com/Org/Repo/pull/42#issuecomment-555', body: 'Updated comment', user: 'alice', createdAt: '2025-01-01T00:00:00Z' };
+    const updated = {
+      id: 555,
+      htmlUrl: 'https://github.com/Org/Repo/pull/42#issuecomment-555',
+      body: 'Updated comment',
+      user: 'alice',
+      createdAt: '2025-01-01T00:00:00Z',
+    };
     mockGitHub.updatePrComment.mockResolvedValue(updated);
 
     const handler = githubUpdatePrCommentHandler({ github: mockGitHub as any });
@@ -825,9 +931,15 @@ describe('githubListBranchesHandler', () => {
   it('rejects invalid cursor (M9)', async () => {
     const handler = githubListBranchesHandler({ github: mockGitHub as any });
 
-    await expect(handler(githubListBranchesSchema.parse({ repo: 'Org/Repo', cursor: 'abc' }))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubListBranchesSchema.parse({ repo: 'Org/Repo', cursor: '0' }))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubListBranchesSchema.parse({ repo: 'Org/Repo', cursor: '-5' }))).rejects.toThrow(ProtocolError);
+    await expect(handler(githubListBranchesSchema.parse({ repo: 'Org/Repo', cursor: 'abc' }))).rejects.toThrow(
+      ProtocolError,
+    );
+    await expect(handler(githubListBranchesSchema.parse({ repo: 'Org/Repo', cursor: '0' }))).rejects.toThrow(
+      ProtocolError,
+    );
+    await expect(handler(githubListBranchesSchema.parse({ repo: 'Org/Repo', cursor: '-5' }))).rejects.toThrow(
+      ProtocolError,
+    );
   });
 });
 
@@ -889,7 +1001,14 @@ describe('githubGetPrReviewsHandler', () => {
   it('returns reviews array for a given repo and prNumber', async () => {
     const reviews: Record<string, unknown>[] = [
       { id: 1, user: 'bob', state: 'APPROVED', body: 'LGTM', submittedAt: '2025-01-01T12:00:00Z', commitId: 'abc' },
-      { id: 2, user: 'carol', state: 'COMMENTED', body: 'Looks good', submittedAt: '2025-01-01T13:00:00Z', commitId: 'def' },
+      {
+        id: 2,
+        user: 'carol',
+        state: 'COMMENTED',
+        body: 'Looks good',
+        submittedAt: '2025-01-01T13:00:00Z',
+        commitId: 'def',
+      },
     ];
     mockGitHub.getPullRequestReviews.mockResolvedValue(page(reviews));
 
@@ -936,9 +1055,30 @@ describe('githubGetPrChecksHandler', () => {
     const checks: Record<string, unknown> = {
       totalCount: 3,
       checkRuns: [
-        { name: 'CI / Build', status: 'completed', conclusion: 'success', htmlUrl: 'https://github.com/Org/Repo/actions/runs/1', startedAt: '2025-01-01T00:00:00Z', completedAt: '2025-01-01T00:05:00Z' },
-        { name: 'Lint', status: 'completed', conclusion: 'success', htmlUrl: 'https://github.com/Org/Repo/actions/runs/2', startedAt: '2025-01-01T00:00:00Z', completedAt: '2025-01-01T00:03:00Z' },
-        { name: 'Test', status: 'completed', conclusion: 'failure', htmlUrl: 'https://github.com/Org/Repo/actions/runs/3', startedAt: '2025-01-01T00:00:00Z', completedAt: '2025-01-01T00:06:00Z' },
+        {
+          name: 'CI / Build',
+          status: 'completed',
+          conclusion: 'success',
+          htmlUrl: 'https://github.com/Org/Repo/actions/runs/1',
+          startedAt: '2025-01-01T00:00:00Z',
+          completedAt: '2025-01-01T00:05:00Z',
+        },
+        {
+          name: 'Lint',
+          status: 'completed',
+          conclusion: 'success',
+          htmlUrl: 'https://github.com/Org/Repo/actions/runs/2',
+          startedAt: '2025-01-01T00:00:00Z',
+          completedAt: '2025-01-01T00:03:00Z',
+        },
+        {
+          name: 'Test',
+          status: 'completed',
+          conclusion: 'failure',
+          htmlUrl: 'https://github.com/Org/Repo/actions/runs/3',
+          startedAt: '2025-01-01T00:00:00Z',
+          completedAt: '2025-01-01T00:06:00Z',
+        },
       ],
     };
     mockGitHub.getPullRequestChecks.mockResolvedValue(checks);
@@ -976,7 +1116,16 @@ describe('githubSearchPrsHandler', () => {
 
   it('searches by author', async () => {
     const prs: Record<string, unknown>[] = [
-      { number: 1, title: 'PR 1', state: 'open', repo: 'Org/Repo', author: 'alice', createdAt: '2025-01-01T00:00:00Z', htmlUrl: 'https://github.com/Org/Repo/pull/1', reviewStatus: 'APPROVED' },
+      {
+        number: 1,
+        title: 'PR 1',
+        state: 'open',
+        repo: 'Org/Repo',
+        author: 'alice',
+        createdAt: '2025-01-01T00:00:00Z',
+        htmlUrl: 'https://github.com/Org/Repo/pull/1',
+        reviewStatus: 'APPROVED',
+      },
     ];
     mockGitHub.searchPullRequestsByQuery.mockResolvedValue(page(prs));
 
@@ -1159,9 +1308,13 @@ describe('githubSearchPrsHandler', () => {
   it('rejects invalid cursor (M9)', async () => {
     const handler = githubSearchPrsHandler({ github: mockGitHub as any });
 
-    await expect(handler(githubSearchPrsSchema.parse({ author: 'alice', cursor: 'abc' }))).rejects.toThrow(ProtocolError);
+    await expect(handler(githubSearchPrsSchema.parse({ author: 'alice', cursor: 'abc' }))).rejects.toThrow(
+      ProtocolError,
+    );
     await expect(handler(githubSearchPrsSchema.parse({ author: 'alice', cursor: '0' }))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubSearchPrsSchema.parse({ author: 'alice', cursor: '-5' }))).rejects.toThrow(ProtocolError);
+    await expect(handler(githubSearchPrsSchema.parse({ author: 'alice', cursor: '-5' }))).rejects.toThrow(
+      ProtocolError,
+    );
   });
 });
 
@@ -1313,15 +1466,13 @@ describe('githubUpdatePrHandler', () => {
   });
 
   it('rejects when no update fields are provided (schema validation)', () => {
-    expect(() =>
-      githubUpdatePrSchema.parse({ repo: 'Org/Repo', prNumber: 42 }),
-    ).toThrow('At least one of title, body, state, base, maintainerCanModify, or draft');
+    expect(() => githubUpdatePrSchema.parse({ repo: 'Org/Repo', prNumber: 42 })).toThrow(
+      'At least one of title, body, state, base, maintainerCanModify, or draft',
+    );
   });
 
   it('accepts draft alone as the only update field (schema validation)', () => {
-    expect(() =>
-      githubUpdatePrSchema.parse({ repo: 'Org/Repo', prNumber: 42, draft: true }),
-    ).not.toThrow();
+    expect(() => githubUpdatePrSchema.parse({ repo: 'Org/Repo', prNumber: 42, draft: true })).not.toThrow();
   });
 
   it('converts the PR to a draft without calling updatePullRequest', async () => {
@@ -1359,9 +1510,7 @@ describe('githubUpdatePrHandler', () => {
   });
 
   it('rejects invalid repo format (schema validation)', () => {
-    expect(() =>
-      githubUpdatePrSchema.parse({ repo: 'invalid', prNumber: 42, title: 'New Title' }),
-    ).toThrow();
+    expect(() => githubUpdatePrSchema.parse({ repo: 'invalid', prNumber: 42, title: 'New Title' })).toThrow();
   });
 });
 
@@ -1374,7 +1523,23 @@ describe('githubCreatePrReviewCommentHandler', () => {
   });
 
   it('calls createPrReviewComment with correct args and returns comment', async () => {
-    const comment = { id: 1, path: 'src/file.ts', line: 42, body: 'Nice', commitId: 'abc', side: 'RIGHT', startLine: null, startSide: null, author: 'alice', createdAt: '', updatedAt: '', htmlUrl: '', inReplyToId: null, originalLine: null, originalStartLine: null };
+    const comment = {
+      id: 1,
+      path: 'src/file.ts',
+      line: 42,
+      body: 'Nice',
+      commitId: 'abc',
+      side: 'RIGHT',
+      startLine: null,
+      startSide: null,
+      author: 'alice',
+      createdAt: '',
+      updatedAt: '',
+      htmlUrl: '',
+      inReplyToId: null,
+      originalLine: null,
+      originalStartLine: null,
+    };
     mockGitHub.createPrReviewComment.mockResolvedValue(comment);
 
     const handler = githubCreatePrReviewCommentHandler({ github: mockGitHub as any });
@@ -1406,15 +1571,17 @@ describe('githubCreatePrReviewCommentHandler', () => {
     mockGitHub.createPrReviewComment.mockResolvedValue({} as any);
 
     const handler = githubCreatePrReviewCommentHandler({ github: mockGitHub as any });
-    await handler(githubCreatePrReviewCommentSchema.parse({
-      repo: 'Org/Repo',
-      prNumber: 42,
-      path: 'src/file.ts',
-      body: 'Use let instead of const',
-      commitId: 'abc',
-      line: 10,
-      suggestedReplacement: 'let count = 0;',
-    }));
+    await handler(
+      githubCreatePrReviewCommentSchema.parse({
+        repo: 'Org/Repo',
+        prNumber: 42,
+        path: 'src/file.ts',
+        body: 'Use let instead of const',
+        commitId: 'abc',
+        line: 10,
+        suggestedReplacement: 'let count = 0;',
+      }),
+    );
 
     const calledArg = mockGitHub.createPrReviewComment.mock.calls[0][2];
     expect(calledArg.body).toContain('```suggestion');
@@ -1426,15 +1593,17 @@ describe('githubCreatePrReviewCommentHandler', () => {
     mockGitHub.createPrReviewComment.mockResolvedValue({} as any);
 
     const handler = githubCreatePrReviewCommentHandler({ github: mockGitHub as any });
-    await handler(githubCreatePrReviewCommentSchema.parse({
-      repo: 'Org/Repo',
-      prNumber: 42,
-      path: 'src/file.ts',
-      body: 'Multi-line comment',
-      commitId: 'abc',
-      line: 50,
-      startLine: 45,
-    }));
+    await handler(
+      githubCreatePrReviewCommentSchema.parse({
+        repo: 'Org/Repo',
+        prNumber: 42,
+        path: 'src/file.ts',
+        body: 'Multi-line comment',
+        commitId: 'abc',
+        line: 50,
+        startLine: 45,
+      }),
+    );
 
     const calledArg = mockGitHub.createPrReviewComment.mock.calls[0][2];
     expect(calledArg.startLine).toBe(45);
@@ -1473,12 +1642,14 @@ describe('githubCreatePrReviewCommentHandler', () => {
     mockGitHub.replyToPrReviewComment.mockResolvedValue(reply as any);
 
     const handler = githubCreatePrReviewCommentHandler({ github: mockGitHub as any });
-    const result = await handler(githubCreatePrReviewCommentSchema.parse({
-      repo: 'Org/Repo',
-      prNumber: 42,
-      body: 'Agreed',
-      inReplyTo: 5,
-    }));
+    const result = await handler(
+      githubCreatePrReviewCommentSchema.parse({
+        repo: 'Org/Repo',
+        prNumber: 42,
+        body: 'Agreed',
+        inReplyTo: 5,
+      }),
+    );
 
     expect(mockGitHub.replyToPrReviewComment).toHaveBeenCalledWith('Org/Repo', 42, 5, 'Agreed');
     expect(mockGitHub.createPrReviewComment).not.toHaveBeenCalled();
@@ -1489,13 +1660,15 @@ describe('githubCreatePrReviewCommentHandler', () => {
     mockGitHub.replyToPrReviewComment.mockResolvedValue({} as any);
 
     const handler = githubCreatePrReviewCommentHandler({ github: mockGitHub as any });
-    await handler(githubCreatePrReviewCommentSchema.parse({
-      repo: 'Org/Repo',
-      prNumber: 42,
-      body: 'Try this',
-      inReplyTo: 5,
-      suggestedReplacement: 'const x = 1;',
-    }));
+    await handler(
+      githubCreatePrReviewCommentSchema.parse({
+        repo: 'Org/Repo',
+        prNumber: 42,
+        body: 'Try this',
+        inReplyTo: 5,
+        suggestedReplacement: 'const x = 1;',
+      }),
+    );
 
     const body = mockGitHub.replyToPrReviewComment.mock.calls[0][3];
     expect(body).toBe('Try this\n\n```suggestion\nconst x = 1;\n```');
@@ -1533,7 +1706,23 @@ describe('githubGetPrReviewCommentsHandler', () => {
 
   it('returns paginated PrReviewComment list', async () => {
     const comments = [
-      { id: 1, path: 'a.ts', line: 10, body: 'Nice', commitId: 'a', side: 'RIGHT', startLine: null, startSide: null, author: 'alice', createdAt: '', updatedAt: '', htmlUrl: '', inReplyToId: null, originalLine: null, originalStartLine: null },
+      {
+        id: 1,
+        path: 'a.ts',
+        line: 10,
+        body: 'Nice',
+        commitId: 'a',
+        side: 'RIGHT',
+        startLine: null,
+        startSide: null,
+        author: 'alice',
+        createdAt: '',
+        updatedAt: '',
+        htmlUrl: '',
+        inReplyToId: null,
+        originalLine: null,
+        originalStartLine: null,
+      },
     ];
     mockGitHub.getPrReviewComments.mockResolvedValue(page(comments));
 
@@ -1557,9 +1746,21 @@ describe('githubGetPrReviewCommentsHandler', () => {
 
   it('sets hasMore and nextPageToken from the client hasMore flag', async () => {
     const comments = Array.from({ length: 20 }, (_, i) => ({
-      id: i, path: 'f.ts', line: i, body: 'c', commitId: 'a', side: 'RIGHT' as const,
-      startLine: null, startSide: null, author: 'u', createdAt: '', updatedAt: '', htmlUrl: '',
-      inReplyToId: null, originalLine: null, originalStartLine: null,
+      id: i,
+      path: 'f.ts',
+      line: i,
+      body: 'c',
+      commitId: 'a',
+      side: 'RIGHT' as const,
+      startLine: null,
+      startSide: null,
+      author: 'u',
+      createdAt: '',
+      updatedAt: '',
+      htmlUrl: '',
+      inReplyToId: null,
+      originalLine: null,
+      originalStartLine: null,
     }));
     mockGitHub.getPrReviewComments.mockResolvedValue(page(comments, true));
 
@@ -1573,9 +1774,21 @@ describe('githubGetPrReviewCommentsHandler', () => {
 
   it('hasMore is false when the client reports no next page', async () => {
     const comments = Array.from({ length: 10 }, (_, i) => ({
-      id: i, path: 'f.ts', line: i, body: 'c', commitId: 'a', side: 'RIGHT' as const,
-      startLine: null, startSide: null, author: 'u', createdAt: '', updatedAt: '', htmlUrl: '',
-      inReplyToId: null, originalLine: null, originalStartLine: null,
+      id: i,
+      path: 'f.ts',
+      line: i,
+      body: 'c',
+      commitId: 'a',
+      side: 'RIGHT' as const,
+      startLine: null,
+      startSide: null,
+      author: 'u',
+      createdAt: '',
+      updatedAt: '',
+      htmlUrl: '',
+      inReplyToId: null,
+      originalLine: null,
+      originalStartLine: null,
     }));
     mockGitHub.getPrReviewComments.mockResolvedValue(page(comments));
 
@@ -1590,9 +1803,15 @@ describe('githubGetPrReviewCommentsHandler', () => {
   it('rejects invalid cursor (M9)', async () => {
     const handler = githubGetPrReviewCommentsHandler({ github: mockGitHub as any });
 
-    await expect(handler(githubGetPrReviewCommentsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: 'abc' }))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubGetPrReviewCommentsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '0' }))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubGetPrReviewCommentsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '-5' }))).rejects.toThrow(ProtocolError);
+    await expect(
+      handler(githubGetPrReviewCommentsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: 'abc' })),
+    ).rejects.toThrow(ProtocolError);
+    await expect(
+      handler(githubGetPrReviewCommentsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '0' })),
+    ).rejects.toThrow(ProtocolError);
+    await expect(
+      handler(githubGetPrReviewCommentsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '-5' })),
+    ).rejects.toThrow(ProtocolError);
   });
 });
 
@@ -1605,7 +1824,23 @@ describe('githubUpdatePrReviewCommentHandler', () => {
   });
 
   it('calls updatePrReviewComment and returns updated comment', async () => {
-    const updated = { id: 1, path: 'f.ts', line: 10, body: 'Updated', commitId: 'a', side: 'RIGHT', startLine: null, startSide: null, author: 'alice', createdAt: '', updatedAt: '', htmlUrl: 'https://github.com/Org/Repo/pull/42#discussion_r1', inReplyToId: null, originalLine: null, originalStartLine: null };
+    const updated = {
+      id: 1,
+      path: 'f.ts',
+      line: 10,
+      body: 'Updated',
+      commitId: 'a',
+      side: 'RIGHT',
+      startLine: null,
+      startSide: null,
+      author: 'alice',
+      createdAt: '',
+      updatedAt: '',
+      htmlUrl: 'https://github.com/Org/Repo/pull/42#discussion_r1',
+      inReplyToId: null,
+      originalLine: null,
+      originalStartLine: null,
+    };
     mockGitHub.updatePrReviewComment.mockResolvedValue(updated);
 
     const handler = githubUpdatePrReviewCommentHandler({ github: mockGitHub as any });
@@ -1648,7 +1883,13 @@ describe('githubSubmitPrReviewHandler', () => {
   });
 
   it('calls submitPrReview with APPROVE and returns result', async () => {
-    const submitted = { id: 100, state: 'APPROVED', body: 'LGTM', commitId: 'abc', htmlUrl: 'https://github.com/Org/Repo/pull/42#pullrequestreview-100' };
+    const submitted = {
+      id: 100,
+      state: 'APPROVED',
+      body: 'LGTM',
+      commitId: 'abc',
+      htmlUrl: 'https://github.com/Org/Repo/pull/42#pullrequestreview-100',
+    };
     mockGitHub.submitPrReview.mockResolvedValue(submitted);
 
     const handler = githubSubmitPrReviewHandler({ github: mockGitHub as any });
@@ -1745,9 +1986,7 @@ describe('githubResolveReviewThreadHandler', () => {
   });
 
   it('rejects with schema error when threadId is missing', () => {
-    expect(() =>
-      githubResolveReviewThreadSchema.parse({ repo: 'Org/Repo' }),
-    ).toThrow();
+    expect(() => githubResolveReviewThreadSchema.parse({ repo: 'Org/Repo' })).toThrow();
   });
 });
 
@@ -1827,9 +2066,7 @@ describe('githubMergePrHandler', () => {
   });
 
   it('rejects invalid mergeMethod enum', () => {
-    expect(() =>
-      githubMergePrSchema.parse({ repo: 'Org/Repo', prNumber: 42, mergeMethod: 'invalid' }),
-    ).toThrow();
+    expect(() => githubMergePrSchema.parse({ repo: 'Org/Repo', prNumber: 42, mergeMethod: 'invalid' })).toThrow();
   });
 });
 
@@ -1868,9 +2105,7 @@ describe('githubRequestPrReviewersHandler', () => {
   });
 
   it('rejects empty reviewers array', () => {
-    expect(() =>
-      githubRequestPrReviewersSchema.parse({ repo: 'Org/Repo', prNumber: 42, reviewers: [] }),
-    ).toThrow();
+    expect(() => githubRequestPrReviewersSchema.parse({ repo: 'Org/Repo', prNumber: 42, reviewers: [] })).toThrow();
   });
 });
 
@@ -1978,7 +2213,11 @@ describe('githubGetPrFilesHandler', () => {
 
   it('sets hasMore and nextPageToken from the client hasMore flag', async () => {
     const files = Array.from({ length: 20 }, (_, i) => ({
-      filename: `file-${i}.ts`, status: 'modified', additions: 1, deletions: 0, changes: 1,
+      filename: `file-${i}.ts`,
+      status: 'modified',
+      additions: 1,
+      deletions: 0,
+      changes: 1,
       patch: '@@ -1 +1 @@',
     }));
     mockGitHub.getPrFiles.mockResolvedValue(page(files, true));
@@ -1994,7 +2233,11 @@ describe('githubGetPrFilesHandler', () => {
 
   it('hasMore is false when the client reports no next page', async () => {
     const files = Array.from({ length: 10 }, (_, i) => ({
-      filename: `file-${i}.ts`, status: 'modified', additions: 1, deletions: 0, changes: 1,
+      filename: `file-${i}.ts`,
+      status: 'modified',
+      additions: 1,
+      deletions: 0,
+      changes: 1,
     }));
     mockGitHub.getPrFiles.mockResolvedValue(page(files));
 
@@ -2010,9 +2253,15 @@ describe('githubGetPrFilesHandler', () => {
   it('rejects invalid cursor (M9)', async () => {
     const handler = githubGetPrFilesHandler({ github: mockGitHub as any });
 
-    await expect(handler(githubGetPrFilesSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: 'abc' }))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubGetPrFilesSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '0' }))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubGetPrFilesSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '-5' }))).rejects.toThrow(ProtocolError);
+    await expect(
+      handler(githubGetPrFilesSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: 'abc' })),
+    ).rejects.toThrow(ProtocolError);
+    await expect(
+      handler(githubGetPrFilesSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '0' })),
+    ).rejects.toThrow(ProtocolError);
+    await expect(
+      handler(githubGetPrFilesSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '-5' })),
+    ).rejects.toThrow(ProtocolError);
   });
 
   it('rejects invalid repo format (schema validation)', () => {
@@ -2030,7 +2279,14 @@ describe('githubGetPrCommitsHandler', () => {
 
   it('returns paginated commit list', async () => {
     const commits = [
-      { sha: 'abc123', commit: { message: 'Fix bug', author: { name: 'Alice', email: 'alice@example.com', date: '2025-01-01T00:00:00Z' } }, author: { login: 'alice' } },
+      {
+        sha: 'abc123',
+        commit: {
+          message: 'Fix bug',
+          author: { name: 'Alice', email: 'alice@example.com', date: '2025-01-01T00:00:00Z' },
+        },
+        author: { login: 'alice' },
+      },
     ];
     mockGitHub.getPrCommits.mockResolvedValue(page(commits));
 
@@ -2054,7 +2310,9 @@ describe('githubGetPrCommitsHandler', () => {
 
   it('sets hasMore and nextPageToken from the client hasMore flag', async () => {
     const commits = Array.from({ length: 20 }, (_, i) => ({
-      sha: `sha${i}`, commit: { message: `Commit ${i}`, author: { name: 'A', email: 'a@b.com', date: '2025-01-01T00:00:00Z' } }, author: { login: 'user' },
+      sha: `sha${i}`,
+      commit: { message: `Commit ${i}`, author: { name: 'A', email: 'a@b.com', date: '2025-01-01T00:00:00Z' } },
+      author: { login: 'user' },
     }));
     mockGitHub.getPrCommits.mockResolvedValue(page(commits, true));
 
@@ -2069,7 +2327,9 @@ describe('githubGetPrCommitsHandler', () => {
 
   it('hasMore is false when the client reports no next page', async () => {
     const commits = Array.from({ length: 10 }, (_, i) => ({
-      sha: `sha${i}`, commit: { message: `Commit ${i}`, author: { name: 'A', email: 'a@b.com', date: '2025-01-01T00:00:00Z' } }, author: { login: 'user' },
+      sha: `sha${i}`,
+      commit: { message: `Commit ${i}`, author: { name: 'A', email: 'a@b.com', date: '2025-01-01T00:00:00Z' } },
+      author: { login: 'user' },
     }));
     mockGitHub.getPrCommits.mockResolvedValue(page(commits));
 
@@ -2085,9 +2345,15 @@ describe('githubGetPrCommitsHandler', () => {
   it('rejects invalid cursor (M9)', async () => {
     const handler = githubGetPrCommitsHandler({ github: mockGitHub as any });
 
-    await expect(handler(githubGetPrCommitsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: 'abc' }))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubGetPrCommitsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '0' }))).rejects.toThrow(ProtocolError);
-    await expect(handler(githubGetPrCommitsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '-5' }))).rejects.toThrow(ProtocolError);
+    await expect(
+      handler(githubGetPrCommitsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: 'abc' })),
+    ).rejects.toThrow(ProtocolError);
+    await expect(
+      handler(githubGetPrCommitsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '0' })),
+    ).rejects.toThrow(ProtocolError);
+    await expect(
+      handler(githubGetPrCommitsSchema.parse({ repo: 'Org/Repo', prNumber: 42, cursor: '-5' })),
+    ).rejects.toThrow(ProtocolError);
   });
 
   it('rejects invalid repo format (schema validation)', () => {
@@ -2104,40 +2370,74 @@ describe('githubGetFileContentsHandler', () => {
   });
 
   it('returns decoded file contents', async () => {
-    const result = { path: 'src/file.ts', content: 'console.log("hello");', encoding: 'base64', size: 24, sha: 'abc', truncated: false };
+    const result = {
+      path: 'src/file.ts',
+      content: 'console.log("hello");',
+      encoding: 'base64',
+      size: 24,
+      sha: 'abc',
+      truncated: false,
+    };
     mockGitHub.getFileContents.mockResolvedValue(result);
 
     const handler = githubGetFileContentsHandler({ github: mockGitHub as any });
     const response = await handler({ repo: 'Org/Repo', path: 'src/file.ts' });
 
-    expect(mockGitHub.getFileContents).toHaveBeenCalledWith('Org/Repo', 'src/file.ts', undefined, { startLine: undefined, endLine: undefined });
+    expect(mockGitHub.getFileContents).toHaveBeenCalledWith('Org/Repo', 'src/file.ts', undefined, {
+      startLine: undefined,
+      endLine: undefined,
+    });
     const parsed = JSON.parse(response.content[0].text);
     expect(parsed.content).toBe('console.log("hello");');
     expect(parsed.truncated).toBe(false);
   });
 
   it('passes ref when provided', async () => {
-    mockGitHub.getFileContents.mockResolvedValue({ path: 'f.ts', content: '', encoding: 'base64', size: 0, truncated: false });
+    mockGitHub.getFileContents.mockResolvedValue({
+      path: 'f.ts',
+      content: '',
+      encoding: 'base64',
+      size: 0,
+      truncated: false,
+    });
 
     const handler = githubGetFileContentsHandler({ github: mockGitHub as any });
     await handler({ repo: 'Org/Repo', path: 'f.ts', ref: 'main' });
 
-    expect(mockGitHub.getFileContents).toHaveBeenCalledWith('Org/Repo', 'f.ts', 'main', { startLine: undefined, endLine: undefined });
+    expect(mockGitHub.getFileContents).toHaveBeenCalledWith('Org/Repo', 'f.ts', 'main', {
+      startLine: undefined,
+      endLine: undefined,
+    });
   });
 
   it('passes startLine and endLine through', async () => {
-    mockGitHub.getFileContents.mockResolvedValue({ path: 'f.ts', content: 'b', encoding: 'base64', size: 5, truncated: false, totalLines: 3 });
+    mockGitHub.getFileContents.mockResolvedValue({
+      path: 'f.ts',
+      content: 'b',
+      encoding: 'base64',
+      size: 5,
+      truncated: false,
+      totalLines: 3,
+    });
 
     const handler = githubGetFileContentsHandler({ github: mockGitHub as any });
     const response = await handler({ repo: 'Org/Repo', path: 'f.ts', startLine: 2, endLine: 2 });
 
-    expect(mockGitHub.getFileContents).toHaveBeenCalledWith('Org/Repo', 'f.ts', undefined, { startLine: 2, endLine: 2 });
+    expect(mockGitHub.getFileContents).toHaveBeenCalledWith('Org/Repo', 'f.ts', undefined, {
+      startLine: 2,
+      endLine: 2,
+    });
     expect(JSON.parse(response.content[0].text).totalLines).toBe(3);
   });
 
   it('rejects startLine greater than endLine (schema validation)', () => {
-    expect(() => githubGetFileContentsSchema.parse({ repo: 'Org/Repo', path: 'f.ts', startLine: 5, endLine: 2 })).toThrow();
-    expect(githubGetFileContentsSchema.parse({ repo: 'Org/Repo', path: 'f.ts' })).toEqual({ repo: 'Org/Repo', path: 'f.ts' });
+    expect(() =>
+      githubGetFileContentsSchema.parse({ repo: 'Org/Repo', path: 'f.ts', startLine: 5, endLine: 2 }),
+    ).toThrow();
+    expect(githubGetFileContentsSchema.parse({ repo: 'Org/Repo', path: 'f.ts' })).toEqual({
+      repo: 'Org/Repo',
+      path: 'f.ts',
+    });
   });
 
   it('rejects invalid repo format (schema validation)', () => {
@@ -2163,13 +2463,57 @@ describe('list tools page through GitHub without skipping or repeating items', (
   });
 
   const tools: [string, (args: any) => Promise<{ content: { text: string }[] }>][] = [
-    ['github_get_pr_comments', (a) => githubGetPrCommentsHandler({ github: { getPrComments: (_r: string, _n: number, o: any) => fakeEndpoint(o) } as any })({ repo: 'Org/Repo', prNumber: 1, ...a })],
-    ['github_list_branches', (a) => githubListBranchesHandler({ github: { listBranches: (_r: string, o: any) => fakeEndpoint(o) } as any })({ repo: 'Org/Repo', ...a })],
-    ['github_get_pr_files', (a) => githubGetPrFilesHandler({ github: { getPrFiles: (_r: string, _n: number, o: any) => fakeEndpoint(o) } as any })({ repo: 'Org/Repo', prNumber: 1, ...a })],
-    ['github_get_pr_commits', (a) => githubGetPrCommitsHandler({ github: { getPrCommits: (_r: string, _n: number, o: any) => fakeEndpoint(o) } as any })({ repo: 'Org/Repo', prNumber: 1, ...a })],
-    ['github_get_pr_review_comments', (a) => githubGetPrReviewCommentsHandler({ github: { getPrReviewComments: (_r: string, _n: number, o: any) => fakeEndpoint(o) } as any })({ repo: 'Org/Repo', prNumber: 1, ...a })],
-    ['github_search_prs', (a) => githubSearchPrsHandler({ github: { searchPullRequestsByQuery: (o: any) => fakeEndpoint(o) } as any })({ author: 'alice', ...a })],
-    ['github_get_pr_reviews', (a) => githubGetPrReviewsHandler({ github: { getPullRequestReviews: (_r: string, _n: number, o: any) => fakeEndpoint(o) } as any })({ repo: 'Org/Repo', prNumber: 1, ...a })],
+    [
+      'github_get_pr_comments',
+      (a) =>
+        githubGetPrCommentsHandler({
+          github: { getPrComments: (_r: string, _n: number, o: any) => fakeEndpoint(o) } as any,
+        })({ repo: 'Org/Repo', prNumber: 1, ...a }),
+    ],
+    [
+      'github_list_branches',
+      (a) =>
+        githubListBranchesHandler({ github: { listBranches: (_r: string, o: any) => fakeEndpoint(o) } as any })({
+          repo: 'Org/Repo',
+          ...a,
+        }),
+    ],
+    [
+      'github_get_pr_files',
+      (a) =>
+        githubGetPrFilesHandler({ github: { getPrFiles: (_r: string, _n: number, o: any) => fakeEndpoint(o) } as any })(
+          { repo: 'Org/Repo', prNumber: 1, ...a },
+        ),
+    ],
+    [
+      'github_get_pr_commits',
+      (a) =>
+        githubGetPrCommitsHandler({
+          github: { getPrCommits: (_r: string, _n: number, o: any) => fakeEndpoint(o) } as any,
+        })({ repo: 'Org/Repo', prNumber: 1, ...a }),
+    ],
+    [
+      'github_get_pr_review_comments',
+      (a) =>
+        githubGetPrReviewCommentsHandler({
+          github: { getPrReviewComments: (_r: string, _n: number, o: any) => fakeEndpoint(o) } as any,
+        })({ repo: 'Org/Repo', prNumber: 1, ...a }),
+    ],
+    [
+      'github_search_prs',
+      (a) =>
+        githubSearchPrsHandler({ github: { searchPullRequestsByQuery: (o: any) => fakeEndpoint(o) } as any })({
+          author: 'alice',
+          ...a,
+        }),
+    ],
+    [
+      'github_get_pr_reviews',
+      (a) =>
+        githubGetPrReviewsHandler({
+          github: { getPullRequestReviews: (_r: string, _n: number, o: any) => fakeEndpoint(o) } as any,
+        })({ repo: 'Org/Repo', prNumber: 1, ...a }),
+    ],
   ];
 
   describe.each(tools)('%s', (_name, call) => {

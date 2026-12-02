@@ -11,10 +11,10 @@ The `JiraClient`, `GitHubClient`, and utility modules (`slim.ts`, `config.ts`) l
 
 ### Architecture Layers
 
-| Layer | Location | Responsibility |
-|-------|----------|----------------|
-| **Service layer** | `src/services/` | API clients (`JiraClient`, `GitHubClient`), data shapes (`SlimIssue`, `PrInfo`), slim transformations, config loading |
-| **Integration layer** | `src/integrations/` | MCP server bootstrap, integration modules, tool/resource/prompt registration, DI wiring |
+| Layer                 | Location            | Responsibility                                                                                                        |
+| --------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Service layer**     | `src/services/`     | API clients (`JiraClient`, `GitHubClient`), data shapes (`SlimIssue`, `PrInfo`), slim transformations, config loading |
+| **Integration layer** | `src/integrations/` | MCP server bootstrap, integration modules, tool/resource/prompt registration, DI wiring                               |
 
 - The standalone CLI (`npm run cli` in `../jira-cli/`) is deprecated but still available as a legacy convenience.
 
@@ -113,12 +113,14 @@ Handlers receive input the SDK has already validated against the zod schema (def
 ### Module Registry
 
 **Static, not auto-discovered.** The registry at `src/integrations/index.ts` explicitly imports and exports all module implementations. Adding a new integration requires:
+
 1. Creating `src/integrations/<name>/` with an `IntegrationModule` implementation
 2. Adding its import to `src/integrations/index.ts`
 
 ### Safe Bootstrap
 
 `buildRuntime` in `mcp-server.ts` constructs each enabled client inside a try/catch (`createClient`), so a client that throws (for example `loadConfig()` with missing Jira env vars) is logged and its module skipped rather than crashing. The bootstrap flow:
+
 1. Read `process.env` directly for conditional module checks
 2. Create client instances only for qualified modules, once per process
 3. `assembleRuntime` collects descriptors and handlers once (the Slack write gate is created here)
@@ -155,10 +157,10 @@ interface PaginatedResponse<T> {
 
 Parameters accepted by every list tool:
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `cursor` | `string` | — | Opaque pagination token |
-| `limit` | integer | `20` | Items per page (1 to 100, published in the schema) |
+| Parameter | Type     | Default | Description                                        |
+| --------- | -------- | ------- | -------------------------------------------------- |
+| `cursor`  | `string` | —       | Opaque pagination token                            |
+| `limit`   | integer  | `20`    | Items per page (1 to 100, published in the schema) |
 
 - `total` is **not** part of the generic envelope — added per-tool only when the backing API provides it.
 - `offset` is dropped entirely; cursors are more stable.
@@ -186,22 +188,22 @@ Use **plural** for list-style tools, **singular** when the tool returns or acts 
 
 Exactly one sentence. Concise. No filler.
 
-| Tool | Description |
-|------|-------------|
-| `jira_get_issues` | "Fetch one or more Jira issues. Pass `key` for a single issue, or `jql` to search." |
-| `jira_get_changelogs` | "Get changelog entries for one or more Jira issues, newest first, grouped by issue key." |
-| `jira_list_fields` | "List Jira fields (id, name, custom) — use to find custom field IDs like Story Points." |
-| `jira_list_components` | "List a Jira project's components (id, name) — use to find valid names for the Components field." |
-| `jira_create_issue` | "Create a new Jira issue in a project." |
-| `jira_update_issue` | "Update fields on an existing Jira issue." |
-| `jira_transition_issue` | "Transition a Jira issue to a new status." |
-| `jira_add_comment` | "Add a comment to a Jira issue; `format` is "text" (default, plain text) which makes the whole body ONE paragraph, "markdown" (use it for headings, bullet/ordered lists with one option per bullet, bold, code, links and tables, e.g. "\| A \| B \|\n\|---\|---\|\n\| 1 \| 2 \|"), "adf" (a complete ADF JSON document, sent unchanged) or "wiki" (Jira wiki markup, sent as written, e.g. "!shot.png\|thumbnail!" for an attached image)." |
-| `github_get_prs` | "Find pull requests for one or more issue keys." |
-| `github_create_pr` | "Create a pull request from a branch." |
-| `github_add_pr_comment` | "Add an issue-level comment to a pull request." |
-| `github_update_pr` | "Update an existing pull request (title, body, state, base branch, or maintainer settings)." |
-| `github_list_branches` | "List branches in a GitHub repository." |
-| `mcp_get_health` | "Report which integrations are active." |
+| Tool                    | Description                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jira_get_issues`       | "Fetch one or more Jira issues. Pass `key` for a single issue, or `jql` to search."                                                                                                                                                                                                                                                                                                                                                           |
+| `jira_get_changelogs`   | "Get changelog entries for one or more Jira issues, newest first, grouped by issue key."                                                                                                                                                                                                                                                                                                                                                      |
+| `jira_list_fields`      | "List Jira fields (id, name, custom) — use to find custom field IDs like Story Points."                                                                                                                                                                                                                                                                                                                                                       |
+| `jira_list_components`  | "List a Jira project's components (id, name) — use to find valid names for the Components field."                                                                                                                                                                                                                                                                                                                                             |
+| `jira_create_issue`     | "Create a new Jira issue in a project."                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `jira_update_issue`     | "Update fields on an existing Jira issue."                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `jira_transition_issue` | "Transition a Jira issue to a new status."                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `jira_add_comment`      | "Add a comment to a Jira issue; `format` is "text" (default, plain text) which makes the whole body ONE paragraph, "markdown" (use it for headings, bullet/ordered lists with one option per bullet, bold, code, links and tables, e.g. "\| A \| B \|\n\|---\|---\|\n\| 1 \| 2 \|"), "adf" (a complete ADF JSON document, sent unchanged) or "wiki" (Jira wiki markup, sent as written, e.g. "!shot.png\|thumbnail!" for an attached image)." |
+| `github_get_prs`        | "Find pull requests for one or more issue keys."                                                                                                                                                                                                                                                                                                                                                                                              |
+| `github_create_pr`      | "Create a pull request from a branch."                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `github_add_pr_comment` | "Add an issue-level comment to a pull request."                                                                                                                                                                                                                                                                                                                                                                                               |
+| `github_update_pr`      | "Update an existing pull request (title, body, state, base branch, or maintainer settings)."                                                                                                                                                                                                                                                                                                                                                  |
+| `github_list_branches`  | "List branches in a GitHub repository."                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `mcp_get_health`        | "Report which integrations are active."                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 **Stated exception: the Slack tools.** Each description is still one sentence, but 135 to 359 characters, because it carries what an agent needs on first read: the item cap, how to page (`nextPageToken` as `{cursor}` items), which `fields` opt in to text, and for `slack_prepare_write` the show-then-confirm rule. They live in `src/integrations/slack/module.ts`.
 
@@ -230,28 +232,28 @@ After pulling a change to dependencies, run `npm ci` before restarting the MCP c
 
 ## Running
 
-| Command | Description |
-|---------|-------------|
-| `npm run mcp` | Dev mode — `tsx` TypeScript execution, stdio transport |
-| `npm run mcp:prod` | Production — compiled JS (`npm run build` first) |
-| `npm run mcp:inspect` | Launch MCP inspector for debugging |
-| `npm run build` | TypeScript compilation (`tsc`) |
-| `npm run typecheck` | TypeScript type-check only (`tsc --noEmit`) |
+| Command                   | Description                                                         |
+| ------------------------- | ------------------------------------------------------------------- |
+| `npm run mcp`             | Dev mode — `tsx` TypeScript execution, stdio transport              |
+| `npm run mcp:prod`        | Production — compiled JS (`npm run build` first)                    |
+| `npm run mcp:inspect`     | Launch MCP inspector for debugging                                  |
+| `npm run build`           | TypeScript compilation (`tsc`)                                      |
+| `npm run typecheck`       | TypeScript type-check only (`tsc --noEmit`)                         |
 | `npm run typecheck:tests` | Type-check tests and fixtures as well (`tsc -p tsconfig.test.json`) |
-| `npm run test` | Run all tests (vitest) |
-| `npm run test:watch` | Vitest watch mode |
+| `npm run test`            | Run all tests (vitest)                                              |
+| `npm run test:watch`      | Vitest watch mode                                                   |
 
 ### Configuration
 
 All optional — tools only register if their env vars are present:
 
-| Variable | Integration | Required for |
-|----------|-------------|-------------|
-| `JIRA_BASE_URL` + `JIRA_EMAIL` + `JIRA_TOKEN` | Jira | All Jira tools |
-| `GH_TOKEN` | GitHub | All GitHub tools / PR search |
-| `JENKINS_URL` + `JENKINS_USER` + `JENKINS_TOKEN` | Jenkins | All Jenkins tools (read-only) |
-| `SLACK_ENABLED` | Slack | All 12 Slack tools (exact value `true`); client id in `~/.config/slack/toolkit-mcp/app.json`, see `docs/slack.md` |
-| `MCP_LOG_LEVEL` | Server | `silent` \| `info` (default) \| `debug` (one stderr line per tool call: name, `ok`/`error`, duration) |
+| Variable                                         | Integration | Required for                                                                                                      |
+| ------------------------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| `JIRA_BASE_URL` + `JIRA_EMAIL` + `JIRA_TOKEN`    | Jira        | All Jira tools                                                                                                    |
+| `GH_TOKEN`                                       | GitHub      | All GitHub tools / PR search                                                                                      |
+| `JENKINS_URL` + `JENKINS_USER` + `JENKINS_TOKEN` | Jenkins     | All Jenkins tools (read-only)                                                                                     |
+| `SLACK_ENABLED`                                  | Slack       | All 12 Slack tools (exact value `true`); client id in `~/.config/slack/toolkit-mcp/app.json`, see `docs/slack.md` |
+| `MCP_LOG_LEVEL`                                  | Server      | `silent` \| `info` (default) \| `debug` (one stderr line per tool call: name, `ok`/`error`, duration)             |
 
 Full `.env.example` in project root.
 
@@ -302,27 +304,27 @@ This avoids needing real credentials or network calls.
 
 ### Test Files
 
-| File | What it tests |
-|------|---------------|
-| `src/services/github/github-client.test.ts` | GitHubClient class (54 tests) |
-| `src/services/error-helpers.test.ts` | describeError / describeGitHubError (9 tests) |
-| `src/integrations/jira/module.test.ts` | Jira module — tool handlers with mock JiraClient |
-| `src/integrations/github/module.test.ts` | GitHub module — tool handlers with mock GitHubClient |
-| `src/integrations/jira/index.test.ts` | JiraModule — needsEnv, resources, prompts |
-| `src/integrations/github/index.test.ts` | GitHubModule — needsEnv, resources |
-| `src/integrations/index.test.ts` | Module registry; the reviewed title and annotation table for all 82 tools |
-| `src/integrations/register.test.ts` | Adapter: `describeToolError` branches, debug log line per call |
-| `src/integrations/annotation-presets.test.ts` | Every module takes its hints from the shared presets |
-| `src/mcp-server.test.ts` | In-memory client on `createServer`: tools/list contents, schemas and size, tool errors, input validation, resources, prompts, conditional registration, factory, process hooks |
-| `src/stdio.e2e.test.ts` | Spawned server over stdio: legacy (2025-11-25, 2025-06-18) and 2026-07-28 clients, `skills/list` and skill files, health, shutdown |
-| `src/project-contract.test.ts` | Dependency pins, SDK imports, removed names in docs, CHANGELOG heading |
-| `src/mcp-config.test.ts` | Log level and logger |
-| `src/mcp-health.test.ts` | Health handler |
-| `src/mcp-skills.test.ts` | Served skill: strict catalog build, every file published, guide names exactly the registered tools and every top-level parameter, load failures |
-| `src/node-version.test.ts` | Node guard: `assertSupportedNode`, and `MINIMUM_NODE_MAJOR` read from `engines.node` |
-| `src/launcher.e2e.test.ts` | `bin/toolkit-mcp` with fake nvm and PATH `node` shims: picks the `.nvmrc` node, falls back to PATH, runs from the repo root, nothing on stdout (POSIX only) |
-| `src/services/slack/*.test.ts` | Slack service layer — credential store, app config, login and loopback listener, client, model, links, cursors, batch runner, upload source, scope table |
-| `src/integrations/slack/*.test.ts` | Slack module — session, read and write tools, write gate, registration; plus the cross-cutting `secrets`, `privacy`, `write-gating` and `workspace-neutral` suites |
+| File                                          | What it tests                                                                                                                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/services/github/github-client.test.ts`   | GitHubClient class (54 tests)                                                                                                                                                  |
+| `src/services/error-helpers.test.ts`          | describeError / describeGitHubError (9 tests)                                                                                                                                  |
+| `src/integrations/jira/module.test.ts`        | Jira module — tool handlers with mock JiraClient                                                                                                                               |
+| `src/integrations/github/module.test.ts`      | GitHub module — tool handlers with mock GitHubClient                                                                                                                           |
+| `src/integrations/jira/index.test.ts`         | JiraModule — needsEnv, resources, prompts                                                                                                                                      |
+| `src/integrations/github/index.test.ts`       | GitHubModule — needsEnv, resources                                                                                                                                             |
+| `src/integrations/index.test.ts`              | Module registry; the reviewed title and annotation table for all 82 tools                                                                                                      |
+| `src/integrations/register.test.ts`           | Adapter: `describeToolError` branches, debug log line per call                                                                                                                 |
+| `src/integrations/annotation-presets.test.ts` | Every module takes its hints from the shared presets                                                                                                                           |
+| `src/mcp-server.test.ts`                      | In-memory client on `createServer`: tools/list contents, schemas and size, tool errors, input validation, resources, prompts, conditional registration, factory, process hooks |
+| `src/stdio.e2e.test.ts`                       | Spawned server over stdio: legacy (2025-11-25, 2025-06-18) and 2026-07-28 clients, `skills/list` and skill files, health, shutdown                                             |
+| `src/project-contract.test.ts`                | Dependency pins, SDK imports, removed names in docs, CHANGELOG heading                                                                                                         |
+| `src/mcp-config.test.ts`                      | Log level and logger                                                                                                                                                           |
+| `src/mcp-health.test.ts`                      | Health handler                                                                                                                                                                 |
+| `src/mcp-skills.test.ts`                      | Served skill: strict catalog build, every file published, guide names exactly the registered tools and every top-level parameter, load failures                                |
+| `src/node-version.test.ts`                    | Node guard: `assertSupportedNode`, and `MINIMUM_NODE_MAJOR` read from `engines.node`                                                                                           |
+| `src/launcher.e2e.test.ts`                    | `bin/toolkit-mcp` with fake nvm and PATH `node` shims: picks the `.nvmrc` node, falls back to PATH, runs from the repo root, nothing on stdout (POSIX only)                    |
+| `src/services/slack/*.test.ts`                | Slack service layer — credential store, app config, login and loopback listener, client, model, links, cursors, batch runner, upload source, scope table                       |
+| `src/integrations/slack/*.test.ts`            | Slack module — session, read and write tools, write gate, registration; plus the cross-cutting `secrets`, `privacy`, `write-gating` and `workspace-neutral` suites             |
 
 Slack tests keep their synthetic builders and fakes in `__fixtures__/` folders beside them (`src/services/slack/__fixtures__/`, `src/integrations/slack/__fixtures__/`). Fixtures use only synthetic ids that carry the `EXAMPLE` marker and the placeholder workspaces `example-team` and `other-team`, never a real workspace, and the tests use a temp home with HTTP and the loopback client mocked. The `workspace-neutral` suite fails the test run if a shipped doc or the module names a real workspace. Fixtures are compiled into `dist` and counted in coverage, since `tsconfig.json` excludes only `*.test.ts`.
 

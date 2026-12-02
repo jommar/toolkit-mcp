@@ -57,15 +57,15 @@ After pulling a version with changed dependencies, run `npm ci` before restartin
 
 All variables are optional — tools only register if their required env vars are present.
 
-| Variable | Integration | Required for |
-|---|---|---|
-| `JIRA_BASE_URL` + `JIRA_EMAIL` + `JIRA_TOKEN` | Jira | All Jira tools, resources, and prompts |
-| `GH_TOKEN` | GitHub | All 30 GitHub tools and `github://prs/{issueKey}` resource |
-| `GH_REPOS` | GitHub | Comma-separated repo list for GitHub searches (default: `TransActComm/TravelTracker,TransActComm/Portage-backend,TransActComm/Portage-frontend`) |
-| `FIGMA_TOKEN` | Figma | All Figma tools |
-| `JENKINS_URL` + `JENKINS_USER` + `JENKINS_TOKEN` | Jenkins | All Jenkins tools (API token preferred over a password) |
-| `SLACK_ENABLED` | Slack | All 12 Slack tools, when set to exactly `true`. `slack_login` adopts the Slack web session dev-dashboard captured in `~/.config/slack/session.json`; without one, the Slack app's client id is read from `~/.config/slack/toolkit-mcp/app.json`, not the environment — see [`docs/slack.md`](docs/slack.md) |
-| `MCP_LOG_LEVEL` | Server | Log verbosity on stderr: `silent` (nothing), `info` (default: startup and registration lines), or `debug` (adds one line per tool call with the tool name, `ok` or `error`, and the duration; never arguments or results) |
+| Variable                                         | Integration | Required for                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `JIRA_BASE_URL` + `JIRA_EMAIL` + `JIRA_TOKEN`    | Jira        | All Jira tools, resources, and prompts                                                                                                                                                                                                                                                                      |
+| `GH_TOKEN`                                       | GitHub      | All 30 GitHub tools and `github://prs/{issueKey}` resource                                                                                                                                                                                                                                                  |
+| `GH_REPOS`                                       | GitHub      | Comma-separated repo list for GitHub searches (default: `TransActComm/TravelTracker,TransActComm/Portage-backend,TransActComm/Portage-frontend`)                                                                                                                                                            |
+| `FIGMA_TOKEN`                                    | Figma       | All Figma tools                                                                                                                                                                                                                                                                                             |
+| `JENKINS_URL` + `JENKINS_USER` + `JENKINS_TOKEN` | Jenkins     | All Jenkins tools (API token preferred over a password)                                                                                                                                                                                                                                                     |
+| `SLACK_ENABLED`                                  | Slack       | All 12 Slack tools, when set to exactly `true`. `slack_login` adopts the Slack web session dev-dashboard captured in `~/.config/slack/session.json`; without one, the Slack app's client id is read from `~/.config/slack/toolkit-mcp/app.json`, not the environment — see [`docs/slack.md`](docs/slack.md) |
+| `MCP_LOG_LEVEL`                                  | Server      | Log verbosity on stderr: `silent` (nothing), `info` (default: startup and registration lines), or `debug` (adds one line per tool call with the tool name, `ok` or `error`, and the duration; never arguments or results)                                                                                   |
 
 Full `.env.example` in the project root. If no integration env vars are set, the server starts with only the `mcp_get_health` tool — graceful degradation.
 
@@ -77,28 +77,28 @@ Tools are grouped by integration; all are conditional except the built-in `mcp_g
 
 ### Jira Tools (registered when `JIRA_BASE_URL` + `JIRA_EMAIL` + `JIRA_TOKEN` are set)
 
-| Tool | Description | Key Parameters |
-|---|---|---|
-| `jira_whoami` | Return the authenticated Jira user profile. | *(none)* |
-| `jira_get_issues` | Fetch one or more Jira issues. Pass `key` for a single issue, or `jql` to search. | `key`, `jql`, `limit`, `cursor`, `fields`, `adf`, `includeGithubPrs`, `includeSlackThreads` (see [Linked pull requests and Slack threads](#linked-pull-requests-and-slack-threads)) |
-| `jira_get_changelogs` | Get changelog entries for one or more Jira issues, newest first, grouped by issue key (e.g. `["PROJ-1", "EXAMPLE-1"]`). | `keys` (1–20), `limit` (per issue, default 20), `cursor` (single-key only), `fields`, `maxValueChars` (default 200; `0` = unlimited) |
-| `jira_list_components` | List a Jira project's components (id, name) — use to find valid names for the Components field. | `projectKey` |
-| `jira_create_issue` | Create a new Jira issue in a project. | `projectKey`, `issueType`, `summary`, `description`, `fields`, `components` |
-| `jira_update_issue` | Update fields on an existing Jira issue. | `key`, `fields` and/or `components` |
-| `jira_transition_issue` | Transition a Jira issue to a new status. | `key`, `transitionId` or `transitionName`, `comment` |
-| `jira_assign_issue` | Assign a Jira issue to a user or unassign it. | `key`, `assignee` (accountId, "me", or "none") |
-| `jira_add_comment` | Add a comment to a Jira issue — plain text by default, or rich text through `format` (see [Jira comment formats](#jira-comment-formats)). | `key`, `body`, `format`, `parentId` |
-| `jira_update_comment` | Update an existing comment on a Jira issue — plain text by default, or rich text through `format` (see [Jira comment formats](#jira-comment-formats)). | `key`, `commentId`, `body`, `format` |
-| `jira_link_issues` | Link two Jira issues together. | `inwardKey`, `outwardKey`, `type`, `comment` |
-| `jira_add_attachment` | Attach 1 to 10 local PNG, JPEG or GIF images (absolute paths, each at most 10 MiB) to a Jira issue in one upload. | `key`, `paths` |
+| Tool                    | Description                                                                                                                                            | Key Parameters                                                                                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jira_whoami`           | Return the authenticated Jira user profile.                                                                                                            | _(none)_                                                                                                                                                                            |
+| `jira_get_issues`       | Fetch one or more Jira issues. Pass `key` for a single issue, or `jql` to search.                                                                      | `key`, `jql`, `limit`, `cursor`, `fields`, `adf`, `includeGithubPrs`, `includeSlackThreads` (see [Linked pull requests and Slack threads](#linked-pull-requests-and-slack-threads)) |
+| `jira_get_changelogs`   | Get changelog entries for one or more Jira issues, newest first, grouped by issue key (e.g. `["PROJ-1", "EXAMPLE-1"]`).                                | `keys` (1–20), `limit` (per issue, default 20), `cursor` (single-key only), `fields`, `maxValueChars` (default 200; `0` = unlimited)                                                |
+| `jira_list_components`  | List a Jira project's components (id, name) — use to find valid names for the Components field.                                                        | `projectKey`                                                                                                                                                                        |
+| `jira_create_issue`     | Create a new Jira issue in a project.                                                                                                                  | `projectKey`, `issueType`, `summary`, `description`, `fields`, `components`                                                                                                         |
+| `jira_update_issue`     | Update fields on an existing Jira issue.                                                                                                               | `key`, `fields` and/or `components`                                                                                                                                                 |
+| `jira_transition_issue` | Transition a Jira issue to a new status.                                                                                                               | `key`, `transitionId` or `transitionName`, `comment`                                                                                                                                |
+| `jira_assign_issue`     | Assign a Jira issue to a user or unassign it.                                                                                                          | `key`, `assignee` (accountId, "me", or "none")                                                                                                                                      |
+| `jira_add_comment`      | Add a comment to a Jira issue — plain text by default, or rich text through `format` (see [Jira comment formats](#jira-comment-formats)).              | `key`, `body`, `format`, `parentId`                                                                                                                                                 |
+| `jira_update_comment`   | Update an existing comment on a Jira issue — plain text by default, or rich text through `format` (see [Jira comment formats](#jira-comment-formats)). | `key`, `commentId`, `body`, `format`                                                                                                                                                |
+| `jira_link_issues`      | Link two Jira issues together.                                                                                                                         | `inwardKey`, `outwardKey`, `type`, `comment`                                                                                                                                        |
+| `jira_add_attachment`   | Attach 1 to 10 local PNG, JPEG or GIF images (absolute paths, each at most 10 MiB) to a Jira issue in one upload.                                      | `key`, `paths`                                                                                                                                                                      |
 
 #### Linked pull requests and Slack threads
 
 `jira_get_issues` can attach, to each issue it returns, the GitHub pull requests and the Slack threads that mention it, so the links come back in the same response (both `key` and `jql` modes). Both flags default to off, and with neither set the response is unchanged.
 
-| Flag | Adds to each issue | Looked up for |
-|---|---|---|
-| `includeGithubPrs` | `pullRequests`: `{number, title, state, repo, htmlUrl, reviewStatus}` for every PR (open, closed and merged) that names the issue key, found with the same search as `github_get_prs` (a TAP key also finds PRs still titled with the pre-rename TRIPS key) | the first 20 issues |
+| Flag                  | Adds to each issue                                                                                                                                                                                                                                                                                                                         | Looked up for                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| `includeGithubPrs`    | `pullRequests`: `{number, title, state, repo, htmlUrl, reviewStatus}` for every PR (open, closed and merged) that names the issue key, found with the same search as `github_get_prs` (a TAP key also finds PRs still titled with the pre-rename TRIPS key)                                                                                | the first 20 issues                         |
 | `includeSlackThreads` | `slackThreads`: up to 5 `{permalink, channel, channelId, threadTs, at}`, newest match first. `permalink` points at the thread root; several matches in one thread collapse into one entry, and `at` is the newest matching message. Links only, never message text. Channels only: direct and group messages and bot messages are left out | the first 10 issues (one Slack search each) |
 
 An empty array means the lookup ran and found nothing; a missing key means it did not run. When a lookup does not run, or fails, the issues are still returned and the envelope gains a `warnings` array (absent otherwise): an integration that is not active (`GH_TOKEN` unset; `SLACK_ENABLED` not `true`, or no `slack_login` session), an API error on that lookup, or a lookup limited to the first N issues. A Slack search that fails for some issues leaves `slackThreads` off just those issues, and the GitHub lookup, the Slack lookups of the other issues and the issues themselves are unaffected.
@@ -126,12 +126,12 @@ An empty array means the lookup ran and found nothing; a missing key means it di
 
 `jira_add_comment` and `jira_update_comment` take an optional `format` that says how `body` is read:
 
-| `format` | `body` is | Result |
-|---|---|---|
-| `text` (default) | Plain text | One ADF paragraph, exactly as before; only `[~accountid:<id>]` tokens become mentions. Markdown syntax is not interpreted. |
-| `markdown` | Markdown (GFM) | Converted to ADF: paragraphs, headings, **bold**, *italic*, ~~strikethrough~~, `inline code`, links, bullet and ordered lists (nestable), fenced code blocks (with language), blockquotes, horizontal rules and pipe tables (header row becomes header cells). A single newline inside a paragraph is a line break, and `[~accountid:<id>]` tokens still become mentions in paragraphs, headings, list items and table cells. |
-| `adf` | A JSON string of a complete ADF document | Sent unchanged, with no mention conversion; the escape hatch for colours, status lozenges and panels. Only the outer shape is checked (`type: "doc"`, `version: 1`, `content` an array) and a bad document is rejected before any API call. |
-| `wiki` | Jira wiki markup | Sent unchanged as a string through REST v2 (`/rest/api/2`), with no Markdown or mention conversion; `!shot.png\|thumbnail!` shows an image already attached to the issue (for example with `jira_add_attachment`) inline. Top-level only: `parentId` with `wiki` is refused before any API call. |
+| `format`         | `body` is                                | Result                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text` (default) | Plain text                               | One ADF paragraph, exactly as before; only `[~accountid:<id>]` tokens become mentions. Markdown syntax is not interpreted.                                                                                                                                                                                                                                                                                                    |
+| `markdown`       | Markdown (GFM)                           | Converted to ADF: paragraphs, headings, **bold**, _italic_, ~~strikethrough~~, `inline code`, links, bullet and ordered lists (nestable), fenced code blocks (with language), blockquotes, horizontal rules and pipe tables (header row becomes header cells). A single newline inside a paragraph is a line break, and `[~accountid:<id>]` tokens still become mentions in paragraphs, headings, list items and table cells. |
+| `adf`            | A JSON string of a complete ADF document | Sent unchanged, with no mention conversion; the escape hatch for colours, status lozenges and panels. Only the outer shape is checked (`type: "doc"`, `version: 1`, `content` an array) and a bad document is rejected before any API call.                                                                                                                                                                                   |
+| `wiki`           | Jira wiki markup                         | Sent unchanged as a string through REST v2 (`/rest/api/2`), with no Markdown or mention conversion; `!shot.png\|thumbnail!` shows an image already attached to the issue (for example with `jira_add_attachment`) inline. Top-level only: `parentId` with `wiki` is refused before any API call.                                                                                                                              |
 
 ```json
 {"key":"TAP-1","format":"markdown","body":"**Result:** 2 pass\n\n| AC | Result |\n|---|---|\n| AC1 | PASS |\n| AC2 | NOT VERIFIED |"}
@@ -141,21 +141,21 @@ Markdown limits: images become links to their source, relative links are kept as
 
 ### GitHub Tools (registered when `GH_TOKEN` is set)
 
-| Tool | Description | Key Parameters |
-|---|---|---|
-| `github_get_code_review_ready` | Fetch Jira tickets in a given status (default "Ready For Code Review") and report which have every PR approved by a human (bot and author approvals ignored). | `status`, `project`, `assignee`, `prState` |
-| `github_get_prs` | Find pull requests for one or more issue keys. Supports title/body search and optional branch-name matching. | `issueKey`, `keys`, `state`, `limit`, `cursor`, `searchBranches` |
-| `github_get_copilot_unresolved_prs` | List PRs with full originating comment bodies from every unresolved Copilot-started review thread. | `repo` (required), `prNumbers`, `state`, `limit`, `cursor` |
-| `github_create_pr` | Create a pull request on GitHub. | `repo`, `title`, `head`, `base`, `body`, `draft` |
-| `github_add_pr_comment` | Add an issue-level comment to a pull request. | `repo`, `prNumber`, `body` |
-| `github_get_pr_comments` | List issue-level (conversation) comments on a pull request. | `repo`, `prNumber`, `limit`, `cursor` |
-| `github_update_pr_comment` | Update an existing issue-level comment on a pull request by comment ID. | `repo`, `commentId`, `body` |
-| `github_list_branches` | List branches for a repository. | `repo`, `limit`, `cursor` |
-| `github_get_pr_details` | Get full PR details (body, files changed, additions/deletions, mergeable state, base/head branches) by repo + PR number. | `repo`, `prNumber` |
-| `github_get_pr_reviews` | Get PR review comments and review thread summaries. | `repo`, `prNumber` |
-| `github_get_pr_checks` | Get PR status check / CI results (check-runs for the latest commit on the PR). | `repo`, `prNumber` |
-| `github_update_pr` | Update an existing pull request (title, body, state, base branch, or maintainer settings). | `repo`, `prNumber`, `title`, `body`, `state`, `base`, `maintainerCanModify` |
-| `github_search_prs` | Flexible PR search by author, repo, state, or free-text query. Provide at least one of `query`, `author`, or `repo`. | `query`, `author`, `repo`, `state`, `limit`, `cursor` |
+| Tool                                | Description                                                                                                                                                   | Key Parameters                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `github_get_code_review_ready`      | Fetch Jira tickets in a given status (default "Ready For Code Review") and report which have every PR approved by a human (bot and author approvals ignored). | `status`, `project`, `assignee`, `prState`                                  |
+| `github_get_prs`                    | Find pull requests for one or more issue keys. Supports title/body search and optional branch-name matching.                                                  | `issueKey`, `keys`, `state`, `limit`, `cursor`, `searchBranches`            |
+| `github_get_copilot_unresolved_prs` | List PRs with full originating comment bodies from every unresolved Copilot-started review thread.                                                            | `repo` (required), `prNumbers`, `state`, `limit`, `cursor`                  |
+| `github_create_pr`                  | Create a pull request on GitHub.                                                                                                                              | `repo`, `title`, `head`, `base`, `body`, `draft`                            |
+| `github_add_pr_comment`             | Add an issue-level comment to a pull request.                                                                                                                 | `repo`, `prNumber`, `body`                                                  |
+| `github_get_pr_comments`            | List issue-level (conversation) comments on a pull request.                                                                                                   | `repo`, `prNumber`, `limit`, `cursor`                                       |
+| `github_update_pr_comment`          | Update an existing issue-level comment on a pull request by comment ID.                                                                                       | `repo`, `commentId`, `body`                                                 |
+| `github_list_branches`              | List branches for a repository.                                                                                                                               | `repo`, `limit`, `cursor`                                                   |
+| `github_get_pr_details`             | Get full PR details (body, files changed, additions/deletions, mergeable state, base/head branches) by repo + PR number.                                      | `repo`, `prNumber`                                                          |
+| `github_get_pr_reviews`             | Get PR review comments and review thread summaries.                                                                                                           | `repo`, `prNumber`                                                          |
+| `github_get_pr_checks`              | Get PR status check / CI results (check-runs for the latest commit on the PR).                                                                                | `repo`, `prNumber`                                                          |
+| `github_update_pr`                  | Update an existing pull request (title, body, state, base branch, or maintainer settings).                                                                    | `repo`, `prNumber`, `title`, `body`, `state`, `base`, `maintainerCanModify` |
+| `github_search_prs`                 | Flexible PR search by author, repo, state, or free-text query. Provide at least one of `query`, `author`, or `repo`.                                          | `query`, `author`, `repo`, `state`, `limit`, `cursor`                       |
 
 #### PRs with unresolved Copilot review threads
 
@@ -182,47 +182,47 @@ If a PR's threads cannot be inspected, successful PR results with their comments
 
 ### Figma Tools (registered when `FIGMA_TOKEN` is set)
 
-| Tool | Description | Key Parameters |
-|---|---|---|
-| `figma_get_me` | Return the authenticated Figma user profile. | *(none)* |
-| `figma_get_file` | Get a Figma file overview (name, pages, last modified). | `fileKey` |
-| `figma_get_nodes` | Inspect specific nodes/design elements by ID. | `fileKey`, `ids` |
-| `figma_get_images` | Export frames as PNG/SVG/PDF image URLs. | `fileKey`, `ids`, `format`, `scale` |
-| `figma_get_comments` | Read design comments on a file. | `fileKey` |
-| `figma_get_styles` | List colors, text styles, and effects. | `fileKey` |
-| `figma_get_variables` | List design tokens and variable collections. | `fileKey` |
-| `figma_get_versions` | List version history for a file. | `fileKey` |
+| Tool                  | Description                                             | Key Parameters                      |
+| --------------------- | ------------------------------------------------------- | ----------------------------------- |
+| `figma_get_me`        | Return the authenticated Figma user profile.            | _(none)_                            |
+| `figma_get_file`      | Get a Figma file overview (name, pages, last modified). | `fileKey`                           |
+| `figma_get_nodes`     | Inspect specific nodes/design elements by ID.           | `fileKey`, `ids`                    |
+| `figma_get_images`    | Export frames as PNG/SVG/PDF image URLs.                | `fileKey`, `ids`, `format`, `scale` |
+| `figma_get_comments`  | Read design comments on a file.                         | `fileKey`                           |
+| `figma_get_styles`    | List colors, text styles, and effects.                  | `fileKey`                           |
+| `figma_get_variables` | List design tokens and variable collections.            | `fileKey`                           |
+| `figma_get_versions`  | List version history for a file.                        | `fileKey`                           |
 
 ### Jenkins Tools (registered when `JENKINS_URL` + `JENKINS_USER` + `JENKINS_TOKEN` are set)
 
 Read-only. All list tools return the paginated response shape (`items`, `nextPageToken`, `hasMore`); pass the returned `nextPageToken` back as `cursor` for the next page.
 
-| Tool | Description | Key Parameters |
-|---|---|---|
-| `jenkins_get_jobs` | List Jenkins jobs with their current build status. | `limit`, `cursor` |
-| `jenkins_get_builds` | List recent builds for a job (newest first), paginated. | `job`, `limit`, `cursor` |
-| `jenkins_get_build` | Get details for a single build; omit `buildNumber` for the most recent. | `job`, `buildNumber` |
-| `jenkins_get_console` | Get a build console log, paginated by line; omit `buildNumber` for the most recent. | `job`, `buildNumber`, `limit`, `cursor` |
-| `jenkins_healthcheck` | Report whether the last build of each requested job succeeded; omit `jobs` to check all visible jobs. | `jobs` |
+| Tool                  | Description                                                                                           | Key Parameters                          |
+| --------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `jenkins_get_jobs`    | List Jenkins jobs with their current build status.                                                    | `limit`, `cursor`                       |
+| `jenkins_get_builds`  | List recent builds for a job (newest first), paginated.                                               | `job`, `limit`, `cursor`                |
+| `jenkins_get_build`   | Get details for a single build; omit `buildNumber` for the most recent.                               | `job`, `buildNumber`                    |
+| `jenkins_get_console` | Get a build console log, paginated by line; omit `buildNumber` for the most recent.                   | `job`, `buildNumber`, `limit`, `cursor` |
+| `jenkins_healthcheck` | Report whether the last build of each requested job succeeded; omit `jobs` to check all visible jobs. | `jobs`                                  |
 
 ### Slack Tools (registered when `SLACK_ENABLED=true`)
 
 Twelve tools that read Slack and its Activity feed as you, download a file to a path you choose and, behind a preview-then-confirm gate, post, react, upload and mark activity read. Login takes the shortest route available: if dev-dashboard has captured your Slack web session in `~/.config/slack/session.json`, `slack_login` adopts it and no Slack app is needed; otherwise create the app from the shipped manifest `docs/slack-app-manifest.json`, write the one-time config file and log in by link. Both routes, every limit and every error code are in [`docs/slack.md`](docs/slack.md). Every read tool and `slack_prepare_write` takes an array of 1 to n items and returns one result per item; `slack_download_file` takes one file per call and `slack_get_activity` reads one feed page per call. The Activity feed and `mark_read` need the dev-dashboard session login.
 
-| Tool | Description | Key Parameters |
-|---|---|---|
-| `slack_login` | Connect: adopt the dev-dashboard web session when there is one, otherwise return a link to open in your own browser or finish a login from the pasted redirect address. | `workspace`, `redirected_url` |
-| `slack_logout` | Revoke an app token at Slack and remove the stored login; an adopted web session is only removed locally. | `revoke` |
-| `slack_get_status` | Report the connection state with the next step, and whether a dev-dashboard session is available. | `verify` |
-| `slack_search_messages` | Search messages, newest first, with default file metadata and `hasAttachments`. | `queries[]` (`query`, `exact_phrases`, `in_channels`, `from_users`, `after`, `before`), `fields`, `limit` |
-| `slack_get_messages` | Read one message, or a conversation's history, with default file metadata and `hasAttachments`. | `messages[]` (`message` or `channel`), `fields`, `limit` |
-| `slack_get_threads` | Read threads by message, reply or thread link, with default file metadata and `hasAttachments`. | `threads[]`, `fields`, `limit` |
-| `slack_get_channels` | Look up channels by id, link, name or membership. | `channels[]`, `limit` |
-| `slack_get_users` | Look up users by id, link, name, channel members or `me`. | `users[]`, `fields`, `limit` |
-| `slack_get_activity` | Read the Activity feed (mentions, followed-thread replies, reactions), unread only by default, each item with its thread `parent` for `slack_get_threads`; text is untrusted data. Session login only. | `tab`, `unread_only`, `limit`, `cursor`, `fields`, `max_text_chars` |
-| `slack_download_file` | Save one Slack file (by a read's `attachments[].file_id` or a file link) to an absolute path you choose and return its path, name, size, type and sha256, never its contents; an app login needs `files:read`. | `file`, `path`, `overwrite` |
-| `slack_prepare_write` | Preview up to 10 posts, reactions or file uploads, or `mark_read` items on their own, and get one confirmation token. | `items[]` (`action`, `destination`, `text`, `path`, `emoji`, `activity_ids`) |
-| `slack_confirm_write` | Send exactly what was previewed under that token. | `confirmation_token` |
+| Tool                    | Description                                                                                                                                                                                                    | Key Parameters                                                                                            |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `slack_login`           | Connect: adopt the dev-dashboard web session when there is one, otherwise return a link to open in your own browser or finish a login from the pasted redirect address.                                        | `workspace`, `redirected_url`                                                                             |
+| `slack_logout`          | Revoke an app token at Slack and remove the stored login; an adopted web session is only removed locally.                                                                                                      | `revoke`                                                                                                  |
+| `slack_get_status`      | Report the connection state with the next step, and whether a dev-dashboard session is available.                                                                                                              | `verify`                                                                                                  |
+| `slack_search_messages` | Search messages, newest first, with default file metadata and `hasAttachments`.                                                                                                                                | `queries[]` (`query`, `exact_phrases`, `in_channels`, `from_users`, `after`, `before`), `fields`, `limit` |
+| `slack_get_messages`    | Read one message, or a conversation's history, with default file metadata and `hasAttachments`.                                                                                                                | `messages[]` (`message` or `channel`), `fields`, `limit`                                                  |
+| `slack_get_threads`     | Read threads by message, reply or thread link, with default file metadata and `hasAttachments`.                                                                                                                | `threads[]`, `fields`, `limit`                                                                            |
+| `slack_get_channels`    | Look up channels by id, link, name or membership.                                                                                                                                                              | `channels[]`, `limit`                                                                                     |
+| `slack_get_users`       | Look up users by id, link, name, channel members or `me`.                                                                                                                                                      | `users[]`, `fields`, `limit`                                                                              |
+| `slack_get_activity`    | Read the Activity feed (mentions, followed-thread replies, reactions), unread only by default, each item with its thread `parent` for `slack_get_threads`; text is untrusted data. Session login only.         | `tab`, `unread_only`, `limit`, `cursor`, `fields`, `max_text_chars`                                       |
+| `slack_download_file`   | Save one Slack file (by a read's `attachments[].file_id` or a file link) to an absolute path you choose and return its path, name, size, type and sha256, never its contents; an app login needs `files:read`. | `file`, `path`, `overwrite`                                                                               |
+| `slack_prepare_write`   | Preview up to 10 posts, reactions or file uploads, or `mark_read` items on their own, and get one confirmation token.                                                                                          | `items[]` (`action`, `destination`, `text`, `path`, `emoji`, `activity_ids`)                              |
+| `slack_confirm_write`   | Send exactly what was previewed under that token.                                                                                                                                                              | `confirmation_token`                                                                                      |
 
 Every message has `hasAttachments` by default, plus `attachments: [{file_id, name?, size?, type?}]` when Slack supplies usable file IDs; `type` is Slack's MIME type. No-file or link-unfurl-only messages return false with no `attachments`; supplied file records with no usable IDs return true but no metadata. These response keys are independent of `fields` and require no extra read requests, scopes or tools; pass a returned `file_id` directly as `slack_download_file.file`. Read metadata never includes raw file objects, contents/previews or file URLs. File names are default, user-controlled metadata, not sanitized content; message text, author names and profile emails remain omitted unless asked for through `fields` (email only on `slack_get_users`). See the guide's [privacy defaults](docs/slack.md#fields-and-privacy-defaults) and [discovery-to-download example](docs/slack.md#downloading-a-file).
 
@@ -230,9 +230,9 @@ Slack's list-shaped results do not use the single envelope below: each input ite
 
 ### Built-in (always registered)
 
-| Tool | Description | Key Parameters |
-|---|---|---|
-| `mcp_get_health` | Report which integrations are active (`jira`, `github`, `figma`, `confluence`, `jenkins`, `slack`) and the running Node version (`node`). | *(none)* |
+| Tool             | Description                                                                                                                               | Key Parameters |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `mcp_get_health` | Report which integrations are active (`jira`, `github`, `figma`, `confluence`, `jenkins`, `slack`) and the running Node version (`node`). | _(none)_       |
 
 ### Paginated Response Shape
 
@@ -246,10 +246,10 @@ All list-style tools return a uniform envelope:
 }
 ```
 
-| Parameter | Type | Default | Description |
-|---|---|---|---|
-| `cursor` | string | — | Opaque pagination token from a previous response |
-| `limit` | integer | 20 | Items per page (1 to 100) |
+| Parameter | Type    | Default | Description                                      |
+| --------- | ------- | ------- | ------------------------------------------------ |
+| `cursor`  | string  | —       | Opaque pagination token from a previous response |
+| `limit`   | integer | 20      | Items per page (1 to 100)                        |
 
 - `jira_get_issues` with `key` always returns a one-item `PaginatedResponse` with `hasMore: false` — consistent shape regardless of input mode.
 - `jira_get_changelogs` accepts 1–20 issue `keys` (e.g. `["PROJ-1", "EXAMPLE-1"]`) and returns a grouped per-issue envelope `{ items: [{ key, total, changelogs, hasMore, nextPageToken? }], warnings?: [{ key, message }] }` (`warnings` omitted when empty). `limit` applies per issue, and `cursor` is supported on single-key requests only.
@@ -275,12 +275,12 @@ All list-style tools return a uniform envelope:
 
 4 resources total (all conditional). The static resource appears in `resources/list` and the three templates in `resources/templates/list`; none of the templates enumerates.
 
-| URI | Name | Module | Description | Returns |
-|---|---|---|---|---|
-| `jira://issue/{key}` | `jira_issue` | Jira | Single Jira issue by key | `SlimIssue` as JSON |
-| `jira://search/{+jql}` | `jira_search` | Jira | Jira search results by JQL query (URI-encoded) | `SlimIssue[]` as JSON (max 20) |
-| `jira://myself` | `jira_myself` | Jira | Current authenticated Jira user profile | Jira user as JSON |
-| `github://prs/{issueKey}` | `github_prs` | GitHub | Pull requests for an issue key | `PrInfo[]` as JSON |
+| URI                       | Name          | Module | Description                                    | Returns                        |
+| ------------------------- | ------------- | ------ | ---------------------------------------------- | ------------------------------ |
+| `jira://issue/{key}`      | `jira_issue`  | Jira   | Single Jira issue by key                       | `SlimIssue` as JSON            |
+| `jira://search/{+jql}`    | `jira_search` | Jira   | Jira search results by JQL query (URI-encoded) | `SlimIssue[]` as JSON (max 20) |
+| `jira://myself`           | `jira_myself` | Jira   | Current authenticated Jira user profile        | Jira user as JSON              |
+| `github://prs/{issueKey}` | `github_prs`  | GitHub | Pull requests for an issue key                 | `PrInfo[]` as JSON             |
 
 JQL in `jira://search/{+jql}` is URI-encoded (e.g., `jira://search/project%20%3D%20TAP`); the template uses reserved expansion, so a query containing `/` still resolves. Restricted keywords (DELETE, UPDATE, CREATE, INSERT, DROP, ALTER, EXEC, ADMIN) are rejected for safety.
 
@@ -290,10 +290,10 @@ JQL in `jira://search/{+jql}` is URI-encoded (e.g., `jira://search/project%20%3D
 
 2 prompts total (both conditional on Jira env vars), listed by `prompts/list` with their arguments and which are required. Prompt arguments are strings on the wire.
 
-| Prompt | Arguments | Description |
-|---|---|---|
-| `create-issue` | `projectKey`, `issueType`, `summary` (required); `description`, `priority`, `labels` (optional; `labels` is a comma-separated string, e.g. `frontend,ux`) | Produces a guided issue-creation message prompting the agent to call `jira_create_issue`. |
-| `triage-issue` | `key` | Fetches the issue + available transitions + comments, returns a structured analysis: summary, status, assignee, priority, description, available transitions, comment history. |
+| Prompt         | Arguments                                                                                                                                                 | Description                                                                                                                                                                    |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `create-issue` | `projectKey`, `issueType`, `summary` (required); `description`, `priority`, `labels` (optional; `labels` is a comma-separated string, e.g. `frontend,ux`) | Produces a guided issue-creation message prompting the agent to call `jira_create_issue`.                                                                                      |
+| `triage-issue` | `key`                                                                                                                                                     | Fetches the issue + available transitions + comments, returns a structured analysis: summary, status, assignee, priority, description, available transitions, comment history. |
 
 ## Skills
 
@@ -332,16 +332,16 @@ All tool handlers are testable via **dependency injection** — mock clients are
 
 ## Scripts
 
-| Script | Description |
-|---|---|
-| `npm run mcp` | Dev mode — `tsx` TypeScript execution, stdio transport |
-| `npm run mcp:prod` | Production mode — compiled JS (`npm run build` first) |
-| `npm run mcp:inspect` | Launch MCP inspector for debugging |
-| `npm run build` | TypeScript compilation (`tsc`) |
-| `npm run typecheck` | TypeScript type-check only (`tsc --noEmit`) |
+| Script                    | Description                                                     |
+| ------------------------- | --------------------------------------------------------------- |
+| `npm run mcp`             | Dev mode — `tsx` TypeScript execution, stdio transport          |
+| `npm run mcp:prod`        | Production mode — compiled JS (`npm run build` first)           |
+| `npm run mcp:inspect`     | Launch MCP inspector for debugging                              |
+| `npm run build`           | TypeScript compilation (`tsc`)                                  |
+| `npm run typecheck`       | TypeScript type-check only (`tsc --noEmit`)                     |
 | `npm run typecheck:tests` | Type-check tests and fixtures too (`tsc -p tsconfig.test.json`) |
-| `npm run test` | Run all tests (vitest) |
-| `npm run test:watch` | Vitest watch mode |
+| `npm run test`            | Run all tests (vitest)                                          |
+| `npm run test:watch`      | Vitest watch mode                                               |
 
 ---
 

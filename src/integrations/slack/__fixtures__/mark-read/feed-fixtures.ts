@@ -148,7 +148,8 @@ function singleMessageRepliesRoute(messages: Map<string, RawMessage>) {
   return (params: RouteParams) => {
     const root = messages.get(`${params.channel}:${params.ts}`);
     if (!root) throw slackFailure('slack_error', { slack_code: 'thread_not_found' });
-    const reply = params.oldest && params.oldest !== params.ts ? messages.get(`${params.channel}:${params.oldest}`) : undefined;
+    const reply =
+      params.oldest && params.oldest !== params.ts ? messages.get(`${params.channel}:${params.oldest}`) : undefined;
     return { messages: reply ? [root, reply] : [root] };
   };
 }

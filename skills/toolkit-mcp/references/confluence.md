@@ -7,14 +7,14 @@ whenever the Jira credentials are set (it shares the Atlassian token); `CONFLUEN
 
 ## Tools
 
-| Tool | Use for | Key params |
-|------|---------|-----------|
-| `confluence_search` | Search wiki content (free text or raw CQL) | `query` **or** `cql`; `space?`, `limit`(25), `start` |
-| `confluence_get_page` | Read a page → metadata and body as plain text | `id` **or** (`space` + `title`); `includeStorage`(false) |
-| `confluence_list_spaces` | Discover spaces | `type?`(`global`/`personal`), `keys[]?`, `limit`(25), `start` |
-| `confluence_whoami` | Authenticated Confluence user | _none_ |
-| `confluence_create_page` | **Write** — create a page in a space | `space`, `title`, `body`, `format`(`storage`\|`markdown`), `parentId?` |
-| `confluence_update_page` | **Write** — replace a page's body, auto-incrementing the version | `pageId`, `body`, `format`(`storage`\|`markdown`), `title?` |
+| Tool                     | Use for                                                          | Key params                                                             |
+| ------------------------ | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `confluence_search`      | Search wiki content (free text or raw CQL)                       | `query` **or** `cql`; `space?`, `limit`(25), `start`                   |
+| `confluence_get_page`    | Read a page → metadata and body as plain text                    | `id` **or** (`space` + `title`); `includeStorage`(false)               |
+| `confluence_list_spaces` | Discover spaces                                                  | `type?`(`global`/`personal`), `keys[]?`, `limit`(25), `start`          |
+| `confluence_whoami`      | Authenticated Confluence user                                    | _none_                                                                 |
+| `confluence_create_page` | **Write** — create a page in a space                             | `space`, `title`, `body`, `format`(`storage`\|`markdown`), `parentId?` |
+| `confluence_update_page` | **Write** — replace a page's body, auto-incrementing the version | `pageId`, `body`, `format`(`storage`\|`markdown`), `title?`            |
 
 ## Behaviors
 

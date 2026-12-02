@@ -105,10 +105,7 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
   it('refuses mark_read mixed with other writes', async () => {
     const { slack, prepare } = setUp([mention]);
 
-    const error = await expectSlackError(
-      prepare({ items: [markItem(mention.key), postItem()] }),
-      'mixed_actions',
-    );
+    const error = await expectSlackError(prepare({ items: [markItem(mention.key), postItem()] }), 'mixed_actions');
 
     expect(error.code).toBe(ProtocolErrorCode.InvalidParams);
     expect(error.message).not.toContain('confirmation_token');
@@ -122,9 +119,7 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
     const { slack, prepare } = setUp(fourPagesOfOtherMentions);
     const absentKey = `at_user-${CHANNEL_ONE}-${tsFor(5)}`;
 
-    const preview = parseResult(
-      await prepare({ items: [markItem('at_user C0EXAMPLE01'), markItem(absentKey)] }),
-    );
+    const preview = parseResult(await prepare({ items: [markItem('at_user C0EXAMPLE01'), markItem(absentKey)] }));
 
     expect(preview.confirmation_token).toBeUndefined();
     expect(preview.items.map((item: { error?: { code: string } }) => item.error?.code)).toEqual([
@@ -222,9 +217,7 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
     ];
     for (const [label, change] of changes) {
       const { slack, prepare, confirm } = setUp([mention, secondMention]);
-      const preview = parseResult(
-        await prepare({ items: [markItem(mention.key), markItem(secondMention.key)] }),
-      );
+      const preview = parseResult(await prepare({ items: [markItem(mention.key), markItem(secondMention.key)] }));
       slack.updateFeedItem(mention.key, change);
 
       const confirmed = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
@@ -257,18 +250,16 @@ describe('slack_prepare_write and slack_confirm_write: mark_read', () => {
       resetSandbox();
       seedSessionToken();
       const { slack, prepare, confirm } = setUp([mention, secondMention]);
-      const preview = parseResult(
-        await prepare({ items: [markItem(mention.key), markItem(secondMention.key)] }),
-      );
+      const preview = parseResult(await prepare({ items: [markItem(mention.key), markItem(secondMention.key)] }));
       const feedReadsAtPrepare = slack.callsTo('activity.feed').length;
       switchLogin();
 
       const confirmed = parseResult(await confirm({ confirmation_token: preview.confirmation_token }));
 
-      expect(confirmed.results.map((result: { error?: { code: string } }) => result.error?.code), code).toEqual([
+      expect(
+        confirmed.results.map((result: { error?: { code: string } }) => result.error?.code),
         code,
-        code,
-      ]);
+      ).toEqual([code, code]);
       expect(slack.callsTo('activity.feed').length, code).toBe(feedReadsAtPrepare);
       expect(slack.client.markActivity, code).not.toHaveBeenCalled();
     }

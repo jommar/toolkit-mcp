@@ -83,7 +83,14 @@ export function parseFeedItem(raw: unknown): FeedEntry | undefined {
     }
     const threadTs = text(message.thread_ts);
     const authorId = text(message.author_user_id);
-    return { ...base, kind: 'mention', channel, ts, ...(threadTs ? { threadTs } : {}), ...(authorId ? { authorId } : {}) };
+    return {
+      ...base,
+      kind: 'mention',
+      channel,
+      ts,
+      ...(threadTs ? { threadTs } : {}),
+      ...(authorId ? { authorId } : {}),
+    };
   }
   if (type === 'thread_v2') {
     const thread = item.item?.bundle_info?.payload?.thread_entry ?? {};
@@ -148,7 +155,10 @@ export function conversationSummary(raw: ConversationFlags): { type: Conversatio
 }
 
 /** Reads at most `maxPages` feed pages, read and unread items, keyed by their activity key. */
-export async function readFeedPages(client: FeedReader, options: { maxPages: number }): Promise<Map<string, FeedEntry>> {
+export async function readFeedPages(
+  client: FeedReader,
+  options: { maxPages: number },
+): Promise<Map<string, FeedEntry>> {
   const entries = new Map<string, FeedEntry>();
   let cursor: string | undefined;
   for (let page = 0; page < options.maxPages; page += 1) {

@@ -212,10 +212,9 @@ export class JiraClient {
     key: string,
     opts: { startAt?: number; maxResults?: number } = {},
   ): Promise<JiraChangelogPage> {
-    const { data } = await this.http.get<JiraChangelogPage>(
-      `/issue/${encodeURIComponent(key)}/changelog`,
-      { params: { startAt: opts.startAt ?? 0, maxResults: opts.maxResults ?? CHANGELOG_PAGE_SIZE } },
-    );
+    const { data } = await this.http.get<JiraChangelogPage>(`/issue/${encodeURIComponent(key)}/changelog`, {
+      params: { startAt: opts.startAt ?? 0, maxResults: opts.maxResults ?? CHANGELOG_PAGE_SIZE },
+    });
     return data;
   }
 
@@ -305,11 +304,18 @@ export class JiraClient {
    * Search every page of a JQL query, following `nextPageToken` until `isLast`.
    * `max` caps the total returned (safety valve for huge result sets).
    */
-  async searchAll(jql: string, opts: { fields?: string[]; pageSize?: number; max?: number } = {}): Promise<JiraIssue[]> {
+  async searchAll(
+    jql: string,
+    opts: { fields?: string[]; pageSize?: number; max?: number } = {},
+  ): Promise<JiraIssue[]> {
     const out: JiraIssue[] = [];
     let token: string | undefined;
     for (;;) {
-      const res = await this.search(jql, { fields: opts.fields, maxResults: opts.pageSize ?? 100, nextPageToken: token });
+      const res = await this.search(jql, {
+        fields: opts.fields,
+        maxResults: opts.pageSize ?? 100,
+        nextPageToken: token,
+      });
       out.push(...res.issues);
       if (opts.max && out.length >= opts.max) return out.slice(0, opts.max);
       token = res.nextPageToken;
@@ -367,12 +373,7 @@ export class JiraClient {
   }
 
   /** Add a comment, returning a CommentAck (Atlassian Document Format built from `body` per `format`, see `toCommentBody`; `wiki` sends the string as written to REST v2). Pass `parentId` to reply in that comment's thread (not with `wiki`). */
-  async addComment(
-    key: string,
-    body: string,
-    parentId?: string,
-    format: CommentFormat = 'text',
-  ): Promise<CommentAck> {
+  async addComment(key: string, body: string, parentId?: string, format: CommentFormat = 'text'): Promise<CommentAck> {
     const path = `/issue/${encodeURIComponent(key)}/comment`;
     if (format === 'wiki') {
       if (parentId) {
@@ -381,10 +382,10 @@ export class JiraClient {
       const { data } = await this.http.post(path, { body }, this.wikiConfig());
       return toCommentAck(data, key, this.baseUrl);
     }
-    const { data } = await this.http.post(
-      path,
-      { body: toCommentBody(body, format), ...(parentId ? { parentId } : {}) },
-    );
+    const { data } = await this.http.post(path, {
+      body: toCommentBody(body, format),
+      ...(parentId ? { parentId } : {}),
+    });
     return toCommentAck(data, key, this.baseUrl);
   }
 
@@ -396,9 +397,10 @@ export class JiraClient {
     format: CommentFormat = 'text',
   ): Promise<CommentAck> {
     const path = `/issue/${encodeURIComponent(key)}/comment/${encodeURIComponent(commentId)}`;
-    const { data } = format === 'wiki'
-      ? await this.http.put(path, { body }, this.wikiConfig())
-      : await this.http.put(path, { body: toCommentBody(body, format) });
+    const { data } =
+      format === 'wiki'
+        ? await this.http.put(path, { body }, this.wikiConfig())
+        : await this.http.put(path, { body: toCommentBody(body, format) });
     return toCommentAck(data, key, this.baseUrl);
   }
 
@@ -414,9 +416,7 @@ export class JiraClient {
 
   /** List the transitions available from the issue's current status (id, name, destination status name). */
   async listTransitions(key: string): Promise<JiraTransition[]> {
-    const { data } = await this.http.get<{ transitions: unknown[] }>(
-      `/issue/${encodeURIComponent(key)}/transitions`,
-    );
+    const { data } = await this.http.get<{ transitions: unknown[] }>(`/issue/${encodeURIComponent(key)}/transitions`);
     return data.transitions.map(toSlimTransition);
   }
 
@@ -472,12 +472,7 @@ export class JiraClient {
    * inwardKey is the "from" side, outwardKey the "to" side per the type's semantics
    * (e.g. type "Blocks": inward "is blocked by" outward — inwardKey blocks outwardKey).
    */
-  async linkIssues(input: {
-    type: string;
-    inwardKey: string;
-    outwardKey: string;
-    comment?: string;
-  }): Promise<void> {
+  async linkIssues(input: { type: string; inwardKey: string; outwardKey: string; comment?: string }): Promise<void> {
     await this.http.post('/issueLink', {
       type: { name: input.type },
       inwardIssue: { key: input.inwardKey },
@@ -580,15 +575,10 @@ function toCommentBody(body: string, format: Exclude<CommentFormat, 'wiki'>) {
 }
 
 /** Keep only changelog items matching `wanted` (lowercased field or fieldId), or return null if none match. */
-function filterChangelogEntry(
-  entry: JiraChangelogEntry,
-  wanted: Set<string>,
-): JiraChangelogEntry | null {
+function filterChangelogEntry(entry: JiraChangelogEntry, wanted: Set<string>): JiraChangelogEntry | null {
   if (!Array.isArray(entry.items)) return null;
   const items = entry.items.filter(
-    (item) =>
-      wanted.has(item.field.toLowerCase()) ||
-      (item.fieldId != null && wanted.has(item.fieldId.toLowerCase())),
+    (item) => wanted.has(item.field.toLowerCase()) || (item.fieldId != null && wanted.has(item.fieldId.toLowerCase())),
   );
   return items.length > 0 ? { ...entry, items } : null;
 }
@@ -600,7 +590,10 @@ export function describeError(err: unknown): string {
     const data = err.response?.data as { errorMessages?: string[]; errors?: Record<string, string> } | undefined;
     const detail =
       data?.errorMessages?.join('; ') ||
-      (data?.errors && Object.entries(data.errors).map(([k, v]) => `${k}: ${v}`).join('; ')) ||
+      (data?.errors &&
+        Object.entries(data.errors)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join('; ')) ||
       err.message;
     return `Jira API error${status ? ` (${status})` : ''}: ${detail}`;
   }

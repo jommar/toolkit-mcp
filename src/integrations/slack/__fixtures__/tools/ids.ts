@@ -49,12 +49,7 @@ export function messageLink(team: FixtureTeam, conversationId: string, ts: strin
   return `${channelLink(team, conversationId)}/${permalinkSegment(ts)}`;
 }
 
-export function replyLink(
-  team: FixtureTeam,
-  conversationId: string,
-  replyTs: string,
-  rootTs: string,
-): string {
+export function replyLink(team: FixtureTeam, conversationId: string, replyTs: string, rootTs: string): string {
   return `${messageLink(team, conversationId, replyTs)}?thread_ts=${rootTs}&cid=${conversationId}`;
 }
 

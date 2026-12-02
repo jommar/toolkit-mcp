@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { JiraClient, describeError, toSlimIssue, toSlimChangelog, DEV_FIELDS } from '../../services/index.js';
-import type { SlimIssue, SlimChangelogEntry, SearchResult, JiraIssue, GitHubClient, SlackClient } from '../../services/index.js';
+import type {
+  SlimIssue,
+  SlimChangelogEntry,
+  SearchResult,
+  JiraIssue,
+  GitHubClient,
+  SlackClient,
+} from '../../services/index.js';
 import { ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
 import { toListedComment } from '../../services/slim.js';
 import {
@@ -20,56 +27,49 @@ import { readAttachmentImage } from './attachment-upload.js';
 export const jiraWhoamiSchema = z.object({}).describe('Empty — no parameters required.');
 
 export const jiraGetIssuesSchema = z.object({
-  key: z
-    .string()
-    .max(20)
-    .optional()
-    .describe('Issue key (e.g., "TAP-1267") for a single issue.'),
-  jql: z
-    .string()
-    .max(4096)
-    .optional()
-    .describe('JQL query string for searching issues.'),
+  key: z.string().max(20).optional().describe('Issue key (e.g., "TAP-1267") for a single issue.'),
+  jql: z.string().max(4096).optional().describe('JQL query string for searching issues.'),
   limit: z.number().int().min(1).max(100).optional().default(20).describe('Maximum items per page (default 20).'),
   cursor: z.string().optional().describe('Opaque pagination token from a previous response.'),
   fields: z
     .array(z.string())
     .optional()
-    .describe('Extra fields to return beside the slim default (description, comments and the rest stay in) — custom fields (e.g. story points) come back under `custom` by field ID, looked up with `jira_list_fields`; set `fieldsOnly` to return only these.'),
+    .describe(
+      'Extra fields to return beside the slim default (description, comments and the rest stay in) — custom fields (e.g. story points) come back under `custom` by field ID, looked up with `jira_list_fields`; set `fieldsOnly` to return only these.',
+    ),
   fieldsOnly: z
     .boolean()
     .optional()
-    .describe('Return only `key` and the fields named in `fields` (e.g. ["summary","status","assignee"]), leaving out description and comments.'),
+    .describe(
+      'Return only `key` and the fields named in `fields` (e.g. ["summary","status","assignee"]), leaving out description and comments.',
+    ),
   adf: z
     .boolean()
     .optional()
-    .describe('Also return the raw ADF description as `descriptionAdf` (needed to append to a description without losing its structure).'),
+    .describe(
+      'Also return the raw ADF description as `descriptionAdf` (needed to append to a description without losing its structure).',
+    ),
   includeGithubPrs: z
     .boolean()
     .optional()
-    .describe('Also return each issue\'s GitHub pull requests, in any state, as `pullRequests` (looked up for the first 20 issues).'),
+    .describe(
+      "Also return each issue's GitHub pull requests, in any state, as `pullRequests` (looked up for the first 20 issues).",
+    ),
   includeSlackThreads: z
     .boolean()
     .optional()
-    .describe('Also return up to 5 Slack channel threads that mention each issue as `slackThreads`, links only (looked up for the first 10 issues).'),
+    .describe(
+      'Also return up to 5 Slack channel threads that mention each issue as `slackThreads`, links only (looked up for the first 10 issues).',
+    ),
 });
 
-const componentName = z
-  .string()
-  .max(255, { message: 'Component name must be 255 characters or fewer.' });
+const componentName = z.string().max(255, { message: 'Component name must be 255 characters or fewer.' });
 
 export const jiraCreateIssueSchema = z.object({
   projectKey: z.string().max(20).describe('Project key (e.g., "TAP").'),
-  issueType: z
-    .string()
-    .max(50)
-    .describe('Issue type name (e.g., "Bug", "Task").'),
+  issueType: z.string().max(50).describe('Issue type name (e.g., "Bug", "Task").'),
   summary: z.string().max(255).describe('Issue summary / title.'),
-  description: z
-    .string()
-    .max(65536)
-    .optional()
-    .describe('Plain-text description.'),
+  description: z.string().max(65536).optional().describe('Plain-text description.'),
   fields: z
     .record(z.string(), z.unknown())
     .optional()
@@ -109,16 +109,8 @@ export const jiraUpdateIssueSchema = z
 export const jiraTransitionIssueSchema = z
   .object({
     key: z.string().max(20).describe('Issue key to transition.'),
-    transitionId: z
-      .string()
-      .max(20)
-      .optional()
-      .describe('Transition ID from listTransitions.'),
-    transitionName: z
-      .string()
-      .max(100)
-      .optional()
-      .describe('Transition name (e.g., "In Progress").'),
+    transitionId: z.string().max(20).optional().describe('Transition ID from listTransitions.'),
+    transitionName: z.string().max(100).optional().describe('Transition name (e.g., "In Progress").'),
     comment: z.string().max(65536).optional().describe('Optional comment to add during transition.'),
   })
   .refine((data) => data.transitionId || data.transitionName, {
@@ -127,12 +119,7 @@ export const jiraTransitionIssueSchema = z
 
 export const jiraAssignIssueSchema = z.object({
   key: z.string().max(20).describe('Issue key to assign.'),
-  assignee: z
-    .string()
-    .max(256)
-    .optional()
-    .default('me')
-    .describe('AccountId, "me", or "none" (default "me").'),
+  assignee: z.string().max(256).optional().default('me').describe('AccountId, "me", or "none" (default "me").'),
 });
 
 const jiraCommentFormatSchema = z
@@ -193,11 +180,7 @@ export const jiraGetAttachmentSchema = z.object({
     .string()
     .max(20)
     .describe('Attachment ID (e.g., "39824") from the attachment list returned in jira_get_issues.'),
-  issueKey: z
-    .string()
-    .max(20)
-    .optional()
-    .describe('Issue key for context (e.g., "TAP-1260").'),
+  issueKey: z.string().max(20).optional().describe('Issue key for context (e.g., "TAP-1260").'),
 });
 
 export const jiraAddAttachmentSchema = z.object({
@@ -206,7 +189,9 @@ export const jiraAddAttachmentSchema = z.object({
     .array(z.string().min(1))
     .min(1)
     .max(MAX_UPLOAD_ATTACHMENT_FILES)
-    .describe(`Absolute paths of 1 to ${MAX_UPLOAD_ATTACHMENT_FILES} local PNG, JPEG or GIF files, each at most 10 MiB.`),
+    .describe(
+      `Absolute paths of 1 to ${MAX_UPLOAD_ATTACHMENT_FILES} local PNG, JPEG or GIF files, each at most 10 MiB.`,
+    ),
 });
 
 export const jiraGetCommentsSchema = z.object({
@@ -216,7 +201,9 @@ export const jiraGetCommentsSchema = z.object({
   adf: z
     .boolean()
     .optional()
-    .describe('Also return each comment\'s raw ADF document as `bodyAdf` (mentions, media, hard breaks). `body` stays plain text. Off by default.'),
+    .describe(
+      "Also return each comment's raw ADF document as `bodyAdf` (mentions, media, hard breaks). `body` stays plain text. Off by default.",
+    ),
 });
 
 const ISSUE_KEY_LENGTH_MESSAGE = 'Issue key must be 1 to 20 characters';
@@ -316,9 +303,7 @@ export const jiraTriageIssuePromptSchema = z.object({
 /** Jira is required; GitHub and Slack are present only when their integrations are active. */
 export type JiraToolClients = { jira: JiraClient; github?: GitHubClient; slack?: SlackClient };
 
-type ToolHandler<T = unknown> = (
-  clients: JiraToolClients,
-) => (args: T) => Promise<{
+type ToolHandler<T = unknown> = (clients: JiraToolClients) => (args: T) => Promise<{
   content: (
     | { type: 'text'; text: string }
     | { type: 'image'; data: string; mimeType: string }
@@ -330,11 +315,7 @@ type ToolHandler<T = unknown> = (
 const projectKeyOf = (issueKey: string): string => issueKey.split('-')[0];
 
 /** Resolve component names (case-insensitive) to the `{ id }` shape Jira expects, or throw listing the valid names. */
-async function resolveComponents(
-  jira: JiraClient,
-  projectKey: string,
-  names: string[],
-): Promise<{ id: string }[]> {
+async function resolveComponents(jira: JiraClient, projectKey: string, names: string[]): Promise<{ id: string }[]> {
   const available = await jira.listProjectComponents(projectKey);
   const matches = names.map((name) => ({
     name,
@@ -350,14 +331,17 @@ async function resolveComponents(
   return matches.map((m) => ({ id: m.match!.id }));
 }
 
-export const jiraWhoamiHandler: ToolHandler<z.infer<typeof jiraWhoamiSchema>> =
-  (_clients) => async (_args) => {
-    const user = await _clients.jira.whoami();
-    return { content: [{ type: 'text', text: JSON.stringify(user) }] };
-  };
+export const jiraWhoamiHandler: ToolHandler<z.infer<typeof jiraWhoamiSchema>> = (_clients) => async (_args) => {
+  const user = await _clients.jira.whoami();
+  return { content: [{ type: 'text', text: JSON.stringify(user) }] };
+};
 
 /** SlimIssue property → Jira field id, where the two differ. */
-const SLIM_TO_JIRA_FIELD: Record<string, string> = { type: 'issuetype', comments: 'comment', attachments: 'attachment' };
+const SLIM_TO_JIRA_FIELD: Record<string, string> = {
+  type: 'issuetype',
+  comments: 'comment',
+  attachments: 'attachment',
+};
 const JIRA_TO_SLIM_FIELD: Record<string, string> = Object.fromEntries(
   Object.entries(SLIM_TO_JIRA_FIELD).map(([slimName, jiraId]) => [jiraId, slimName]),
 );
@@ -387,47 +371,48 @@ function pickIssueFields(issue: SlimIssue, names: string[]): Record<string, unkn
   return picked;
 }
 
-export const jiraGetIssuesHandler: ToolHandler<z.infer<typeof jiraGetIssuesSchema>> =
-  (_clients) => async (args) => {
-    const { key, jql, limit, cursor, fields, fieldsOnly, adf, includeGithubPrs, includeSlackThreads } = args;
-    if (fieldsOnly && !fields?.length) {
-      throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'fieldsOnly needs fields');
-    }
-    const only = fieldsOnly && fields ? resolveFieldsOnly(fields, !!adf) : undefined;
-    const customFieldIds = only
-      ? only.custom
-      : fields ? [...new Set(fields.filter((f) => !(DEV_FIELDS as readonly string[]).includes(f)))] : undefined;
-    // fieldsOnly requests just the named fields; otherwise the slim default plus any extras.
-    const requestFields = only ? only.jiraFields : fields ? [...new Set([...DEV_FIELDS, ...fields])] : undefined;
-    const slim = (issue: JiraIssue) => {
-      const slimmed = adf ? toSlimIssue(issue, customFieldIds, { adf }) : toSlimIssue(issue, customFieldIds);
-      return only ? pickIssueFields(slimmed, only.standard) : slimmed;
-    };
-    const respond = async <T extends { key: string }>(issues: T[], nextPageToken?: string) => {
-      const { items, warnings } = await attachIssueLinks(issues, { includeGithubPrs, includeSlackThreads }, _clients);
-      const body = { ...paginated(items, nextPageToken), warnings: warnings.length > 0 ? warnings : undefined };
-      return { content: [{ type: 'text' as const, text: JSON.stringify(body) }] };
-    };
-
-    if (key) {
-      const raw = await _clients.jira.getIssue(key, requestFields ?? [...DEV_FIELDS]);
-      return respond([slim(raw)]);
-    }
-
-    if (jql) {
-      const searchOpts: { maxResults: number; nextPageToken?: string; fields?: string[] } = {
-        maxResults: limit,
-        nextPageToken: cursor,
-      };
-      if (requestFields) {
-        searchOpts.fields = requestFields;
-      }
-      const result: SearchResult = await _clients.jira.search(jql, searchOpts);
-      return respond(result.issues.map(slim), result.isLast ? undefined : result.nextPageToken);
-    }
-
-    throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Provide either key or jql');
+export const jiraGetIssuesHandler: ToolHandler<z.infer<typeof jiraGetIssuesSchema>> = (_clients) => async (args) => {
+  const { key, jql, limit, cursor, fields, fieldsOnly, adf, includeGithubPrs, includeSlackThreads } = args;
+  if (fieldsOnly && !fields?.length) {
+    throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'fieldsOnly needs fields');
+  }
+  const only = fieldsOnly && fields ? resolveFieldsOnly(fields, !!adf) : undefined;
+  const customFieldIds = only
+    ? only.custom
+    : fields
+      ? [...new Set(fields.filter((f) => !(DEV_FIELDS as readonly string[]).includes(f)))]
+      : undefined;
+  // fieldsOnly requests just the named fields; otherwise the slim default plus any extras.
+  const requestFields = only ? only.jiraFields : fields ? [...new Set([...DEV_FIELDS, ...fields])] : undefined;
+  const slim = (issue: JiraIssue) => {
+    const slimmed = adf ? toSlimIssue(issue, customFieldIds, { adf }) : toSlimIssue(issue, customFieldIds);
+    return only ? pickIssueFields(slimmed, only.standard) : slimmed;
   };
+  const respond = async <T extends { key: string }>(issues: T[], nextPageToken?: string) => {
+    const { items, warnings } = await attachIssueLinks(issues, { includeGithubPrs, includeSlackThreads }, _clients);
+    const body = { ...paginated(items, nextPageToken), warnings: warnings.length > 0 ? warnings : undefined };
+    return { content: [{ type: 'text' as const, text: JSON.stringify(body) }] };
+  };
+
+  if (key) {
+    const raw = await _clients.jira.getIssue(key, requestFields ?? [...DEV_FIELDS]);
+    return respond([slim(raw)]);
+  }
+
+  if (jql) {
+    const searchOpts: { maxResults: number; nextPageToken?: string; fields?: string[] } = {
+      maxResults: limit,
+      nextPageToken: cursor,
+    };
+    if (requestFields) {
+      searchOpts.fields = requestFields;
+    }
+    const result: SearchResult = await _clients.jira.search(jql, searchOpts);
+    return respond(result.issues.map(slim), result.isLast ? undefined : result.nextPageToken);
+  }
+
+  throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Provide either key or jql');
+};
 
 export const jiraCreateIssueHandler: ToolHandler<z.infer<typeof jiraCreateIssueSchema>> =
   (_clients) => async (args) => {
@@ -451,7 +436,7 @@ export const jiraUpdateIssueHandler: ToolHandler<z.infer<typeof jiraUpdateIssueS
       key,
       components
         ? { ...fields, components: await resolveComponents(_clients.jira, projectKeyOf(key), components) }
-        : fields ?? {}, // the schema guarantees fields or components; this only narrows the type
+        : (fields ?? {}), // the schema guarantees fields or components; this only narrows the type
     );
     return { content: [{ type: 'text', text: JSON.stringify({ success: true, key }) }] };
   };
@@ -462,9 +447,7 @@ export const jiraTransitionIssueHandler: ToolHandler<z.infer<typeof jiraTransiti
 
     if (!transitionId && args.transitionName) {
       const transitions = await _clients.jira.listTransitions(args.key);
-      const match = transitions.find(
-        (t) => t.name.toLowerCase() === args.transitionName!.toLowerCase(),
-      );
+      const match = transitions.find((t) => t.name.toLowerCase() === args.transitionName!.toLowerCase());
       if (!match) {
         const available = transitions.map((t) => t.name).join(', ');
         throw new ProtocolError(
@@ -477,10 +460,7 @@ export const jiraTransitionIssueHandler: ToolHandler<z.infer<typeof jiraTransiti
 
     // transitionId is guaranteed by refiner, but keep fallback for safety
     if (!transitionId) {
-      throw new ProtocolError(
-        ProtocolErrorCode.InvalidParams,
-        'Provide either transitionId or transitionName',
-      );
+      throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Provide either transitionId or transitionName');
     }
 
     await _clients.jira.transitionIssue(args.key, transitionId, {
@@ -516,14 +496,15 @@ export const jiraAssignIssueHandler: ToolHandler<z.infer<typeof jiraAssignIssueS
       );
     }
     await _clients.jira.assignIssue(key, users[0].accountId);
-    return { content: [{ type: 'text', text: JSON.stringify({ success: true, key, assignee: users[0].displayName }) }] };
+    return {
+      content: [{ type: 'text', text: JSON.stringify({ success: true, key, assignee: users[0].displayName }) }],
+    };
   };
 
-export const jiraAddCommentHandler: ToolHandler<z.infer<typeof jiraAddCommentSchema>> =
-  (_clients) => async (args) => {
-    const comment = await _clients.jira.addComment(args.key, args.body, args.parentId, args.format);
-    return { content: [{ type: 'text', text: JSON.stringify(comment) }] };
-  };
+export const jiraAddCommentHandler: ToolHandler<z.infer<typeof jiraAddCommentSchema>> = (_clients) => async (args) => {
+  const comment = await _clients.jira.addComment(args.key, args.body, args.parentId, args.format);
+  return { content: [{ type: 'text', text: JSON.stringify(comment) }] };
+};
 
 export const jiraUpdateCommentHandler: ToolHandler<z.infer<typeof jiraUpdateCommentSchema>> =
   (_clients) => async (args) => {
@@ -652,17 +633,11 @@ export const jiraGetChangelogsHandler: ToolHandler<z.infer<typeof jiraGetChangel
         );
       }
       if (!/^\d+$/.test(args.cursor)) {
-        throw new ProtocolError(
-          ProtocolErrorCode.InvalidParams,
-          'cursor must be a non-negative integer offset',
-        );
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'cursor must be a non-negative integer offset');
       }
       startOffset = Number.parseInt(args.cursor, 10);
       if (!Number.isSafeInteger(startOffset)) {
-        throw new ProtocolError(
-          ProtocolErrorCode.InvalidParams,
-          'cursor must be a non-negative integer offset',
-        );
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'cursor must be a non-negative integer offset');
       }
     }
 
@@ -674,10 +649,8 @@ export const jiraGetChangelogsHandler: ToolHandler<z.infer<typeof jiraGetChangel
       ...(args.fields && args.fields.length > 0 ? { fields: args.fields } : {}),
     };
 
-    const settledResults = await mapSettledWithConcurrency(
-      uniqueKeys,
-      CHANGELOG_CONCURRENCY,
-      (key) => _clients.jira.getChangelogs(key, opts),
+    const settledResults = await mapSettledWithConcurrency(uniqueKeys, CHANGELOG_CONCURRENCY, (key) =>
+      _clients.jira.getChangelogs(key, opts),
     );
 
     const items: {
@@ -718,7 +691,8 @@ export const jiraGetChangelogsHandler: ToolHandler<z.infer<typeof jiraGetChangel
       if (res.scanCapped) {
         warnings.push({
           key,
-          message: 'Scan capped after 10 changelog pages; pass nextPageToken as cursor to continue scanning older entries.',
+          message:
+            'Scan capped after 10 changelog pages; pass nextPageToken as cursor to continue scanning older entries.',
         });
       }
     }
@@ -745,14 +719,11 @@ export const jiraSearchUsersHandler: ToolHandler<z.infer<typeof jiraSearchUsersS
     return { content: [{ type: 'text', text: JSON.stringify(users) }] };
   };
 
-export const jiraListFieldsHandler: ToolHandler<z.infer<typeof jiraListFieldsSchema>> =
-  (_clients) => async (args) => {
-    const fields = await _clients.jira.getFields();
-    const items = args.search
-      ? fields.filter((f) => f.name.toLowerCase().includes(args.search!.toLowerCase()))
-      : fields;
-    return { content: [{ type: 'text', text: JSON.stringify(items) }] };
-  };
+export const jiraListFieldsHandler: ToolHandler<z.infer<typeof jiraListFieldsSchema>> = (_clients) => async (args) => {
+  const fields = await _clients.jira.getFields();
+  const items = args.search ? fields.filter((f) => f.name.toLowerCase().includes(args.search!.toLowerCase())) : fields;
+  return { content: [{ type: 'text', text: JSON.stringify(items) }] };
+};
 
 export const jiraListComponentsHandler: ToolHandler<z.infer<typeof jiraListComponentsSchema>> =
   (_clients) => async (args) => {
@@ -763,45 +734,43 @@ export const jiraListComponentsHandler: ToolHandler<z.infer<typeof jiraListCompo
 export const jiraDeleteCommentHandler: ToolHandler<z.infer<typeof jiraDeleteCommentSchema>> =
   (_clients) => async (args) => {
     await _clients.jira.deleteComment(args.key, args.commentId);
-    return { content: [{ type: 'text', text: JSON.stringify({ success: true, key: args.key, commentId: args.commentId }) }] };
-  };
-
-export const jiraLinkIssuesHandler: ToolHandler<z.infer<typeof jiraLinkIssuesSchema>> =
-  (_clients) => async (args) => {
-    const { inwardKey, outwardKey, type, comment } = args;
-
-    // Validate link type exists
-    const linkTypes = await _clients.jira.listIssueLinkTypes();
-    const match = linkTypes.find((lt) => lt.name.toLowerCase() === type.toLowerCase());
-    if (!match) {
-      const available = linkTypes.map((lt) => lt.name).join(', ');
-      throw new ProtocolError(
-        ProtocolErrorCode.InvalidParams,
-        `Link type "${type}" not found. Available: ${available}`,
-      );
-    }
-
-    await _clients.jira.linkIssues({
-      type: match.name,
-      inwardKey,
-      outwardKey,
-      comment,
-    });
-
     return {
-      content: [
-        {
-          type: 'text',
-          text: JSON.stringify({
-            success: true,
-            type: match.name,
-            inwardKey,
-            outwardKey,
-          }),
-        },
-      ],
+      content: [{ type: 'text', text: JSON.stringify({ success: true, key: args.key, commentId: args.commentId }) }],
     };
   };
+
+export const jiraLinkIssuesHandler: ToolHandler<z.infer<typeof jiraLinkIssuesSchema>> = (_clients) => async (args) => {
+  const { inwardKey, outwardKey, type, comment } = args;
+
+  // Validate link type exists
+  const linkTypes = await _clients.jira.listIssueLinkTypes();
+  const match = linkTypes.find((lt) => lt.name.toLowerCase() === type.toLowerCase());
+  if (!match) {
+    const available = linkTypes.map((lt) => lt.name).join(', ');
+    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Link type "${type}" not found. Available: ${available}`);
+  }
+
+  await _clients.jira.linkIssues({
+    type: match.name,
+    inwardKey,
+    outwardKey,
+    comment,
+  });
+
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify({
+          success: true,
+          type: match.name,
+          inwardKey,
+          outwardKey,
+        }),
+      },
+    ],
+  };
+};
 
 const COMMENT_FORMAT_HINT =
   '`format` is "text" (default, plain text) which makes the whole body ONE paragraph, ' +
@@ -891,7 +860,8 @@ export const jiraToolDescriptors: ToolDescriptor[] = [
   {
     name: 'jira_get_comments',
     title: 'Get Jira comments',
-    description: 'Get comments on a Jira issue, oldest first: id, author name, created, updated, plain-text body (`adf: true` adds the raw ADF as `bodyAdf`).',
+    description:
+      'Get comments on a Jira issue, oldest first: id, author name, created, updated, plain-text body (`adf: true` adds the raw ADF as `bodyAdf`).',
     inputSchema: jiraGetCommentsSchema,
     annotations: READ_ONLY_HINTS,
   },
@@ -919,7 +889,8 @@ export const jiraToolDescriptors: ToolDescriptor[] = [
   {
     name: 'jira_search_users',
     title: 'Search Jira users',
-    description: 'Search for Jira users by display name or email (accountId, displayName, active, emailAddress when Jira exposes it).',
+    description:
+      'Search for Jira users by display name or email (accountId, displayName, active, emailAddress when Jira exposes it).',
     inputSchema: jiraSearchUsersSchema,
     annotations: READ_ONLY_HINTS,
   },

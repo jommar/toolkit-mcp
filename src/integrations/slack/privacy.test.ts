@@ -18,7 +18,12 @@ import {
   writeToken,
   writeUploadFile,
 } from './__fixtures__/wiring/sandbox.js';
-import { SLACK_SIDE_FILE_NAME, fakeSlackApi, hostedFileObject, streamOf } from './__fixtures__/wiring/fake-slack-api.js';
+import {
+  SLACK_SIDE_FILE_NAME,
+  fakeSlackApi,
+  hostedFileObject,
+  streamOf,
+} from './__fixtures__/wiring/fake-slack-api.js';
 import {
   callTool,
   captureConsole,
@@ -49,7 +54,13 @@ import { rawToolHandlers } from '../../__fixtures__/mcp.js';
 import { SlackClient } from '../../services/slack/slack-client.js';
 
 const PERSONAL_KEYS = ['text', 'email', 'title', 'phone', 'real_name'];
-const PERSONAL_VALUES = [FIXTURE_EMAIL_DOMAIN, PHONE_SENTINEL, TITLE_SENTINEL, REAL_NAME_SENTINEL, MESSAGE_BODY_SENTINEL];
+const PERSONAL_VALUES = [
+  FIXTURE_EMAIL_DOMAIN,
+  PHONE_SENTINEL,
+  TITLE_SENTINEL,
+  REAL_NAME_SENTINEL,
+  MESSAGE_BODY_SENTINEL,
+];
 const PROFILE_KEYS = ['email', 'title', 'phone', 'real_name'];
 const PROFILE_VALUES = [FIXTURE_EMAIL_DOMAIN, PHONE_SENTINEL, TITLE_SENTINEL, REAL_NAME_SENTINEL];
 
@@ -260,8 +271,14 @@ describe('email as an optional user field', () => {
     const otherCalls: Array<[string, Record<string, unknown>]> = [
       ['slack_search_messages', { queries: [{ query: 'EXAMPLE' }], fields: ['email'] }],
       ['slack_get_messages', { messages: [{ channel: EXAMPLE.channelId }], fields: ['email'] }],
-      ['slack_get_messages', { messages: [{ channel: EXAMPLE.channelId }], fields: ['text', 'author_name', 'channel_name'] }],
-      ['slack_get_threads', { threads: [{ thread: messageLink(EXAMPLE.channelId, EXAMPLE.rootTs) }], fields: ['email'] }],
+      [
+        'slack_get_messages',
+        { messages: [{ channel: EXAMPLE.channelId }], fields: ['text', 'author_name', 'channel_name'] },
+      ],
+      [
+        'slack_get_threads',
+        { threads: [{ thread: messageLink(EXAMPLE.channelId, EXAMPLE.rootTs) }], fields: ['email'] },
+      ],
       ['slack_get_channels', { channels: [{ channel: EXAMPLE.dmId }], fields: ['email'] }],
       ['slack_get_channels', { channels: [{ channel: EXAMPLE.dmId }] }],
     ];

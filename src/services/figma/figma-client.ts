@@ -216,12 +216,7 @@ export class FigmaClient {
   }
 
   /** Export images for specific nodes. */
-  async getImages(
-    fileKey: string,
-    ids: string,
-    format?: string,
-    scale?: number,
-  ): Promise<FigmaImagesResponse> {
+  async getImages(fileKey: string, ids: string, format?: string, scale?: number): Promise<FigmaImagesResponse> {
     return this.request<FigmaImagesResponse>(`/v1/images/${encodeURIComponent(fileKey)}`, {
       ids,
       format,
@@ -231,9 +226,7 @@ export class FigmaClient {
 
   /** Get comments on a file. */
   async getComments(fileKey: string): Promise<FigmaComment[]> {
-    const data = await this.request<{ comments: FigmaComment[] }>(
-      `/v1/files/${encodeURIComponent(fileKey)}/comments`,
-    );
+    const data = await this.request<{ comments: FigmaComment[] }>(`/v1/files/${encodeURIComponent(fileKey)}/comments`);
     return data.comments;
   }
 

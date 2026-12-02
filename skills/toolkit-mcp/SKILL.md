@@ -19,14 +19,14 @@ Reading an issue needs no reference — use the recipe below. For anything else,
 the integration before your first call to it**: it holds that integration's tool table, behaviors and
 recipes.
 
-| You are about to… | Read |
-|-------------------|------|
-| Search Jira, read changelogs, or create / update / transition / assign / comment on / link issues | [`references/jira.md`](references/jira.md) |
-| Find, review, comment on, merge or open GitHub PRs; Copilot feedback; the code-review backlog | [`references/github.md`](references/github.md) |
-| Search, read or write the Confluence wiki | [`references/confluence.md`](references/confluence.md) |
-| Check Jenkins builds, or read / comment on Figma files | [`references/jenkins-figma.md`](references/jenkins-figma.md) |
-| Log in to, read, search, download from, post / react / upload to Slack; read or mark its Activity feed (mentions, followed threads, reactions) | [`references/slack.md`](references/slack.md) |
-| A tool is missing, or you want the MCP resources / prompts / `mcp_get_health` | [`references/server.md`](references/server.md) |
+| You are about to…                                                                                                                              | Read                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Search Jira, read changelogs, or create / update / transition / assign / comment on / link issues                                              | [`references/jira.md`](references/jira.md)                   |
+| Find, review, comment on, merge or open GitHub PRs; Copilot feedback; the code-review backlog                                                  | [`references/github.md`](references/github.md)               |
+| Search, read or write the Confluence wiki                                                                                                      | [`references/confluence.md`](references/confluence.md)       |
+| Check Jenkins builds, or read / comment on Figma files                                                                                         | [`references/jenkins-figma.md`](references/jenkins-figma.md) |
+| Log in to, read, search, download from, post / react / upload to Slack; read or mark its Activity feed (mentions, followed threads, reactions) | [`references/slack.md`](references/slack.md)                 |
+| A tool is missing, or you want the MCP resources / prompts / `mcp_get_health`                                                                  | [`references/server.md`](references/server.md)               |
 
 ## Response shapes you must expect
 

@@ -60,16 +60,16 @@ Throws if `FIGMA_TOKEN` is missing or empty.
 
 #### Methods
 
-| Method | Figma API Endpoint | Return Type |
-|---|---|---|
-| `getMe()` | `GET /v1/me` | `FigmaUser` |
-| `getFile(fileKey)` | `GET /v1/files/:key` | `FigmaFileResponse` |
-| `getNodes(fileKey, ids)` | `GET /v1/files/:key/nodes?ids=...` | `FigmaNodesResponse` |
-| `getImages(fileKey, ids, format?, scale?)` | `GET /v1/images/:key?ids=...&format=...&scale=...` | `FigmaImagesResponse` |
-| `getComments(fileKey)` | `GET /v1/files/:key/comments` | `FigmaComment[]` |
-| `getStyles(fileKey)` | `GET /v1/files/:key/styles` | `FigmaStyle[]` |
-| `getVariables(fileKey)` | `GET /v1/files/:key/variables/local` | `FigmaVariablesResponse` |
-| `getVersions(fileKey)` | `GET /v1/files/:key/versions` | `FigmaVersion[]` |
+| Method                                     | Figma API Endpoint                                 | Return Type              |
+| ------------------------------------------ | -------------------------------------------------- | ------------------------ |
+| `getMe()`                                  | `GET /v1/me`                                       | `FigmaUser`              |
+| `getFile(fileKey)`                         | `GET /v1/files/:key`                               | `FigmaFileResponse`      |
+| `getNodes(fileKey, ids)`                   | `GET /v1/files/:key/nodes?ids=...`                 | `FigmaNodesResponse`     |
+| `getImages(fileKey, ids, format?, scale?)` | `GET /v1/images/:key?ids=...&format=...&scale=...` | `FigmaImagesResponse`    |
+| `getComments(fileKey)`                     | `GET /v1/files/:key/comments`                      | `FigmaComment[]`         |
+| `getStyles(fileKey)`                       | `GET /v1/files/:key/styles`                        | `FigmaStyle[]`           |
+| `getVariables(fileKey)`                    | `GET /v1/files/:key/variables/local`               | `FigmaVariablesResponse` |
+| `getVersions(fileKey)`                     | `GET /v1/files/:key/versions`                      | `FigmaVersion[]`         |
 
 **Auth header:** `X-Figma-Token: <token>` (NOT `Authorization: Bearer`)
 
@@ -193,61 +193,61 @@ No parameters. Returns the authenticated user profile.
 
 #### `figma_get_file`
 
-| Param | Type | Required | Description |
-|---|---|---|---|
-| `fileKey` | `string` | Yes | Figma file key from URL (e.g., `ABC123def456`). |
+| Param     | Type     | Required | Description                                     |
+| --------- | -------- | -------- | ----------------------------------------------- |
+| `fileKey` | `string` | Yes      | Figma file key from URL (e.g., `ABC123def456`). |
 
 **Response shape:** `FigmaFileResponse` (plain object)
 
 #### `figma_get_nodes`
 
-| Param | Type | Required | Description |
-|---|---|---|---|
-| `fileKey` | `string` | Yes | Figma file key from URL. |
-| `ids` | `string` | Yes | Comma-separated node IDs (e.g., `1:2,3:4`). |
+| Param     | Type     | Required | Description                                 |
+| --------- | -------- | -------- | ------------------------------------------- |
+| `fileKey` | `string` | Yes      | Figma file key from URL.                    |
+| `ids`     | `string` | Yes      | Comma-separated node IDs (e.g., `1:2,3:4`). |
 
 **Response shape:** `FigmaNodesResponse` (plain object)
 
 #### `figma_get_images`
 
-| Param | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `fileKey` | `string` | Yes | — | Figma file key from URL. |
-| `ids` | `string` | Yes | — | Comma-separated node IDs to export. |
-| `format` | `string` | No | `png` | Export format. One of `png`, `svg`, `pdf`. |
-| `scale` | `number` | No | `1` | Export scale 1–4. Only applies to PNG format. |
+| Param     | Type     | Required | Default | Description                                   |
+| --------- | -------- | -------- | ------- | --------------------------------------------- |
+| `fileKey` | `string` | Yes      | —       | Figma file key from URL.                      |
+| `ids`     | `string` | Yes      | —       | Comma-separated node IDs to export.           |
+| `format`  | `string` | No       | `png`   | Export format. One of `png`, `svg`, `pdf`.    |
+| `scale`   | `number` | No       | `1`     | Export scale 1–4. Only applies to PNG format. |
 
 **Response shape:** `FigmaImagesResponse` (plain object with `images` map of node ID → URL)
 
 #### `figma_get_comments`
 
-| Param | Type | Required | Description |
-|---|---|---|---|
-| `fileKey` | `string` | Yes | Figma file key from URL. |
+| Param     | Type     | Required | Description              |
+| --------- | -------- | -------- | ------------------------ |
+| `fileKey` | `string` | Yes      | Figma file key from URL. |
 
 **Response shape:** Array of `FigmaComment` (plain JSON array)
 
 #### `figma_get_styles`
 
-| Param | Type | Required | Description |
-|---|---|---|---|
-| `fileKey` | `string` | Yes | Figma file key from URL. |
+| Param     | Type     | Required | Description              |
+| --------- | -------- | -------- | ------------------------ |
+| `fileKey` | `string` | Yes      | Figma file key from URL. |
 
 **Response shape:** Array of `FigmaStyle` (plain JSON array)
 
 #### `figma_get_variables`
 
-| Param | Type | Required | Description |
-|---|---|---|---|
-| `fileKey` | `string` | Yes | Figma file key from URL. |
+| Param     | Type     | Required | Description              |
+| --------- | -------- | -------- | ------------------------ |
+| `fileKey` | `string` | Yes      | Figma file key from URL. |
 
 **Response shape:** `FigmaVariablesResponse` (plain object with `meta` containing `variableCollections` and `variables`)
 
 #### `figma_get_versions`
 
-| Param | Type | Required | Description |
-|---|---|---|---|
-| `fileKey` | `string` | Yes | Figma file key from URL. |
+| Param     | Type     | Required | Description              |
+| --------- | -------- | -------- | ------------------------ |
+| `fileKey` | `string` | Yes      | Figma file key from URL. |
 
 **Response shape:** Array of `FigmaVersion` (plain JSON array)
 
@@ -257,33 +257,33 @@ No parameters. Returns the authenticated user profile.
 
 ### New files to create
 
-| File | Purpose |
-|---|---|
-| `src/services/figma/figma-client.ts` | `FigmaClient` class — all API methods, type definitions |
-| `src/integrations/figma/module.ts` | Zod schemas, handler factories, tool descriptors |
-| `src/integrations/figma/index.ts` | `FigmaModule` class implementing `IntegrationModule` |
-| `src/integrations/figma/module.test.ts` | Tests for each handler with mock `FigmaClient` |
-| `src/integrations/figma/index.test.ts` | Tests for `FigmaModule` (needsEnv, tool count, handler delegation) |
+| File                                    | Purpose                                                            |
+| --------------------------------------- | ------------------------------------------------------------------ |
+| `src/services/figma/figma-client.ts`    | `FigmaClient` class — all API methods, type definitions            |
+| `src/integrations/figma/module.ts`      | Zod schemas, handler factories, tool descriptors                   |
+| `src/integrations/figma/index.ts`       | `FigmaModule` class implementing `IntegrationModule`               |
+| `src/integrations/figma/module.test.ts` | Tests for each handler with mock `FigmaClient`                     |
+| `src/integrations/figma/index.test.ts`  | Tests for `FigmaModule` (needsEnv, tool count, handler delegation) |
 
 ### Existing files to modify
 
-| File | What to change |
-|---|---|
-| `src/services/index.ts` | Add export of `FigmaClient` and its types |
-| `src/integrations/index.ts` | Import `FigmaModule`, add to `modules` array |
-| `src/mcp-server.ts` | Add `figmaActive` check, `clients.figma` creation, update log message |
-| `src/mcp-health.ts` | Add `figma` boolean to `HealthResult.integrations` |
-| `src/mcp-server.test.ts` | Add `FigmaClient` to the mock in `vi.mock('./services/index.js')` |
-| `src/integrations/index.test.ts` | Add test coverage for `figma` module presence in registry |
+| File                             | What to change                                                        |
+| -------------------------------- | --------------------------------------------------------------------- |
+| `src/services/index.ts`          | Add export of `FigmaClient` and its types                             |
+| `src/integrations/index.ts`      | Import `FigmaModule`, add to `modules` array                          |
+| `src/mcp-server.ts`              | Add `figmaActive` check, `clients.figma` creation, update log message |
+| `src/mcp-health.ts`              | Add `figma` boolean to `HealthResult.integrations`                    |
+| `src/mcp-server.test.ts`         | Add `FigmaClient` to the mock in `vi.mock('./services/index.js')`     |
+| `src/integrations/index.test.ts` | Add test coverage for `figma` module presence in registry             |
 
 ### Files that explicitly do NOT need changes
 
-| File | Reason |
-|---|---|
-| `src/services/config.ts` | Figma reads env var directly (same pattern as GitHub) |
-| `src/mcp-config.ts` | No Figma-specific config needed (same pattern as GitHub) |
-| `.env.example` | Already has `FIGMA_TOKEN` entry |
-| `README.md` | Config table already shows `FIGMA_TOKEN` |
+| File                     | Reason                                                   |
+| ------------------------ | -------------------------------------------------------- |
+| `src/services/config.ts` | Figma reads env var directly (same pattern as GitHub)    |
+| `src/mcp-config.ts`      | No Figma-specific config needed (same pattern as GitHub) |
+| `.env.example`           | Already has `FIGMA_TOKEN` entry                          |
+| `README.md`              | Config table already shows `FIGMA_TOKEN`                 |
 
 ---
 

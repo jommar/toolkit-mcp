@@ -94,12 +94,7 @@ const userItem = z.object({
 });
 
 export const slackLoginSchema = z.object({
-  workspace: z
-    .string()
-    .min(1)
-    .max(200)
-    .optional()
-    .describe('Workspace to sign in to: a team id, domain, host or URL.'),
+  workspace: z.string().min(1).max(200).optional().describe('Workspace to sign in to: a team id, domain, host or URL.'),
   redirected_url: z
     .string()
     .min(1)
@@ -120,21 +115,33 @@ export const slackGetStatusSchema = z.object({
 });
 
 export const slackSearchMessagesSchema = z.object({
-  queries: z.array(searchQuery).min(1).max(SEARCH_QUERY_CAP).describe('1 to 5 searches, each with query, exact_phrases or in_channels.'),
+  queries: z
+    .array(searchQuery)
+    .min(1)
+    .max(SEARCH_QUERY_CAP)
+    .describe('1 to 5 searches, each with query, exact_phrases or in_channels.'),
   fields: messageFieldsField,
   limit: limitField,
   max_text_chars: maxTextCharsField,
 });
 
 export const slackGetMessagesSchema = z.object({
-  messages: z.array(messageItem).min(1).max(MESSAGE_CAP).describe('1 to 20 items: one message, or the history of a channel.'),
+  messages: z
+    .array(messageItem)
+    .min(1)
+    .max(MESSAGE_CAP)
+    .describe('1 to 20 items: one message, or the history of a channel.'),
   fields: messageFieldsField,
   limit: limitField,
   max_text_chars: maxTextCharsField,
 });
 
 export const slackGetThreadsSchema = z.object({
-  threads: z.array(threadItem).min(1).max(THREAD_CAP).describe('1 to 20 threads, each given by a message, reply or thread link.'),
+  threads: z
+    .array(threadItem)
+    .min(1)
+    .max(THREAD_CAP)
+    .describe('1 to 20 threads, each given by a message, reply or thread link.'),
   fields: messageFieldsField,
   limit: limitField,
   max_text_chars: maxTextCharsField,

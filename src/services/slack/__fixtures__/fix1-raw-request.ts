@@ -5,7 +5,11 @@ export type RawOutcome = { kind: 'response'; status: number } | { kind: 'closed'
 const STATUS_LINE = /^HTTP\/1\.[01] (\d{3})/;
 
 /** Writes the request line byte for byte, so targets the HTTP client libraries would refuse can be sent. */
-export function rawLoopbackRequest(options: { port: number; requestLine: string; waitMs?: number }): Promise<RawOutcome> {
+export function rawLoopbackRequest(options: {
+  port: number;
+  requestLine: string;
+  waitMs?: number;
+}): Promise<RawOutcome> {
   const { port, requestLine, waitMs = 750 } = options;
   return new Promise((resolve) => {
     const socket = net.connect({ host: '127.0.0.1', port });

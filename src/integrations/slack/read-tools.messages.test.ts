@@ -29,12 +29,22 @@ import { slackGetMessagesHandler, slackGetThreadsHandler } from './read-tools.js
 
 const PAGE_LIMIT = 100;
 
-async function readAttachmentVariants(extra: Record<string, unknown>, ordinaryExtra: Record<string, unknown> = {}, fields?: string[]) {
+async function readAttachmentVariants(
+  extra: Record<string, unknown>,
+  ordinaryExtra: Record<string, unknown> = {},
+  fields?: string[],
+) {
   const fileRoot = { ...rawMessage({ ts: tsFor(100), replyCount: 1, text: 'EXAMPLE-message' }), ...extra };
   const fileReply = { ...rawMessage({ ts: tsFor(101), threadTs: tsFor(100), text: 'EXAMPLE-message' }), ...extra };
   const ordinaryRoot = { ...rawMessage({ ts: tsFor(200), replyCount: 1, text: 'EXAMPLE-message' }), ...ordinaryExtra };
-  const ordinaryReply = { ...rawMessage({ ts: tsFor(201), threadTs: tsFor(200), text: 'EXAMPLE-message' }), ...ordinaryExtra };
-  const threads = [[fileRoot, fileReply], [ordinaryRoot, ordinaryReply]];
+  const ordinaryReply = {
+    ...rawMessage({ ts: tsFor(201), threadTs: tsFor(200), text: 'EXAMPLE-message' }),
+    ...ordinaryExtra,
+  };
+  const threads = [
+    [fileRoot, fileReply],
+    [ordinaryRoot, ordinaryReply],
+  ];
   const slack = createFakeSlack({
     routes: {
       'conversations.history': topLevelHistoryRoute(CHANNEL_ONE, threads),
@@ -44,25 +54,44 @@ async function readAttachmentVariants(extra: Record<string, unknown>, ordinaryEx
   const context = createToolContext({ slack, clock: createClock() });
   const messages = slackGetMessagesHandler(context);
   const history = parseResult(await messages({ messages: [{ channel: CHANNEL_ONE }], fields }));
-  const roots = parseResult(await messages({ messages: [
-    { message: { channel: CHANNEL_ONE, ts: tsFor(100) } },
-    { message: { channel: CHANNEL_ONE, ts: tsFor(200) } },
-  ], fields }));
-  const replies = parseResult(await messages({ messages: [
-    { message: replyLink(EXAMPLE_TEAM, CHANNEL_ONE, tsFor(101), tsFor(100)) },
-    { message: replyLink(EXAMPLE_TEAM, CHANNEL_ONE, tsFor(201), tsFor(200)) },
-  ], fields }));
-  const threadResults = parseResult(await slackGetThreadsHandler(context)({ threads: [
-    { thread: { channel: CHANNEL_ONE, ts: tsFor(100) } },
-    { thread: { channel: CHANNEL_ONE, ts: tsFor(200) } },
-  ], fields }));
+  const roots = parseResult(
+    await messages({
+      messages: [
+        { message: { channel: CHANNEL_ONE, ts: tsFor(100) } },
+        { message: { channel: CHANNEL_ONE, ts: tsFor(200) } },
+      ],
+      fields,
+    }),
+  );
+  const replies = parseResult(
+    await messages({
+      messages: [
+        { message: replyLink(EXAMPLE_TEAM, CHANNEL_ONE, tsFor(101), tsFor(100)) },
+        { message: replyLink(EXAMPLE_TEAM, CHANNEL_ONE, tsFor(201), tsFor(200)) },
+      ],
+      fields,
+    }),
+  );
+  const threadResults = parseResult(
+    await slackGetThreadsHandler(context)({
+      threads: [
+        { thread: { channel: CHANNEL_ONE, ts: tsFor(100) } },
+        { thread: { channel: CHANNEL_ONE, ts: tsFor(200) } },
+      ],
+      fields,
+    }),
+  );
   return {
     slack,
     reads: [
       { body: history, flags: [false, true], timestamps: [tsFor(200), tsFor(100)] },
       { body: roots, flags: [true, false], timestamps: [tsFor(100), tsFor(200)] },
       { body: replies, flags: [true, false], timestamps: [tsFor(101), tsFor(201)] },
-      { body: threadResults, flags: [true, true, false, false], timestamps: [tsFor(100), tsFor(101), tsFor(200), tsFor(201)] },
+      {
+        body: threadResults,
+        flags: [true, true, false, false],
+        timestamps: [tsFor(100), tsFor(101), tsFor(200), tsFor(201)],
+      },
     ],
   };
 }
@@ -78,10 +107,10 @@ describe('slack_get_messages and slack_get_threads', () => {
   });
 
   it('returns default file metadata and hasAttachments at each message read seam', async () => {
-    const extra = { subtype: 'file_share', files: [
-      { id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, mimetype: 'text/plain' },
-      { id: 'F0EXAMPLE02' },
-    ] };
+    const extra = {
+      subtype: 'file_share',
+      files: [{ id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, mimetype: 'text/plain' }, { id: 'F0EXAMPLE02' }],
+    };
     for (const fields of [undefined, [], ['text']]) {
       const { slack, reads } = await readAttachmentVariants(extra, {}, fields);
       for (const { body, flags, timestamps } of reads) {
@@ -90,19 +119,26 @@ describe('slack_get_messages and slack_get_threads', () => {
         expect(items.map((item: any) => item.ts)).toEqual(timestamps);
         expect(items.map((item: any) => item.hasAttachments)).toEqual(flags);
         for (const [index, item] of items.entries()) {
-          if (flags[index]) expect(item.attachments).toEqual([
-            { file_id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, type: 'text/plain' },
-            { file_id: 'F0EXAMPLE02' },
-          ]);
+          if (flags[index])
+            expect(item.attachments).toEqual([
+              { file_id: 'F0EXAMPLE01', name: 'EXAMPLE-notes.txt', size: 0, type: 'text/plain' },
+              { file_id: 'F0EXAMPLE02' },
+            ]);
           else expect(item).not.toHaveProperty('attachments');
           if (fields?.includes('text')) expect(item.text).toBe('EXAMPLE-message');
           else expect(item).not.toHaveProperty('text');
-          for (const key of ['files', 'author_name', 'channel_name', 'email', 'mrkdwn']) expect(item).not.toHaveProperty(key);
+          for (const key of ['files', 'author_name', 'channel_name', 'email', 'mrkdwn'])
+            expect(item).not.toHaveProperty(key);
         }
       }
       expect(slack.calls.map((call) => call.method)).toEqual([
-        'conversations.history', 'conversations.replies', 'conversations.replies',
-        'conversations.replies', 'conversations.replies', 'conversations.replies', 'conversations.replies',
+        'conversations.history',
+        'conversations.replies',
+        'conversations.replies',
+        'conversations.replies',
+        'conversations.replies',
+        'conversations.replies',
+        'conversations.replies',
       ]);
       expect(slack.client.getUserDirectory).not.toHaveBeenCalled();
     }
@@ -116,18 +152,33 @@ describe('slack_get_messages and slack_get_threads', () => {
         const items = body.results.flatMap((result: any) => result.items);
         expect(items.map((item: any) => item.ts)).toEqual(timestamps);
         for (const item of items) {
-          expect(Object.keys(item).sort()).toEqual([
-            'at', 'author_id', 'channel_id', 'hasAttachments', 'is_bot', 'is_top_level',
-            'permalink', 'reply_count', 'thread_ts', 'ts',
-          ].sort());
+          expect(Object.keys(item).sort()).toEqual(
+            [
+              'at',
+              'author_id',
+              'channel_id',
+              'hasAttachments',
+              'is_bot',
+              'is_top_level',
+              'permalink',
+              'reply_count',
+              'thread_ts',
+              'ts',
+            ].sort(),
+          );
           expect(item).toMatchObject({
-            channel_id: 'C0EXAMPLE01', author_id: 'U0EXAMPLE01', is_bot: false,
-            hasAttachments: false, at: ({
-              '1700000100.000100': '2023-11-14T22:15:00.000Z',
-              '1700000101.000100': '2023-11-14T22:15:01.000Z',
-              '1700000200.000100': '2023-11-14T22:16:40.000Z',
-              '1700000201.000100': '2023-11-14T22:16:41.000Z',
-            } as Record<string, string>)[item.ts],
+            channel_id: 'C0EXAMPLE01',
+            author_id: 'U0EXAMPLE01',
+            is_bot: false,
+            hasAttachments: false,
+            at: (
+              {
+                '1700000100.000100': '2023-11-14T22:15:00.000Z',
+                '1700000101.000100': '2023-11-14T22:15:01.000Z',
+                '1700000200.000100': '2023-11-14T22:16:40.000Z',
+                '1700000201.000100': '2023-11-14T22:16:41.000Z',
+              } as Record<string, string>
+            )[item.ts],
           });
         }
       }
@@ -137,8 +188,14 @@ describe('slack_get_messages and slack_get_threads', () => {
   it('keeps sparse metadata and file presence separate from usable IDs at every message read seam', async () => {
     const cases = [
       {
-        files: [null, [], 1, { id: 'F0EXAMPLE01', name: 1, size: -1, mimetype: false },
-          { id: 'F0EXAMPLE02', size: 0 }, { id: 'not-a-file' }],
+        files: [
+          null,
+          [],
+          1,
+          { id: 'F0EXAMPLE01', name: 1, size: -1, mimetype: false },
+          { id: 'F0EXAMPLE02', size: 0 },
+          { id: 'not-a-file' },
+        ],
         flag: true,
         attachments: [{ file_id: 'F0EXAMPLE01' }, { file_id: 'F0EXAMPLE02', size: 0 }],
       },
@@ -169,17 +226,23 @@ describe('slack_get_messages and slack_get_threads', () => {
     const fileIds = ['F0EXAMPLE11', 'F0EXAMPLE12', 'F0EXAMPLE13', 'F0EXAMPLE14', 'F0EXAMPLE15', 'F0EXAMPLE16'];
     const history = Array.from({ length: 12 }, (_, index) => ({
       ...rawMessage({ ts: tsFor(24 - index) }),
-      ...(index % 2 === 0 ? { files: [
-        { id: fileIds[index / 2], name: filename, size: 0, mimetype: 'text/plain' },
-        { id: 'F0EXAMPLE02', name: filename },
-      ] } : {}),
+      ...(index % 2 === 0
+        ? {
+            files: [
+              { id: fileIds[index / 2], name: filename, size: 0, mimetype: 'text/plain' },
+              { id: 'F0EXAMPLE02', name: filename },
+            ],
+          }
+        : {}),
     }));
     const slack = createFakeSlack({ routes: { 'conversations.history': historyRoute({ [CHANNEL_ONE]: history }) } });
     const handler = slackGetMessagesHandler(createToolContext({ slack, clock: createClock() }));
     const pages: any[] = [];
     let cursor: string | undefined;
     do {
-      const body = parseResult(await handler({ messages: [cursor ? { cursor } : { channel: CHANNEL_ONE }], limit: PAGE_LIMIT }));
+      const body = parseResult(
+        await handler({ messages: [cursor ? { cursor } : { channel: CHANNEL_ONE }], limit: PAGE_LIMIT }),
+      );
       expect(body.results[0].status).toBe('ok');
       pages.push(body);
       cursor = body.results[0].nextPageToken;
@@ -189,27 +252,60 @@ describe('slack_get_messages and slack_get_threads', () => {
     expect(pages[0].truncated).toBe(true);
     expect(pages[0].results[0].hasMore).toBe(true);
     expect(pages[0].results[0].items.map((item: any) => item.ts)).toEqual([
-      tsFor(24), tsFor(23), tsFor(22), tsFor(21), tsFor(20), tsFor(19), tsFor(18), tsFor(17),
+      tsFor(24),
+      tsFor(23),
+      tsFor(22),
+      tsFor(21),
+      tsFor(20),
+      tsFor(19),
+      tsFor(18),
+      tsFor(17),
     ]);
     expect(pages[1].results[0].items[0].ts).toBe(tsFor(16));
     expect(pages[1].truncated).toBe(false);
     expect(pages[1].results[0].hasMore).toBe(false);
     const items = pages.flatMap((page) => page.results[0].items);
     expect(items.map((item: any) => item.ts)).toEqual([
-      tsFor(24), tsFor(23), tsFor(22), tsFor(21), tsFor(20), tsFor(19),
-      tsFor(18), tsFor(17), tsFor(16), tsFor(15), tsFor(14), tsFor(13),
+      tsFor(24),
+      tsFor(23),
+      tsFor(22),
+      tsFor(21),
+      tsFor(20),
+      tsFor(19),
+      tsFor(18),
+      tsFor(17),
+      tsFor(16),
+      tsFor(15),
+      tsFor(14),
+      tsFor(13),
     ]);
-    expect(items.map((item: any) => item.hasAttachments)).toEqual([true, false, true, false, true, false, true, false, true, false, true, false]);
+    expect(items.map((item: any) => item.hasAttachments)).toEqual([
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+    ]);
     for (const [index, item] of items.entries()) {
-      if (index % 2 === 0) expect(item.attachments).toEqual([
-        { file_id: fileIds[index / 2], name: filename, size: 0, type: 'text/plain' },
-        { file_id: 'F0EXAMPLE02', name: filename },
-      ]);
+      if (index % 2 === 0)
+        expect(item.attachments).toEqual([
+          { file_id: fileIds[index / 2], name: filename, size: 0, type: 'text/plain' },
+          { file_id: 'F0EXAMPLE02', name: filename },
+        ]);
       else expect(item).not.toHaveProperty('attachments');
       expect(item).not.toHaveProperty('text');
     }
     for (const page of pages) {
-      expect(page.results[0].items.reduce((sum: number, item: any) => sum + JSON.stringify(item).length, 0)).toBeLessThanOrEqual(100_000);
+      expect(
+        page.results[0].items.reduce((sum: number, item: any) => sum + JSON.stringify(item).length, 0),
+      ).toBeLessThanOrEqual(100_000);
     }
     expect(slack.calls.map((call) => call.method)).toEqual(['conversations.history', 'conversations.history']);
   });
@@ -251,9 +347,7 @@ describe('slack_get_messages and slack_get_threads', () => {
     });
     const handler = slackGetMessagesHandler(createToolContext({ slack, clock: createClock() }));
 
-    const body = parseResult(
-      await handler({ messages: [{ channel: channelLink(EXAMPLE_TEAM, CHANNEL_ONE) }] }),
-    );
+    const body = parseResult(await handler({ messages: [{ channel: channelLink(EXAMPLE_TEAM, CHANNEL_ONE) }] }));
 
     expect(body.results[0].status).toBe('ok');
     expect(body.results[0].items.map((entry: any) => entry.ts)).toEqual(history.humanTimestamps);
@@ -376,10 +470,7 @@ describe('slack_get_messages and slack_get_threads', () => {
     expect(body.results[2].error.code).toBe('wrong_workspace');
     expect(body.results[2].error.message).toContain('example-team');
     expect(body.results[3].items.map((entry: any) => entry.ts)).toEqual(historyTwo.humanTimestamps);
-    expect(slack.calls.map((recorded) => recorded.params.channel).sort()).toEqual([
-      CHANNEL_ONE,
-      CHANNEL_TWO,
-    ]);
+    expect(slack.calls.map((recorded) => recorded.params.channel).sort()).toEqual([CHANNEL_ONE, CHANNEL_TWO]);
   });
 });
 
@@ -436,7 +527,9 @@ describe('slack_get_messages and slack_get_threads: a cursor belongs to the targ
     expect(body.results[0].items).toBeUndefined();
     expect(body.results[1].status).toBe('ok');
     expect(body.results[1].items.map((entry: any) => entry.ts)).toEqual(channelTwo.humanTimestamps.slice(0, 2));
-    const returnedTimestamps = body.results.flatMap((result: any) => (result.items ?? []).map((entry: any) => entry.ts));
+    const returnedTimestamps = body.results.flatMap((result: any) =>
+      (result.items ?? []).map((entry: any) => entry.ts),
+    );
     for (const ts of channelOne.humanTimestamps) expect(returnedTimestamps).not.toContain(ts);
     expect(slack.calls.slice(callsBefore).map((recorded) => recorded.params.channel)).toEqual([CHANNEL_TWO]);
   });
@@ -466,7 +559,9 @@ describe('slack_get_messages and slack_get_threads: a cursor belongs to the targ
     const threadA = generateThread(CHANNEL_ONE, 0, 4);
     const threadB = generateThread(CHANNEL_ONE, 10, 4);
     const slack = createFakeSlack({
-      routes: { 'conversations.replies': repliesRoute({ [threadA.key]: threadA.messages, [threadB.key]: threadB.messages }) },
+      routes: {
+        'conversations.replies': repliesRoute({ [threadA.key]: threadA.messages, [threadB.key]: threadB.messages }),
+      },
     });
     const handler = slackGetThreadsHandler(createToolContext({ slack, clock: createClock() }));
     const first = parseResult(
@@ -477,7 +572,11 @@ describe('slack_get_messages and slack_get_threads: a cursor belongs to the targ
     const body = parseResult(
       await handler({
         threads: [
-          { thread: { channel: CHANNEL_ONE, ts: threadB.rootTs }, cursor: first.results[0].nextPageToken, ref: 'mismatch' },
+          {
+            thread: { channel: CHANNEL_ONE, ts: threadB.rootTs },
+            cursor: first.results[0].nextPageToken,
+            ref: 'mismatch',
+          },
         ],
         limit: 2,
       }),
@@ -543,9 +642,7 @@ describe('slack_get_messages: a message that is a thread reply', () => {
     const slack = slackWithRootFirstReplies();
     const handler = slackGetMessagesHandler(createToolContext({ slack, clock: createClock() }));
 
-    const body = parseResult(
-      await handler({ messages: [{ message: { channel: CHANNEL_ONE, ts: secondReplyTs } }] }),
-    );
+    const body = parseResult(await handler({ messages: [{ message: { channel: CHANNEL_ONE, ts: secondReplyTs } }] }));
 
     expect(body.results[0].error).toBeUndefined();
     expect(body.results[0].status).toBe('ok');
@@ -594,25 +691,31 @@ describe('slack_get_messages: a message that does not exist', () => {
   it.each([
     ['a channel and a ts', { channel: CHANNEL_ONE, ts: missingTs }],
     ['a message link', messageLink(EXAMPLE_TEAM, CHANNEL_ONE, missingTs)],
-  ])('fails a message given as %s with message_not_found while the rest of the batch stays ok', async (_label, missing) => {
-    const slack = slackWithOneMessage();
-    const handler = slackGetMessagesHandler(createToolContext({ slack, clock: createClock() }));
+  ])(
+    'fails a message given as %s with message_not_found while the rest of the batch stays ok',
+    async (_label, missing) => {
+      const slack = slackWithOneMessage();
+      const handler = slackGetMessagesHandler(createToolContext({ slack, clock: createClock() }));
 
-    const body = parseResult(
-      await handler({
-        messages: [{ message: missing, ref: 'missing' }, { message: { channel: CHANNEL_ONE, ts: present.ts }, ref: 'present' }],
-      }),
-    );
+      const body = parseResult(
+        await handler({
+          messages: [
+            { message: missing, ref: 'missing' },
+            { message: { channel: CHANNEL_ONE, ts: present.ts }, ref: 'present' },
+          ],
+        }),
+      );
 
-    expect(body.results[0].ref).toBe('missing');
-    expect(body.results[0].status).toBe('error');
-    expect(body.results[0].error.code).toBe('message_not_found');
-    expect(body.results[0].items).toBeUndefined();
-    expect(body.results[1].ref).toBe('present');
-    expect(body.results[1].status).toBe('ok');
-    expect(body.results[1].items.map((entry: any) => entry.ts)).toEqual([present.ts]);
-    expect(slack.callsTo('conversations.replies').map((recorded) => recorded.params.ts)).toContain(missingTs);
-  });
+      expect(body.results[0].ref).toBe('missing');
+      expect(body.results[0].status).toBe('error');
+      expect(body.results[0].error.code).toBe('message_not_found');
+      expect(body.results[0].items).toBeUndefined();
+      expect(body.results[1].ref).toBe('present');
+      expect(body.results[1].status).toBe('ok');
+      expect(body.results[1].items.map((entry: any) => entry.ts)).toEqual([present.ts]);
+      expect(slack.callsTo('conversations.replies').map((recorded) => recorded.params.ts)).toContain(missingTs);
+    },
+  );
 
   it('keeps channel_not_found for a message in a channel Slack does not know', async () => {
     const slack = slackWithOneMessage();

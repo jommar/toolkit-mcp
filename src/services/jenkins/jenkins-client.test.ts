@@ -182,7 +182,15 @@ describe('JenkinsClient', () => {
   describe('getBuild', () => {
     it('defaults to lastBuild when no build number is given', async () => {
       http.get.mockResolvedValue({
-        data: { number: 42, result: 'SUCCESS', building: false, timestamp: 1, duration: 5, url: 'u', description: null },
+        data: {
+          number: 42,
+          result: 'SUCCESS',
+          building: false,
+          timestamp: 1,
+          duration: 5,
+          url: 'u',
+          description: null,
+        },
       });
       const client = new JenkinsClient();
       await client.getBuild('EZAT-backend-dev');
@@ -190,7 +198,9 @@ describe('JenkinsClient', () => {
     });
 
     it('requests a specific build number', async () => {
-      http.get.mockResolvedValue({ data: { number: 7, result: 'FAILURE', building: false, timestamp: 1, duration: 5, url: 'u' } });
+      http.get.mockResolvedValue({
+        data: { number: 7, result: 'FAILURE', building: false, timestamp: 1, duration: 5, url: 'u' },
+      });
       const client = new JenkinsClient();
       const build = await client.getBuild('EZAT-backend-dev', 7);
       expect(http.get.mock.calls[0][0]).toContain('/job/EZAT-backend-dev/7/api/json');

@@ -22,7 +22,13 @@ const files = integrationDirs
   .flatMap((dir) => listSourceFiles(path.join(INTEGRATIONS, dir)))
   .map((file) => path.relative(INTEGRATIONS, file))
   .filter((rel) => rel.endsWith('.ts') && !rel.endsWith('.test.ts'))
-  .filter((rel) => !path.dirname(rel).split(path.sep).some((segment) => segment.startsWith('__')));
+  .filter(
+    (rel) =>
+      !path
+        .dirname(rel)
+        .split(path.sep)
+        .some((segment) => segment.startsWith('__')),
+  );
 
 describe('annotation hint presets', () => {
   it('scans one directory per registered integration module', () => {
