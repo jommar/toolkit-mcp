@@ -87,6 +87,7 @@ function stubModuleEnv() {
 const SLACK_TOOLS = [
   'slack_confirm_write',
   'slack_download_file',
+  'slack_get_activity',
   'slack_get_channels',
   'slack_get_messages',
   'slack_get_status',
@@ -148,14 +149,14 @@ afterAll(() => {
 // ---------------------------------------------------------------------------
 
 describe('tools/list contents', () => {
-  it('lists 81 uniquely named tools: mcp_get_health first, then registry order, identical across two factory builds', async () => {
+  it('lists 82 uniquely named tools: mcp_get_health first, then registry order, identical across two factory builds', async () => {
     const runtime = assembleRuntime(clientsOf(allMockClients()), fakeLog());
     const first = (await (await connect(runtime)).listTools()).tools;
     const second = (await (await connect(runtime)).listTools()).tools;
 
     const names = first.map((t) => t.name);
-    expect(names).toHaveLength(81);
-    expect(new Set(names).size).toBe(81);
+    expect(names).toHaveLength(82);
+    expect(new Set(names).size).toBe(82);
     expect(names).toEqual(['mcp_get_health', ...modules.flatMap((m) => m.getToolDescriptors().map((d) => d.name))]);
     expect(modules.map((m) => m.id)).toEqual(['jira', 'github', 'figma', 'confluence', 'jenkins', 'slack']);
     expect(second).toEqual(first);
@@ -210,11 +211,11 @@ describe('tools/list schemas', () => {
     expect(ref?.properties).toHaveProperty('ts');
   });
 
-  it('shows slack_prepare_write items as three variants keyed by action post, react, upload', () => {
+  it('shows slack_prepare_write items as four variants keyed by action post, react, upload, mark_read', () => {
     const items = (tool('slack_prepare_write').inputSchema as any).properties.items;
     expect(items.type).toBe('array');
     const actions = variants(items.items).map((v) => constOf(v.properties?.action));
-    expect(actions.sort()).toEqual(['post', 'react', 'upload']);
+    expect(actions.sort()).toEqual(['mark_read', 'post', 'react', 'upload']);
   });
 
   it('publishes no $schema key in any input schema', () => {
@@ -241,7 +242,7 @@ describe('tools/list size', () => {
   it('keeps the tools array JSON at or under 85000 bytes with all six modules registered', async () => {
     const runtime = assembleRuntime(clientsOf(allMockClients()), fakeLog());
     const { tools } = await (await connect(runtime)).listTools();
-    expect(tools).toHaveLength(81);
+    expect(tools).toHaveLength(82);
     expect(Buffer.byteLength(JSON.stringify(tools), 'utf8')).toBeLessThanOrEqual(85_000);
   });
 });
@@ -515,7 +516,7 @@ describe('conditional registration', () => {
     }
   });
 
-  it('with only a Slack client: exactly the eleven slack tools are added and health reports slack', async () => {
+  it('with only a Slack client: exactly the twelve slack tools are added and health reports slack', async () => {
     const client = await connect(assembleRuntime({ slack: mockClient().client }, fakeLog()));
 
     const names = (await client.listTools()).tools.map((t) => t.name);
@@ -545,7 +546,7 @@ describe('factory', () => {
     const runtime = await buildRuntime(fakeLog());
     for (let i = 0; i < 3; i++) {
       const client = await connect(runtime);
-      expect((await client.listTools()).tools).toHaveLength(81);
+      expect((await client.listTools()).tools).toHaveLength(82);
     }
 
     for (const [id, count] of Object.entries(constructed.counts)) expect(count, `${id} constructor`).toBeLessThanOrEqual(1);

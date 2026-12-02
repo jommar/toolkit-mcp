@@ -25,7 +25,7 @@ recipes.
 | Find, review, comment on, merge or open GitHub PRs; Copilot feedback; the code-review backlog | [`references/github.md`](references/github.md) |
 | Search, read or write the Confluence wiki | [`references/confluence.md`](references/confluence.md) |
 | Check Jenkins builds, or read / comment on Figma files | [`references/jenkins-figma.md`](references/jenkins-figma.md) |
-| Log in to, read, search, download from, post / react / upload to Slack | [`references/slack.md`](references/slack.md) |
+| Log in to, read, search, download from, post / react / upload to Slack; read or mark its Activity feed (mentions, followed threads, reactions) | [`references/slack.md`](references/slack.md) |
 | A tool is missing, or you want the MCP resources / prompts / `mcp_get_health` | [`references/server.md`](references/server.md) |
 
 ## Response shapes you must expect
@@ -35,7 +35,7 @@ recipes.
 - **`jira_get_issues` can carry links:** opt-in `includeGithubPrs` / `includeSlackThreads` add `pullRequests` / `slackThreads` per issue and an optional top-level `warnings` — see [`references/jira.md`](references/jira.md).
 - **`jira_get_changelogs` groups by key:** `{ items: [{ key, total, changelogs, hasMore, nextPageToken? }], warnings? }`, one entry per issue key.
 - Single-item write tools (`create`, `update`, `transition`, `assign`, `comment`, `link`, `create_pr`) return a plain JSON result, not a paginated envelope.
-- **Slack read tools use their own shape:** an array of items in, `{ results, truncated }` out, one entry per item with its own `status`, `items`, `hasMore` and `nextPageToken`. To page, send a new item holding only `{ cursor }`. See [`references/slack.md`](references/slack.md).
+- **Slack read tools use their own shape:** an array of items in, `{ results, truncated }` out, one entry per item with its own `status`, `items`, `hasMore` and `nextPageToken`. To page, send a new item holding only `{ cursor }`. `slack_get_activity` is the exception: no array, one feed page per call, paged with `cursor`. See [`references/slack.md`](references/slack.md).
 - **Confluence list tools are offset-based:** `confluence_search` and `confluence_list_spaces` return `{ results, start, limit, size, totalSize?, hasMore }`. To page, pass `start` (e.g. `start: 25`), not `cursor`.
 
 ## Write rules (so you don't trip)
@@ -46,7 +46,7 @@ These bite on writes, so they load every time. Per-integration behaviors are in 
 - **A bare `400 Request failed with status code 400` on a write hides Jira's reason** — the status is surfaced, not which field was rejected. Don't retry blind: first confirm nothing was created (`jira_get_issues { jql: "project = PROJ AND reporter = currentUser() AND created >= -30m", fields: ["key","summary"] }`), then change one thing at a time, issue type first.
 - **@mentions in Jira comments:** write `[~accountid:<accountId>]` in the `body` of `jira_add_comment` / `jira_update_comment` and it posts as a real mention; `@Display Name` stays literal text. Get the accountId from `jira_search_users`. Only these two tools convert tokens — `jira_transition_issue`'s `comment` and `jira_create_issue`'s `description` do not.
 - **Confluence writes need a human OK first.** `confluence_create_page` / `confluence_update_page` publish to a space other people read, so ask before calling either. `confluence_update_page` replaces the body wholesale, so `confluence_get_page { includeStorage: true }` first and edit that, or you silently drop the rest of the page.
-- **Slack writes need a live login and two calls.** Check `slack_get_status` (`connected`, else `slack_login`; an `authorize_url` goes to the user). Then `slack_prepare_write` returns a preview and a single-use `confirmation_token`: **show the person the preview and wait for their yes** before `slack_confirm_write`. Nothing posted, reacted or uploaded can be taken back. `text` is Slack mrkdwn (`*bold*`, `<url|label>`, `•` bullets — not `**bold**`, `#` headings or `[x](url)`). Full flow and formatting table: [`references/slack.md`](references/slack.md).
+- **Slack writes need a live login and two calls.** Check `slack_get_status` (`connected`, else `slack_login`; an `authorize_url` goes to the user). Then `slack_prepare_write` returns a preview and a single-use `confirmation_token`: **show the person the preview and wait for their yes** before `slack_confirm_write`. Nothing posted, reacted or uploaded can be taken back. Marking activity read is a `mark_read` item on its own (never mixed with other writes), for only the items the person named, and cannot be undone. `text` is Slack mrkdwn (`*bold*`, `<url|label>`, `•` bullets — not `**bold**`, `#` headings or `[x](url)`). Full flow and formatting table: [`references/slack.md`](references/slack.md).
 - **`fields` is passed straight to Jira.** `jira_create_issue` and `jira_update_issue` forward the `fields` map unchanged; don't forward unvalidated user-supplied content into it, and set only the keys you intend.
 
 ## Recipes you'll reach for most

@@ -78,6 +78,24 @@ export function writeToken(options: TokenOptions = {}): void {
   chmodSync(tokenPath, 0o600);
 }
 
+/** Writes a web-session login: the captured xoxc token with its d cookie, the only login the activity feed accepts. */
+export function writeSessionToken(): void {
+  ensurePrivateDirectory(moduleConfigDirectory);
+  writeFileSync(
+    tokenPath,
+    JSON.stringify({
+      access_token: CAPTURED_TOKEN_SENTINEL,
+      cookie: CAPTURED_COOKIE_SENTINEL,
+      team_id: EXAMPLE.teamId,
+      team_domain: EXAMPLE.teamDomain,
+      team_url: EXAMPLE.teamUrl,
+      user_id: EXAMPLE.meId,
+      saved_at: new Date().toISOString(),
+    }),
+  );
+  chmodSync(tokenPath, 0o600);
+}
+
 export function tokenFileExists(): boolean {
   return existsSync(tokenPath);
 }

@@ -307,7 +307,12 @@ type ConformingMethodName =
   | 'getUploadUrl'
   | 'completeUpload'
   | 'getUserDirectory'
-  | 'sendUploadBytes';
+  | 'sendUploadBytes'
+  | 'activityFeed'
+  | 'clientCounts'
+  | 'conversationsRepliesOnce'
+  | 'conversationsInfoOnce'
+  | 'markActivity';
 
 type PendingMethod = (params: SlackArguments) => Promise<SlackResponse>;
 
@@ -352,6 +357,11 @@ export function createFakeSlack(options: FakeSlackOptions = {}) {
   const conversationsReplies = vi.fn<SlackClient['conversationsReplies']>(routedTo('conversations.replies'));
   const usersInfo = vi.fn<SlackClient['usersInfo']>(routedTo('users.info'));
   const searchMessages = vi.fn<SlackClient['searchMessages']>(routedTo('search.messages'));
+  const activityFeed = vi.fn<SlackClient['activityFeed']>(routedTo('activity.feed'));
+  const clientCounts = vi.fn<SlackClient['clientCounts']>(routedTo('client.counts'));
+  // Separate mocks from the retrying wrappers, routed to the same Slack methods.
+  const conversationsRepliesOnce = vi.fn<SlackClient['conversationsRepliesOnce']>(routedTo('conversations.replies'));
+  const conversationsInfoOnce = vi.fn<SlackClient['conversationsInfoOnce']>(routedTo('conversations.info'));
 
   // Methods the tool modules need that SlackClient does not expose yet.
   const conversationsList = vi.fn<FakedClientMethods['conversationsList']>(routedTo('conversations.list'));
@@ -365,6 +375,11 @@ export function createFakeSlack(options: FakeSlackOptions = {}) {
   });
 
   const addReaction = vi.fn<SlackClient['addReaction']>(async () => ({ ok: true }));
+
+  const markActivity = vi.fn<SlackClient['markActivity']>(async (mark) => {
+    calls.push({ method: 'activity.markRead', params: mark });
+    return { ok: true };
+  });
 
   const getUploadUrl = vi.fn<SlackClient['getUploadUrl']>(async () => {
     uploadCounter += 1;
@@ -403,12 +418,17 @@ export function createFakeSlack(options: FakeSlackOptions = {}) {
     conversationsMembers,
     usersInfo,
     searchMessages,
+    activityFeed,
+    clientCounts,
+    conversationsRepliesOnce,
+    conversationsInfoOnce,
     getUserDirectory,
     postMessage,
     addReaction,
     getUploadUrl,
     sendUploadBytes,
     completeUpload,
+    markActivity,
   };
 
   return {
@@ -430,4 +450,5 @@ export const WRITE_METHOD_NAMES = [
   'getUploadUrl',
   'sendUploadBytes',
   'completeUpload',
+  'markActivity',
 ] as const;

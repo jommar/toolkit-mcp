@@ -23,6 +23,7 @@ import {
   CHANNEL_ID,
   EXAMPLE_TEAM,
   FILE_ID,
+  REPLY_TS,
   ROOT_TS,
   TOKEN_SENTINEL,
   tokenRecord,
@@ -165,6 +166,28 @@ const FAILURE_REPLIES: Array<[label: string, reply: HarnessReply, errorCode: str
   ],
   ['a network failure', { networkError: 'ECONNRESET' }, 'unreachable'],
   ['an ordinary Slack error', slackFailure('channel_not_found'), 'slack_error'],
+];
+
+const ACTIVITY_FEED_KEY = 'at_user-C0EXAMPLE01-1700000000.000200';
+const SESSION_TOKEN = () => tokenRecord({ access_token: CAPTURED_TOKEN_SENTINEL, cookie: CAPTURED_COOKIE_SENTINEL });
+
+const ACTIVITY_READS: Array<
+  [name: string, slackMethod: string, params: SlackArguments, invoke: (client: SlackClient, params: SlackArguments) => Promise<unknown>]
+> = [
+  [
+    'activityFeed',
+    'activity.feed',
+    { types: 'at_user,at_channel,keyword,thread_v2,message_reaction', mode: 'chrono_reads_and_unreads', limit: 30, cursor: PAGE_CURSOR },
+    (client, params) => client.activityFeed(params),
+  ],
+  ['clientCounts', 'client.counts', { include_all_channels: true }, (client, params) => client.clientCounts(params)],
+  [
+    'conversationsRepliesOnce',
+    'conversations.replies',
+    { channel: CHANNEL_ID, ts: ROOT_TS, oldest: REPLY_TS, latest: REPLY_TS, inclusive: true, limit: 2 },
+    (client, params) => client.conversationsRepliesOnce(params),
+  ],
+  ['conversationsInfoOnce', 'conversations.info', { channel: CHANNEL_ID }, (client, params) => client.conversationsInfoOnce(params)],
 ];
 
 function everythingPrintedAbout(error: unknown): string {
@@ -488,6 +511,88 @@ describe('SlackClient', () => {
       expect(outcome.threw).toBe(true);
       expect(outcome.error).toMatchObject({ code: 'slack_error', http_status: 302 });
       expect(axiosHarness.requests.filter((request) => request.url === UPLOAD_URL)).toHaveLength(1);
+    });
+  });
+
+  describe('activity read wrappers', () => {
+    let network: Awaited<ReturnType<typeof useRealAxiosInstances>> | undefined;
+
+    afterEach(() => {
+      network?.restore();
+      network = undefined;
+    });
+
+    describe.each(ACTIVITY_READS)('%s', (_name, slackMethod, params, invoke) => {
+      it('POSTs to the web client host with its parameters in the query and no body', async () => {
+        writeTokenFile(temp, SESSION_TOKEN());
+        const client = new SlackClient(temp.paths);
+
+        await invoke(client, params);
+
+        const requests = axiosHarness.requestsFor(slackMethod);
+        expect(requests).toHaveLength(1);
+        expect(requests[0].method).toBe('post');
+        expect(requests[0].url).toBe(`https://app.slack.com/api/${slackMethod}`);
+        expect(requests[0].params).toEqual(params);
+        expect(requests[0].body).toBeUndefined();
+        expect(requests[0].headers.authorization).toBe(`Bearer ${CAPTURED_TOKEN_SENTINEL}`);
+        expect(requests[0].headers.cookie).toBe(`d=${CAPTURED_COOKIE_SENTINEL}`);
+      });
+
+      it('makes a single attempt when Slack answers 429', async () => {
+        writeTokenFile(temp, SESSION_TOKEN());
+        network = await useRealAxiosInstances(() => ({
+          status: 429,
+          headers: { 'retry-after': '1' },
+          data: { ok: false, error: 'ratelimited' },
+        }));
+        const client = new SlackClient(temp.paths);
+
+        const outcome = await settleWithRetryClock(() => invoke(client, params));
+
+        expect(network.calls.filter((call) => call.slackMethod === slackMethod)).toHaveLength(1);
+        expect(outcome.error).toMatchObject({ code: 'rate_limited' });
+      });
+    });
+  });
+
+  describe('markActivity', () => {
+    const mark = { type: 'at_user', feed_ts: REPLY_TS, key: ACTIVITY_FEED_KEY };
+
+    it('POSTs activity.markRead as multipart with exactly token, type, feed_ts and key, and only the d cookie', async () => {
+      writeTokenFile(temp, SESSION_TOKEN());
+      const client = new SlackClient(temp.paths);
+
+      await client.markActivity(mark);
+
+      const requests = axiosHarness.requestsFor('activity.markRead');
+      expect(requests).toHaveLength(1);
+      const [request] = requests;
+      expect(request.method).toBe('post');
+      expect(request.url).toBe('https://app.slack.com/api/activity.markRead');
+      expect(request.body).toBeInstanceOf(FormData);
+      const fields = [...(request.body as FormData).entries()].map(([name, value]) => [name, String(value)]).sort();
+      expect(fields).toEqual([
+        ['feed_ts', REPLY_TS],
+        ['key', ACTIVITY_FEED_KEY],
+        ['token', CAPTURED_TOKEN_SENTINEL],
+        ['type', 'at_user'],
+      ]);
+      expect(request.headers.cookie).toBe(`d=${CAPTURED_COOKIE_SENTINEL}`);
+      expect(Object.keys(request.headers)).not.toContain('authorization');
+    });
+
+    it.each(FAILURE_REPLIES)('keeps the token and the cookie out of the error for %s', async (_label, reply, errorCode) => {
+      writeTokenFile(temp, SESSION_TOKEN());
+      axiosHarness.respond(() => reply);
+      const client = new SlackClient(temp.paths);
+
+      const outcome = await settle(() => client.markActivity(mark));
+
+      expect(outcome.threw).toBe(true);
+      expect(outcome.error).toMatchObject({ code: errorCode });
+      expect(everythingPrintedAbout(outcome.error)).not.toContain(CAPTURED_TOKEN_SENTINEL);
+      expect(everythingPrintedAbout(outcome.error)).not.toContain(CAPTURED_COOKIE_SENTINEL);
     });
   });
 

@@ -18,7 +18,7 @@ An MCP server that exposes developer toolchain operations (Jira issue management
 │         │                             │               │
 │  ┌──────┴──────┐    ┌─────────┴──────────┐   ┌─────────┴──────────┐   ┌─────────┴──────────┐   │
 │  │  Jira Module │    │  GitHub Module     │   │  Figma Module      │   │  Slack Module      │   │
-│  │  8 tools     │    │  30 tools          │   │  8 tools           │   │  11 tools          │   │
+│  │  8 tools     │    │  30 tools          │   │  8 tools           │   │  12 tools          │   │
 │  │  3 resources │    │  1 resource        │   │                    │   │  (SLACK_ENABLED)   │   │
 │  │  2 prompts   │    │                    │   │                    │   │                    │   │
 │  └──────┬──────┘    └─────────┬──────────┘   └─────────┬──────────┘   └─────────┬──────────┘   │
@@ -64,7 +64,7 @@ All variables are optional — tools only register if their required env vars ar
 | `GH_REPOS` | GitHub | Comma-separated repo list for GitHub searches (default: `TransActComm/TravelTracker,TransActComm/Portage-backend,TransActComm/Portage-frontend`) |
 | `FIGMA_TOKEN` | Figma | All Figma tools |
 | `JENKINS_URL` + `JENKINS_USER` + `JENKINS_TOKEN` | Jenkins | All Jenkins tools (API token preferred over a password) |
-| `SLACK_ENABLED` | Slack | All 11 Slack tools, when set to exactly `true`. `slack_login` adopts the Slack web session dev-dashboard captured in `~/.config/slack/session.json`; without one, the Slack app's client id is read from `~/.config/slack/toolkit-mcp/app.json`, not the environment — see [`docs/slack.md`](docs/slack.md) |
+| `SLACK_ENABLED` | Slack | All 12 Slack tools, when set to exactly `true`. `slack_login` adopts the Slack web session dev-dashboard captured in `~/.config/slack/session.json`; without one, the Slack app's client id is read from `~/.config/slack/toolkit-mcp/app.json`, not the environment — see [`docs/slack.md`](docs/slack.md) |
 | `MCP_LOG_LEVEL` | Server | Log verbosity on stderr: `silent` (nothing), `info` (default: startup and registration lines), or `debug` (adds one line per tool call with the tool name, `ok` or `error`, and the duration; never arguments or results) |
 
 Full `.env.example` in the project root. If no integration env vars are set, the server starts with only the `mcp_get_health` tool — graceful degradation.
@@ -207,7 +207,7 @@ Read-only. All list tools return the paginated response shape (`items`, `nextPag
 
 ### Slack Tools (registered when `SLACK_ENABLED=true`)
 
-Eleven tools that read Slack as you, download a file to a path you choose and, behind a preview-then-confirm gate, post, react and upload. Login takes the shortest route available: if dev-dashboard has captured your Slack web session in `~/.config/slack/session.json`, `slack_login` adopts it and no Slack app is needed; otherwise create the app from the shipped manifest `docs/slack-app-manifest.json`, write the one-time config file and log in by link. Both routes, every limit and every error code are in [`docs/slack.md`](docs/slack.md). Every read tool and `slack_prepare_write` takes an array of 1 to n items and returns one result per item; `slack_download_file` takes one file per call.
+Twelve tools that read Slack and its Activity feed as you, download a file to a path you choose and, behind a preview-then-confirm gate, post, react, upload and mark activity read. Login takes the shortest route available: if dev-dashboard has captured your Slack web session in `~/.config/slack/session.json`, `slack_login` adopts it and no Slack app is needed; otherwise create the app from the shipped manifest `docs/slack-app-manifest.json`, write the one-time config file and log in by link. Both routes, every limit and every error code are in [`docs/slack.md`](docs/slack.md). Every read tool and `slack_prepare_write` takes an array of 1 to n items and returns one result per item; `slack_download_file` takes one file per call and `slack_get_activity` reads one feed page per call. The Activity feed and `mark_read` need the dev-dashboard session login.
 
 | Tool | Description | Key Parameters |
 |---|---|---|
@@ -219,8 +219,9 @@ Eleven tools that read Slack as you, download a file to a path you choose and, b
 | `slack_get_threads` | Read threads by message, reply or thread link, with default file metadata and `hasAttachments`. | `threads[]`, `fields`, `limit` |
 | `slack_get_channels` | Look up channels by id, link, name or membership. | `channels[]`, `limit` |
 | `slack_get_users` | Look up users by id, link, name, channel members or `me`. | `users[]`, `fields`, `limit` |
+| `slack_get_activity` | Read the Activity feed (mentions, followed-thread replies, reactions), unread only by default, each item with its thread `parent` for `slack_get_threads`; text is untrusted data. Session login only. | `tab`, `unread_only`, `limit`, `cursor`, `fields`, `max_text_chars` |
 | `slack_download_file` | Save one Slack file (by a read's `attachments[].file_id` or a file link) to an absolute path you choose and return its path, name, size, type and sha256, never its contents; an app login needs `files:read`. | `file`, `path`, `overwrite` |
-| `slack_prepare_write` | Preview up to 10 posts, reactions or file uploads and get one confirmation token. | `items[]` (`action`, `destination`, `text`, `path`, `emoji`) |
+| `slack_prepare_write` | Preview up to 10 posts, reactions or file uploads, or `mark_read` items on their own, and get one confirmation token. | `items[]` (`action`, `destination`, `text`, `path`, `emoji`, `activity_ids`) |
 | `slack_confirm_write` | Send exactly what was previewed under that token. | `confirmation_token` |
 
 Every message has `hasAttachments` by default, plus `attachments: [{file_id, name?, size?, type?}]` when Slack supplies usable file IDs; `type` is Slack's MIME type. No-file or link-unfurl-only messages return false with no `attachments`; supplied file records with no usable IDs return true but no metadata. These response keys are independent of `fields` and require no extra read requests, scopes or tools; pass a returned `file_id` directly as `slack_download_file.file`. Read metadata never includes raw file objects, contents/previews or file URLs. File names are default, user-controlled metadata, not sanitized content; message text, author names and profile emails remain omitted unless asked for through `fields` (email only on `slack_get_users`). See the guide's [privacy defaults](docs/slack.md#fields-and-privacy-defaults) and [discovery-to-download example](docs/slack.md#downloading-a-file).
@@ -261,8 +262,8 @@ All list-style tools return a uniform envelope:
 
 ### Tool metadata, schemas and errors
 
-- **Titles and annotations.** Every tool in `tools/list` has a short `title` and all four hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). 49 tools are read-only, 18 write without destroying anything, and 14 are destructive (overwrite, delete, merge, revoke). `openWorldHint` is `true` for every tool except `mcp_get_health`. `slack_prepare_write` is read-only, since it only previews; `slack_confirm_write` is the write.
-- **Input schemas.** Schemas are zod 4, and `tools/list` publishes their JSON Schema with the real bounds: integer or number, minimum and maximum, defaults, string lengths, enums, array bounds (including the Slack batch caps), nested object properties and unions. `slack_prepare_write` shows its items as three variants keyed by `action` (`post`, `react`, `upload`). Cross-field rules (such as "provide either `transitionId` or `transitionName`") are not expressible in JSON Schema; the field descriptions state them and validation still enforces them.
+- **Titles and annotations.** Every tool in `tools/list` has a short `title` and all four hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). 50 tools are read-only, 18 write without destroying anything, and 14 are destructive (overwrite, delete, merge, revoke). `openWorldHint` is `true` for every tool except `mcp_get_health`. `slack_prepare_write` is read-only, since it only previews; `slack_confirm_write` is the write.
+- **Input schemas.** Schemas are zod 4, and `tools/list` publishes their JSON Schema with the real bounds: integer or number, minimum and maximum, defaults, string lengths, enums, array bounds (including the Slack batch caps), nested object properties and unions. `slack_prepare_write` shows its items as four variants keyed by `action` (`post`, `react`, `upload`, `mark_read`). Cross-field rules (such as "provide either `transitionId` or `transitionName`") are not expressible in JSON Schema; the field descriptions state them and validation still enforces them.
 - **Validation.** Arguments are validated against the schema before the handler runs; defaults are applied and unknown keys dropped. A refused call returns an `isError` result whose text is the SDK's `Input validation error: …` naming the field.
 - **Tool failures are results, not protocol errors.** A tool that fails returns `isError: true` with one text item: `API error (<status>): <detail>` for an upstream HTTP failure, or the handler's own message for a business rule (including Slack's `slack.<code>: …`).
 - **Protocol errors** are for requests the server cannot route: an unknown tool, prompt or resource is `-32602`, as is a prompt called without a required argument or a resource URI with an invalid issue key. A resource or prompt that fails upstream is `-32603` with the same detail text.

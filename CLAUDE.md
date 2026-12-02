@@ -250,7 +250,7 @@ All optional — tools only register if their env vars are present:
 | `JIRA_BASE_URL` + `JIRA_EMAIL` + `JIRA_TOKEN` | Jira | All Jira tools |
 | `GH_TOKEN` | GitHub | All GitHub tools / PR search |
 | `JENKINS_URL` + `JENKINS_USER` + `JENKINS_TOKEN` | Jenkins | All Jenkins tools (read-only) |
-| `SLACK_ENABLED` | Slack | All 11 Slack tools (exact value `true`); client id in `~/.config/slack/toolkit-mcp/app.json`, see `docs/slack.md` |
+| `SLACK_ENABLED` | Slack | All 12 Slack tools (exact value `true`); client id in `~/.config/slack/toolkit-mcp/app.json`, see `docs/slack.md` |
 | `MCP_LOG_LEVEL` | Server | `silent` \| `info` (default) \| `debug` (one stderr line per tool call: name, `ok`/`error`, duration) |
 
 Full `.env.example` in project root.
@@ -310,7 +310,7 @@ This avoids needing real credentials or network calls.
 | `src/integrations/github/module.test.ts` | GitHub module — tool handlers with mock GitHubClient |
 | `src/integrations/jira/index.test.ts` | JiraModule — needsEnv, resources, prompts |
 | `src/integrations/github/index.test.ts` | GitHubModule — needsEnv, resources |
-| `src/integrations/index.test.ts` | Module registry; the reviewed title and annotation table for all 81 tools |
+| `src/integrations/index.test.ts` | Module registry; the reviewed title and annotation table for all 82 tools |
 | `src/integrations/register.test.ts` | Adapter: `describeToolError` branches, debug log line per call |
 | `src/integrations/annotation-presets.test.ts` | Every module takes its hints from the shared presets |
 | `src/mcp-server.test.ts` | In-memory client on `createServer`: tools/list contents, schemas and size, tool errors, input validation, resources, prompts, conditional registration, factory, process hooks |

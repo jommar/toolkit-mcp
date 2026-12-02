@@ -7,11 +7,18 @@ vi.mock('axios', async () => {
   return createAxiosModule(actual, fakeSlackApi);
 });
 
-import { removeSandbox, resetSandbox, writeAppConfig, writeToken, writeUploadFile } from './__fixtures__/wiring/sandbox.js';
+import {
+  removeSandbox,
+  resetSandbox,
+  writeAppConfig,
+  writeCapturedSession,
+  writeToken,
+  writeUploadFile,
+} from './__fixtures__/wiring/sandbox.js';
 import { fakeSlackApi } from './__fixtures__/wiring/fake-slack-api.js';
 import { callTool, resultJson, type ToolHandlers, type ToolOutcome } from './__fixtures__/wiring/harness.js';
 import { EXAMPLE, FILE_BYTES_SENTINEL, messageLink } from './__fixtures__/wiring/sentinels.js';
-import { postItem, reactItem, uploadItem } from './__fixtures__/wiring/calls.js';
+import { READ_CALLS, postItem, reactItem, uploadItem } from './__fixtures__/wiring/calls.js';
 import { McpServer } from '@modelcontextprotocol/server';
 import type { Client } from '@modelcontextprotocol/client';
 import { SlackModule } from './index.js';
@@ -19,7 +26,14 @@ import { registerModuleTools } from '../register.js';
 import { connectInMemory, contentText, rawToolHandlers } from '../../__fixtures__/mcp.js';
 import { SlackClient } from '../../services/slack/slack-client.js';
 
-const WRITE_METHODS = ['postMessage', 'addReaction', 'getUploadUrl', 'sendUploadBytes', 'completeUpload'] as const;
+const WRITE_METHODS = [
+  'postMessage',
+  'addReaction',
+  'getUploadUrl',
+  'sendUploadBytes',
+  'completeUpload',
+  'markActivity',
+] as const;
 type WriteMethod = (typeof WRITE_METHODS)[number];
 type WriteCounts = Record<WriteMethod, number>;
 
@@ -30,7 +44,7 @@ let client: SlackClient;
 let methodSpies: Record<WriteMethod, MockInstance>;
 
 function zeroCounts(): WriteCounts {
-  return { postMessage: 0, addReaction: 0, getUploadUrl: 0, sendUploadBytes: 0, completeUpload: 0 };
+  return { postMessage: 0, addReaction: 0, getUploadUrl: 0, sendUploadBytes: 0, completeUpload: 0, markActivity: 0 };
 }
 
 function clientCounts(): WriteCounts {
@@ -46,6 +60,7 @@ function wireCounts(): WriteCounts {
     getUploadUrl: fakeSlackApi.requestsFor('files.getUploadURLExternal').length,
     sendUploadBytes: fakeSlackApi.uploadHostRequests().length,
     completeUpload: fakeSlackApi.requestsFor('files.completeUploadExternal').length,
+    markActivity: fakeSlackApi.requestsFor('activity.markRead').length,
   };
 }
 
@@ -54,6 +69,9 @@ function expectWrites(expected: Partial<WriteCounts>, label: string): void {
   expect(clientCounts(), `${label}: client methods`).toEqual(full);
   expect(wireCounts(), `${label}: requests on the wire`).toEqual(full);
 }
+
+const MARK_READ_KEY = `at_user-${EXAMPLE.channelId}-${EXAMPLE.rootTs}`;
+const markReadItem = () => ({ action: 'mark_read', activity_ids: [MARK_READ_KEY] });
 
 const uploadNote = () => uploadItem(writeUploadFile('note.txt', `${FILE_BYTES_SENTINEL}\n`));
 
@@ -104,6 +122,9 @@ describe('before a token is redeemed', () => {
         'slack_prepare_write',
         { items: [{ action: 'post', destination: EXAMPLE.channelId, expected_destination: 'wrong-name', text: 'x' }] },
       ],
+      ['slack_get_activity', {}],
+      ['slack_get_activity', { unread_only: false, tab: 'mentions' }],
+      ['slack_prepare_write', { items: [markReadItem()] }],
       ['slack_login', {}],
       ['slack_login', { workspace: EXAMPLE.otherTeamDomain }],
       ['slack_logout', { revoke: false }],
@@ -113,6 +134,24 @@ describe('before a token is redeemed', () => {
       await callTool(handlers, tool, args);
       expectWrites({}, `after ${tool} ${JSON.stringify(Object.keys(args))}`);
     }
+  });
+
+  it('with a browser session, no read tool, slack_get_activity or mark_read preview reaches activity.markRead', async () => {
+    resetSandbox();
+    writeAppConfig();
+    writeCapturedSession();
+    expect(resultJson(await callTool(handlers, 'slack_login', {})).state).toBe('connected');
+
+    for (const { label, tool, args } of READ_CALLS) {
+      await callTool(handlers, tool, args);
+      expectWrites({}, `session: after ${label}`);
+    }
+    await callTool(handlers, 'slack_get_activity', {});
+    expectWrites({}, 'session: after slack_get_activity');
+    await callTool(handlers, 'slack_get_activity', { unread_only: false });
+    expectWrites({}, 'session: after slack_get_activity with read items');
+    await callTool(handlers, 'slack_prepare_write', { items: [markReadItem()] });
+    expectWrites({}, 'session: after a mark_read preview');
   });
 
   it('a prepared token sends nothing until it is redeemed', async () => {

@@ -2,6 +2,7 @@ import { stat } from 'node:fs/promises';
 import os from 'node:os';
 import { ProtocolErrorCode, ProtocolError } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { conversationSummary, readFeedPages, type FeedEntry, type FeedPage } from '../../services/slack/activity-feed.js';
 import { describeFailure } from '../../services/slack/batch-runner.js';
 import { readToken, slackPaths, type TokenRecord } from '../../services/slack/credential-store.js';
 import { matchesWorkspace, resolveLink, type ResolvedLink } from '../../services/slack/link-resolver.js';
@@ -18,6 +19,15 @@ const CONVERSATION_ID = /^[CDG][A-Z0-9]+$/;
 const USER_MENTION = /<@([UW][A-Z0-9]+)(?:\|[^>]*)?>/g;
 const USERGROUP_MENTION = /<!subteam\^([A-Z0-9]+)(?:\|([^>]+))?>/g;
 const BROADCAST_MENTION = /<!(here|channel|everyone)(?:\|[^>]*)?>/g;
+const MAX_ACTIVITY_IDS = 10;
+const ACTIVITY_ID = /^[A-Za-z0-9_.-]+$/;
+const FEED_PAGES_READ = 3;
+const FIRST_LINE_CHARS = 300;
+// conversations.replies does not count the root toward the limit, so 2 leaves room for the reply asked for.
+const SINGLE_MESSAGE_READ_LIMIT = 2;
+// The feed types activity.markRead was verified or kept for; threads and reactions have no captured mark method.
+const MARKABLE_TYPES: ReadonlySet<string> = new Set(['at_user', 'at_channel', 'keyword']);
+export const APP_LOGIN_NEXT_STEP = 'Connect Slack in dev-dashboard, then run slack_logout and slack_login.';
 
 const refField = z.string().max(64).optional().describe('Caller reference, echoed in the preview and the result.');
 const destinationField = z
@@ -33,7 +43,7 @@ const expectedDestinationField = z
   );
 const threadField = z.string().min(1).optional().describe('Thread to reply in: a Slack ts or a message link.');
 
-const actionField = <A extends 'post' | 'react' | 'upload'>(action: A) =>
+const actionField = <A extends 'post' | 'react' | 'upload' | 'mark_read'>(action: A) =>
   z.literal(action).describe('The write to make.');
 
 const postItemSchema = z.object({
@@ -71,8 +81,18 @@ const uploadItemSchema = z.object({
   comment: z.string().max(40_000).optional().describe('Initial comment posted with the file.'),
 });
 
+const markReadItemSchema = z.object({
+  action: actionField('mark_read'),
+  ref: refField,
+  activity_ids: z
+    .array(z.string().min(1).max(128))
+    .min(1)
+    .max(MAX_ACTIVITY_IDS)
+    .describe("1 to 10 activity ids of one row from slack_get_activity's activity_ids."),
+});
+
 const writeItemSchema = z
-  .discriminatedUnion('action', [postItemSchema, reactItemSchema, uploadItemSchema])
+  .discriminatedUnion('action', [postItemSchema, reactItemSchema, uploadItemSchema, markReadItemSchema])
   .describe('One write, sent only after its preview is confirmed. Every item may add ref and expected_destination.');
 
 export const slackPrepareWriteSchema = z.object({
@@ -87,6 +107,15 @@ type WriteItem = z.infer<typeof writeItemSchema>;
 type PostItem = z.infer<typeof postItemSchema>;
 type ReactItem = z.infer<typeof reactItemSchema>;
 type UploadItem = z.infer<typeof uploadItemSchema>;
+type MarkReadItem = z.infer<typeof markReadItemSchema>;
+
+export interface FrozenMark {
+  key: string;
+  type: string;
+  feedTs: string;
+  version: string;
+  latestTs?: string;
+}
 
 export type FrozenWrite =
   | {
@@ -112,7 +141,18 @@ export type FrozenWrite =
       filename: string;
       title: string;
       comment?: string;
+    }
+  | {
+      action: 'mark_read';
+      ref: string;
+      channelId: string;
+      entries: FrozenMark[];
+      teamId: string;
+      loginKind: 'session';
     };
+
+type MarkWrite = Extract<FrozenWrite, { action: 'mark_read' }>;
+type SendableWrite = Exclude<FrozenWrite, MarkWrite>;
 
 export interface WriteToolContext {
   slack: SlackClient;
@@ -137,6 +177,8 @@ interface WriteResult {
   ts?: string;
   file_id?: string;
   permalink?: string;
+  marked_ids?: string[];
+  unread_after?: boolean | null;
   error?: ItemError;
 }
 
@@ -200,6 +242,13 @@ interface PrepareScope {
   slack: SlackClient;
   token: TokenRecord;
   lookupUser: (id: string) => Promise<SlackUser>;
+  recentFeed: () => Promise<Map<string, FeedEntry>>;
+}
+
+interface ConfirmScope {
+  slack: SlackClient;
+  token: TokenRecord;
+  recentFeed: () => Promise<Map<string, FeedEntry>>;
 }
 
 type ChannelResponse = SlackResponse & { channel: SlackChannel };
@@ -210,10 +259,22 @@ type CompletedUploadResponse = SlackResponse & { files?: Array<{ permalink?: str
 
 export const slackPrepareWriteHandler = (context: WriteToolContext) => async (args: unknown) => {
   const { items } = slackPrepareWriteSchema.parse(args);
+  const marks = items.some((item) => item.action === 'mark_read');
+  if (marks && items.some((item) => item.action !== 'mark_read')) {
+    throw callError('mixed_actions', 'mark_read items cannot share a preview with post, react or upload items.');
+  }
   for (const item of items) requireExpectedForConversationId(item);
 
   const token = await connectedWorkspace();
-  const scope: PrepareScope = { slack: context.slack, token, lookupUser: createUserLookup(context.slack) };
+  if (marks && !token.cookie) {
+    throw callError('unsupported_login', `Activity items are marked read only through a web session. ${APP_LOGIN_NEXT_STEP}`);
+  }
+  const scope: PrepareScope = {
+    slack: context.slack,
+    token,
+    lookupUser: createUserLookup(context.slack),
+    recentFeed: createFeedRead(context.slack),
+  };
   const prepared: Prepared[] = [];
   for (const [index, item] of items.entries()) {
     prepared.push(await prepareItem(item, index, scope));
@@ -227,11 +288,13 @@ export const slackPrepareWriteHandler = (context: WriteToolContext) => async (ar
 
 export const slackConfirmWriteHandler = (context: WriteToolContext) => async (args: unknown) => {
   const { confirmation_token } = slackConfirmWriteSchema.parse(args);
-  const { team_id: connectedTeamId } = await connectedWorkspace();
-  const outcome = await context.gate.redeem(confirmation_token, (write, index) =>
-    sendWrite(context.slack, write, index, connectedTeamId),
-  );
-  return jsonResult(outcome);
+  const token = await connectedWorkspace();
+  const scope: ConfirmScope = { slack: context.slack, token, recentFeed: createFeedRead(context.slack) };
+  const outcome = await context.gate.redeem(confirmation_token, (write, index) => sendWrite(write, index, scope));
+  const results = outcome.already_sent
+    ? withUnknownUnreadAfter(outcome.results)
+    : await withUnreadAfter(context.slack, outcome.results);
+  return jsonResult({ ...outcome, results });
 };
 
 function jsonResult(body: unknown): { content: Array<{ type: 'text'; text: string }> } {
@@ -262,6 +325,7 @@ async function connectedWorkspace(): Promise<TokenRecord> {
 }
 
 function requireExpectedForConversationId(item: WriteItem): void {
+  if (item.action === 'mark_read') return;
   const target = item.action === 'react' ? reactChannelInput(item) : item.destination;
   if (target !== undefined && CONVERSATION_ID.test(target) && item.expected_destination === undefined) {
     throw new ProtocolError(
@@ -287,6 +351,16 @@ function createUserLookup(slack: SlackClient): (id: string) => Promise<SlackUser
   };
 }
 
+function createFeedRead(slack: SlackClient): () => Promise<Map<string, FeedEntry>> {
+  let read: Promise<Map<string, FeedEntry>> | undefined;
+  return () => (read ??= readRecentFeed(slack));
+}
+
+function readRecentFeed(slack: SlackClient): Promise<Map<string, FeedEntry>> {
+  const reader = { activityFeed: async (params: Record<string, unknown>) => (await slack.activityFeed(params)) as FeedPage };
+  return readFeedPages(reader, { maxPages: FEED_PAGES_READ });
+}
+
 async function prepareItem(item: WriteItem, index: number, scope: PrepareScope): Promise<Prepared> {
   const ref = item.ref ?? String(index);
   try {
@@ -297,6 +371,8 @@ async function prepareItem(item: WriteItem, index: number, scope: PrepareScope):
         return await prepareReact(item, index, ref, scope);
       case 'upload':
         return await prepareUpload(item, index, ref, scope);
+      case 'mark_read':
+        return await prepareMarkRead(item, index, ref, scope);
     }
   } catch (error) {
     return { preview: { index, ref, action: item.action, error: toItemError(error) } };
@@ -403,6 +479,97 @@ async function prepareUpload(item: UploadItem, index: number, ref: string, scope
       title: item.title ?? name,
       comment: item.comment,
     },
+  };
+}
+
+async function prepareMarkRead(
+  item: MarkReadItem,
+  index: number,
+  ref: string,
+  scope: PrepareScope,
+): Promise<Prepared> {
+  if (!item.activity_ids.every((id) => ACTIVITY_ID.test(id))) {
+    throw itemError('invalid_id', 'An activity id holds characters no Slack activity id has. Copy it from slack_get_activity.');
+  }
+  const activityIds = [...new Set(item.activity_ids)];
+  const feed = await scope.recentFeed();
+  const resolved = activityIds.map((id) => feed.get(id));
+  if (!resolved.every((entry): entry is FeedEntry => entry !== undefined)) {
+    throw itemError('not_in_recent_feed', 'An activity id is not among the 90 newest Activity items. Read slack_get_activity again.');
+  }
+  const [first] = resolved;
+  if (resolved.some((entry) => entry.channel !== first.channel || entry.ts !== first.ts)) {
+    throw itemError('target_mismatch', 'The activity ids name different messages; give each message its own item.');
+  }
+  const markable = resolved.filter((entry) => MARKABLE_TYPES.has(entry.type));
+  if (markable.length === 0) {
+    throw itemError('kind_not_markable', 'Thread and reaction activity cannot be marked read yet.');
+  }
+  const skippedIds = resolved.filter((entry) => !MARKABLE_TYPES.has(entry.type)).map((entry) => entry.key);
+
+  const channel = ((await scope.slack.conversationsInfo({ channel: first.channel })) as ChannelResponse).channel;
+  const unread = markable.some((entry) => entry.unread);
+  const warnings = [
+    ...(unread ? [] : ['already_read']),
+    ...(channel.is_ext_shared ? ['slack_connect'] : []),
+    ...(skippedIds.length > 0 ? ['kind_not_markable'] : []),
+  ];
+  return {
+    preview: {
+      index,
+      ref,
+      action: 'mark_read',
+      activity_ids: activityIds,
+      count: markable.length,
+      kind: markable[0].kind,
+      unread,
+      channel: { id: first.channel, ...conversationSummary(channel) },
+      ts: first.ts,
+      link: buildPermalink({ teamUrl: scope.token.team_url, channelId: first.channel, ts: first.ts }),
+      first_line: await firstLineOf(markable[0], scope),
+      warnings,
+      ...(skippedIds.length > 0 ? { skipped_ids: skippedIds } : {}),
+    },
+    frozen: {
+      action: 'mark_read',
+      ref,
+      channelId: first.channel,
+      entries: markable.map(frozenMarkOf),
+      teamId: scope.token.team_id,
+      loginKind: 'session',
+    },
+  };
+}
+
+// A mention whose thread root was deleted can still be marked; its preview just has no first line.
+async function firstLineOf(entry: FeedEntry, scope: PrepareScope): Promise<string> {
+  const rootTs = entry.threadTs ?? entry.ts;
+  let messages: RawMessage[];
+  try {
+    ({ messages } = (await scope.slack.conversationsReplies({
+      channel: entry.channel,
+      ts: rootTs,
+      oldest: entry.ts,
+      latest: entry.ts,
+      inclusive: true,
+      limit: SINGLE_MESSAGE_READ_LIMIT,
+    })) as RepliesResponse);
+  } catch (error) {
+    if (rootTs !== entry.ts && (error as { slack_code?: unknown } | null)?.slack_code === 'thread_not_found') return '';
+    throw error;
+  }
+  const message = messages.find((candidate) => candidate.ts === entry.ts);
+  if (!message) throw itemError('thread_not_found', 'The message of that activity no longer exists.');
+  return cleanText(message.text?.split('\n')[0]).slice(0, FIRST_LINE_CHARS);
+}
+
+function frozenMarkOf(entry: FeedEntry): FrozenMark {
+  return {
+    key: entry.key,
+    type: entry.type,
+    feedTs: entry.feedTs,
+    version: entry.version,
+    ...(entry.latestTs ? { latestTs: entry.latestTs } : {}),
   };
 }
 
@@ -588,24 +755,83 @@ function displayNameOf(user: SlackUser, fallback: string): string {
   return user.profile?.display_name || user.profile?.real_name || user.real_name || user.name || fallback;
 }
 
-async function sendWrite(
-  slack: SlackClient,
-  write: FrozenWrite,
-  index: number,
-  connectedTeamId: string,
-): Promise<WriteResult> {
+async function sendWrite(write: FrozenWrite, index: number, scope: ConfirmScope): Promise<WriteResult> {
   const base = { index, ref: write.ref, action: write.action, channel_id: write.channelId };
-  if (write.teamId !== connectedTeamId) {
-    return { ...base, status: 'error', error: { code: 'workspace_changed', message: WORKSPACE_CHANGED_MESSAGE } };
+  if (write.teamId !== scope.token.team_id) {
+    return {
+      ...base,
+      status: 'error',
+      ...(write.action === 'mark_read' ? { marked_ids: [] } : {}),
+      error: { code: 'workspace_changed', message: WORKSPACE_CHANGED_MESSAGE },
+    };
   }
+  if (write.action === 'mark_read') return markRead(write, base, scope);
   try {
-    return { ...base, status: 'ok', ...(await perform(slack, write)) };
+    return { ...base, status: 'ok', ...(await perform(scope.slack, write)) };
   } catch (error) {
     return { ...base, status: 'error', error: toItemError(error) };
   }
 }
 
-async function perform(slack: SlackClient, write: FrozenWrite): Promise<Sent> {
+async function markRead(
+  write: MarkWrite,
+  base: Pick<WriteResult, 'index' | 'ref' | 'action' | 'channel_id'>,
+  scope: ConfirmScope,
+): Promise<WriteResult> {
+  const markedIds: string[] = [];
+  try {
+    if (!scope.token.cookie) {
+      throw itemError(
+        'unsupported_login',
+        `The Slack login changed to an app login after this was previewed, so nothing was marked. ${APP_LOGIN_NEXT_STEP}`,
+      );
+    }
+    const feed = await scope.recentFeed();
+    for (const mark of write.entries) assertMarkUnchanged(mark, feed.get(mark.key));
+    for (const mark of write.entries) {
+      await scope.slack.markActivity({ type: mark.type, feed_ts: mark.feedTs, key: mark.key });
+      markedIds.push(mark.key);
+    }
+    return { ...base, status: 'ok', marked_ids: markedIds };
+  } catch (error) {
+    return { ...base, status: 'error', marked_ids: markedIds, error: toItemError(error) };
+  }
+}
+
+function assertMarkUnchanged(mark: FrozenMark, current: FeedEntry | undefined): void {
+  if (!current) {
+    throw itemError('not_in_recent_feed', 'The activity left the 90 newest Activity items, so nothing of it was marked.');
+  }
+  if (current.feedTs !== mark.feedTs || current.version !== mark.version || current.latestTs !== mark.latestTs) {
+    throw itemError('changed', 'New activity arrived after the preview, so nothing of it was marked. Preview it again.');
+  }
+}
+
+function isMarked<R>(result: R): result is R & WriteResult {
+  const candidate = result as Partial<WriteResult>;
+  return candidate.action === 'mark_read' && candidate.status === 'ok';
+}
+
+async function withUnreadAfter<R>(slack: SlackClient, results: R[]): Promise<R[]> {
+  if (!results.some(isMarked)) return results;
+  const feed = await readRecentFeed(slack).catch(() => undefined);
+  return results.map((result) =>
+    isMarked(result) ? { ...result, unread_after: unreadAfter(result.marked_ids ?? [], feed) } : result,
+  );
+}
+
+// A repeat confirm marks nothing, so it spends no feed read on an answer it did not change.
+function withUnknownUnreadAfter<R>(results: R[]): R[] {
+  return results.map((result) => (isMarked(result) ? { ...result, unread_after: null } : result));
+}
+
+function unreadAfter(keys: string[], feed: Map<string, FeedEntry> | undefined): boolean | null {
+  const entries = keys.map((key) => feed?.get(key));
+  if (!entries.every((entry): entry is FeedEntry => entry !== undefined)) return null;
+  return entries.some((entry) => entry.unread);
+}
+
+async function perform(slack: SlackClient, write: SendableWrite): Promise<Sent> {
   switch (write.action) {
     case 'post': {
       const response = await slack.postMessage({

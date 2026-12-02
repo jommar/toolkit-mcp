@@ -29,6 +29,7 @@ import {
   postItem,
   settleMicrotasksAndTimers,
 } from './__fixtures__/tools/write-fixtures.js';
+import { createMarkReadFakeSlack, mentionItem, seedSessionToken } from './__fixtures__/mark-read/feed-fixtures.js';
 
 function setUp() {
   const slack = createWriteFakeSlack();
@@ -282,5 +283,38 @@ describe('slack_confirm_write: previewed writes stay with the workspace they wer
     expect(slack.client.postMessage).toHaveBeenCalledTimes(1);
     expect(slack.client.addReaction).toHaveBeenCalledTimes(1);
     expect(slack.client.completeUpload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('slack_prepare_write: a mark_read preview reaches no write method', () => {
+  beforeEach(() => {
+    resetSandbox();
+    seedSessionToken();
+  });
+
+  afterAll(() => {
+    removeSandbox();
+  });
+
+  it('counts markActivity among the write methods', () => {
+    expect(WRITE_METHOD_NAMES).toContain('markActivity');
+  });
+
+  it('issues a mark token while calling markActivity and every other write method zero times', async () => {
+    const mention = mentionItem({ ts: tsFor(100) });
+    const slack = createMarkReadFakeSlack([mention]);
+    slack.addMessage(CHANNEL_ONE, tsFor(100), 'a mention');
+    const clock = createClock();
+    const context = createToolContext({ slack, clock, gate: new WriteGate({ now: clock.now }) });
+
+    const preview = parseResult(
+      await slackPrepareWriteHandler(context)({ items: [{ action: 'mark_read', activity_ids: [mention.key] }] }),
+    );
+
+    expect(typeof preview.confirmation_token).toBe('string');
+    expect(slack.client.markActivity).not.toHaveBeenCalled();
+    for (const method of WRITE_METHOD_NAMES) {
+      expect(slack.client[method as keyof typeof slack.client], method).not.toHaveBeenCalled();
+    }
   });
 });

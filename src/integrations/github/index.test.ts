@@ -178,7 +178,7 @@ describe('GitHubModule', () => {
     });
 
     it('every descriptor has a title and four boolean hints', () => {
-      // Hint values are owned by the 81-tool table in src/integrations/index.test.ts.
+      // Hint values are owned by the 82-tool table in src/integrations/index.test.ts.
       for (const d of mod.getToolDescriptors()) {
         expect(d.title, d.name).toEqual(expect.stringMatching(/\S/));
         for (const hint of ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'] as const) {

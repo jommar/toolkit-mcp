@@ -14,6 +14,7 @@ import {
   resetSandbox,
   uploadDirectory,
   writeAppConfig,
+  writeSessionToken,
   writeToken,
   writeUploadFile,
 } from './__fixtures__/wiring/sandbox.js';
@@ -218,6 +219,32 @@ describe('default read output', () => {
   });
 });
 
+describe('the activity feed', () => {
+  const GROUP_DM_NAME_PREFIX = 'mpdm-';
+
+  it('slack_get_activity carries no personal key or value by default', async () => {
+    writeSessionToken();
+
+    const outcome = await call('slack_get_activity', {});
+
+    const body = resultJson(outcome);
+    expect(body.items.length).toBeGreaterThan(0);
+    expectNoKeys(body, [...PERSONAL_KEYS, 'author_name'], 'slack_get_activity');
+    expectNoneOf([outcome.text], [...PERSONAL_VALUES, GROUP_DM_NAME_PREFIX], 'slack_get_activity');
+    expectNoneOf(logs.lines(), [...PERSONAL_VALUES, GROUP_DM_NAME_PREFIX], 'logs');
+  });
+
+  it("slack_get_activity never shows a group DM's Slack name, even with channel_name", async () => {
+    writeSessionToken();
+
+    const outcome = await call('slack_get_activity', { fields: ['text', 'author_name', 'channel_name'] });
+
+    const groupDm = resultJson(outcome).items.find((item: any) => item.channel.id === EXAMPLE.groupDmId);
+    expect(groupDm.channel.name).toBe('group DM');
+    expectNoneOf([outcome.text], [GROUP_DM_NAME_PREFIX, ...PROFILE_VALUES], 'slack_get_activity with names');
+  });
+});
+
 describe('email as an optional user field', () => {
   it('adds email to the user entries of a call that lists it, and nothing else personal', async () => {
     const outcome = await call('slack_get_users', { users: [{ user: EXAMPLE.peerId }], fields: ['email'] });
@@ -291,6 +318,24 @@ describe('write previews', () => {
     expect(file.resolved_path.endsWith('/note.txt')).toBe(true);
     expectNoneOf([outcome.text], [FILE_BYTES_SENTINEL, 'second line of the note'], 'upload preview');
     expectNoKeys(resultJson(outcome), PROFILE_KEYS, 'upload preview');
+  });
+});
+
+describe('mark_read previews', () => {
+  // The mark_read preview case of the write-preview privacy guard lives here, beside the other previews.
+  it('shows a group DM mark by its kind and channel type, never by its Slack name or a profile detail', async () => {
+    writeSessionToken();
+    const key = `at_user-${EXAMPLE.groupDmId}-${EXAMPLE.laterTs}`;
+
+    const outcome = await call('slack_prepare_write', { items: [{ action: 'mark_read', activity_ids: [key] }] });
+
+    const preview = resultJson(outcome);
+    expect(typeof preview.confirmation_token).toBe('string');
+    expect(preview.items[0].activity_ids).toEqual([key]);
+    expect(preview.items[0].channel).toMatchObject({ id: EXAMPLE.groupDmId, name: 'group DM' });
+    expectNoKeys(preview, PROFILE_KEYS, 'mark_read preview');
+    expectNoneOf([outcome.text], [...PROFILE_VALUES, 'mpdm-'], 'mark_read preview');
+    expectNoneOf(logs.lines(), [...PROFILE_VALUES, 'mpdm-'], 'logs');
   });
 });
 

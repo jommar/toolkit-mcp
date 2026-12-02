@@ -27,6 +27,8 @@ export interface RecordedRequest {
   headers: Record<string, string>;
   body: string;
   bodyWasStream: boolean;
+  /** The body was a FormData; `body` then holds its fields url-encoded. */
+  bodyWasFormData: boolean;
 }
 
 export type SlackFields = Record<string, string | undefined>;
@@ -119,6 +121,18 @@ function conversationRecord(id: string): Record<string, unknown> | undefined {
       ...shared,
     };
   }
+  if (id === EXAMPLE.groupDmId) {
+    return {
+      id,
+      name: EXAMPLE.groupDmSlackName,
+      is_channel: false,
+      is_group: false,
+      is_im: false,
+      is_mpim: true,
+      is_private: true,
+      ...shared,
+    };
+  }
   if (id === EXAMPLE.dmId) {
     return {
       id,
@@ -157,6 +171,79 @@ const threadReply = {
   thread_ts: EXAMPLE.rootTs,
 };
 
+const groupDmMessage = {
+  type: 'message',
+  user: EXAMPLE.peerId,
+  text: `${MESSAGE_BODY_SENTINEL}-4 <@${EXAMPLE.meId}>`,
+  ts: EXAMPLE.laterTs,
+};
+
+/** The activity feed as Slack's web client answers it: newest first, read and unread items. */
+function activityFeedItems(): Array<Record<string, any>> {
+  return [
+    {
+      key: `at_user-${EXAMPLE.groupDmId}-${EXAMPLE.laterTs}`,
+      feed_ts: EXAMPLE.laterTs,
+      is_unread: true,
+      version: '0a1b2c3d',
+      item: {
+        type: 'at_user',
+        message: { ts: EXAMPLE.laterTs, channel: EXAMPLE.groupDmId, author_user_id: EXAMPLE.peerId },
+      },
+    },
+    {
+      key: `message_reaction-${EXAMPLE.channelId}-${EXAMPLE.rootTs}`,
+      feed_ts: EXAMPLE.laterTs,
+      is_unread: true,
+      version: '0a1b2c3d',
+      item: {
+        type: 'message_reaction',
+        message: { ts: EXAMPLE.rootTs, channel: EXAMPLE.channelId },
+        reaction: { name: 'eyes', user: EXAMPLE.peerId },
+      },
+    },
+    {
+      key: `at_user-${EXAMPLE.channelId}-${EXAMPLE.replyTs}-${EXAMPLE.rootTs}`,
+      feed_ts: EXAMPLE.replyTs,
+      is_unread: true,
+      version: '0a1b2c3d',
+      item: {
+        type: 'at_user',
+        message: {
+          ts: EXAMPLE.replyTs,
+          channel: EXAMPLE.channelId,
+          thread_ts: EXAMPLE.rootTs,
+          author_user_id: EXAMPLE.peerId,
+        },
+      },
+    },
+  ];
+}
+
+const MENTION_TYPES = ['at_user', 'at_channel', 'keyword'];
+
+/**
+ * `activity.feed`, `client.counts` and `activity.markRead` over one feed: a mark sets that key read, so a later
+ * feed read and the counts show it. The mark answers `{ok:true}` only, as Slack does.
+ */
+function activityHandlers(): Record<string, Handler> {
+  const items = activityFeedItems();
+  return {
+    'activity.feed': () => slackOk({ items, response_metadata: emptyCursor }),
+    'client.counts': () => {
+      const unreadOf = (type: string) => items.filter((entry) => entry.item.type === type && entry.is_unread).length;
+      return slackOk({
+        activity_v2: Object.fromEntries(MENTION_TYPES.map((type) => [type, unreadOf(type)])),
+      });
+    },
+    'activity.markRead': (fields) => {
+      const marked = items.find((entry) => entry.key === fields.key && entry.item.type === fields.type);
+      if (marked && marked.feed_ts === fields.feed_ts) marked.is_unread = false;
+      return slackOk();
+    },
+  };
+}
+
 function historyHandler(fields: SlackFields): Reply {
   if (!conversationRecord(fields.channel ?? '')) return slackError('channel_not_found');
   const oldest = Number(fields.oldest ?? 0);
@@ -173,6 +260,10 @@ function historyHandler(fields: SlackFields): Reply {
 
 function repliesHandler(fields: SlackFields): Reply {
   if (!conversationRecord(fields.channel ?? '')) return slackError('channel_not_found');
+  if (fields.channel === EXAMPLE.groupDmId) {
+    if (fields.ts !== EXAMPLE.laterTs) return slackError('thread_not_found');
+    return slackOk({ messages: [groupDmMessage], has_more: false, response_metadata: emptyCursor });
+  }
   if (fields.ts !== EXAMPLE.rootTs) return slackError('thread_not_found');
   return slackOk({ messages: [topLevelMessages[1], threadReply], has_more: false, response_metadata: emptyCursor });
 }
@@ -325,6 +416,7 @@ export function defaultHandlers(): Record<string, Handler> {
           },
         ],
       }),
+    ...activityHandlers(),
     [UPLOAD_HANDLER_KEY]: uploadHostHandler,
     [FILE_HANDLER_KEY]: fileHostHandler,
   };
@@ -359,8 +451,18 @@ function isReadableStream(value: unknown): value is AsyncIterable<Uint8Array | s
   return !!value && typeof value === 'object' && typeof (value as { pipe?: unknown }).pipe === 'function';
 }
 
-async function serializeBody(data: unknown): Promise<{ text: string; wasStream: boolean }> {
+interface SerializedBody {
+  text: string;
+  wasStream: boolean;
+  wasFormData?: boolean;
+}
+
+async function serializeBody(data: unknown): Promise<SerializedBody> {
   if (data === undefined || data === null) return { text: '', wasStream: false };
+  if (data instanceof FormData) {
+    const fields = [...data.entries()].map(([name, value]) => [name, String(value)]);
+    return { text: new URLSearchParams(fields).toString(), wasStream: false, wasFormData: true };
+  }
   if (typeof data === 'string') return { text: data, wasStream: false };
   if (data instanceof URLSearchParams) return { text: data.toString(), wasStream: false };
   if (data instanceof Uint8Array) return { text: Buffer.from(data).toString('utf8'), wasStream: false };
@@ -492,6 +594,7 @@ export class FakeSlackApi {
       headers,
       body: body.text,
       bodyWasStream: body.wasStream,
+      bodyWasFormData: body.wasFormData === true,
     };
     this.requests.push(request);
 

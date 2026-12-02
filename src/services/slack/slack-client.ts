@@ -63,6 +63,8 @@ export interface SlackFile {
   url_private?: string;
   url_private_download?: string;
 }
+export type ActivityMark = { type: string; feed_ts: string; key: string };
+
 export type FileInfoResponse = SlackResponse & { file: SlackFile };
 export type FileDownload = { body: Readable; contentType?: string };
 
@@ -127,6 +129,37 @@ export class SlackClient {
 
   searchMessages(params: SlackArguments): Promise<SlackResponse> {
     return this.get<SlackResponse>('search.messages', params);
+  }
+
+  // The activity reads are POSTs so they are never retried: a rate-limited read must stop its request, not sleep.
+  activityFeed(params: SlackArguments): Promise<SlackResponse> {
+    return this.postQuery<SlackResponse>('activity.feed', params);
+  }
+
+  clientCounts(params: SlackArguments): Promise<SlackResponse> {
+    return this.postQuery<SlackResponse>('client.counts', params);
+  }
+
+  conversationsRepliesOnce(params: SlackArguments): Promise<SlackResponse> {
+    return this.postQuery<SlackResponse>('conversations.replies', params);
+  }
+
+  conversationsInfoOnce(params: SlackArguments): Promise<SlackResponse> {
+    return this.postQuery<SlackResponse>('conversations.info', params);
+  }
+
+  // Slack's web client marks an activity with this exact shape: the token in a multipart body and only the d cookie.
+  async markActivity(mark: ActivityMark): Promise<SlackResponse> {
+    const token = await this.storedToken();
+    const form = new FormData();
+    form.append('token', token.access_token);
+    form.append('type', mark.type);
+    form.append('feed_ts', mark.feed_ts);
+    form.append('key', mark.key);
+    const headers: Record<string, string> = token.cookie ? { Cookie: `d=${token.cookie}` } : {};
+    return this.send(() =>
+      this.http.post<SlackResponse>('activity.markRead', form, { headers, baseURL: baseUrlFor(token) }),
+    );
   }
 
   postMessage(params: SlackArguments): Promise<SlackResponse> {
@@ -242,6 +275,13 @@ export class SlackClient {
     const token = await this.storedToken();
     return this.send(() =>
       this.http.post<T>(slackMethod, data, { headers: authHeaders(token), baseURL: baseUrlFor(token) }),
+    );
+  }
+
+  private async postQuery<T extends SlackResponse>(slackMethod: string, params: SlackArguments): Promise<T> {
+    const token = await this.storedToken();
+    return this.send(() =>
+      this.http.post<T>(slackMethod, undefined, { params, headers: authHeaders(token), baseURL: baseUrlFor(token) }),
     );
   }
 

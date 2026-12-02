@@ -176,8 +176,9 @@ const EXPECTED_ANNOTATIONS: Record<string, ToolAnnotations> = {
   jenkins_get_console: READ_ONLY,
   jenkins_healthcheck: READ_ONLY,
 
-  // Slack (11)
+  // Slack (12)
   slack_get_status: READ_ONLY,
+  slack_get_activity: READ_ONLY,
   slack_search_messages: READ_ONLY,
   slack_get_messages: READ_ONLY,
   slack_get_threads: READ_ONLY,
@@ -206,10 +207,10 @@ describe('tool annotations', () => {
     ...modules.flatMap((m) => m.getToolDescriptors()),
   ];
 
-  it('the table covers 81 tools: 49 read-only, 18 non-destructive writes, 14 destructive', () => {
+  it('the table covers 82 tools: 50 read-only, 18 non-destructive writes, 14 destructive', () => {
     const values = Object.values(EXPECTED_ANNOTATIONS);
-    expect(values).toHaveLength(81);
-    expect(values.filter((a) => a.readOnlyHint)).toHaveLength(49);
+    expect(values).toHaveLength(82);
+    expect(values.filter((a) => a.readOnlyHint)).toHaveLength(50);
     expect(values.filter((a) => !a.readOnlyHint && !a.destructiveHint)).toHaveLength(18);
     expect(values.filter((a) => a.destructiveHint)).toHaveLength(14);
   });

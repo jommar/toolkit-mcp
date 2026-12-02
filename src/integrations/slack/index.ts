@@ -5,6 +5,7 @@ import { slackPaths } from '../../services/slack/credential-store.js';
 import type { IntegrationModule, ToolDescriptor, ToolHandlerFn } from '../index.js';
 import { slackToolDescriptors } from './module.js';
 import { slackDownloadFileHandler } from './download-tools.js';
+import { slackGetActivityHandler } from './activity-tools.js';
 import {
   slackGetChannelsHandler,
   slackGetMessagesHandler,
@@ -41,6 +42,7 @@ export class SlackModule implements IntegrationModule<{ slack: SlackClient }> {
       slack_get_channels: slackGetChannelsHandler(reads),
       slack_get_users: slackGetUsersHandler(reads),
       slack_download_file: slackDownloadFileHandler(reads),
+      slack_get_activity: slackGetActivityHandler(reads),
       slack_prepare_write: slackPrepareWriteHandler(writes),
       slack_confirm_write: slackConfirmWriteHandler(writes),
     };

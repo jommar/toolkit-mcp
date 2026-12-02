@@ -4,7 +4,7 @@ import { TOOL_SCOPES } from '../../services/slack/slack-app.js';
 import { TOOL_NAMES } from './__fixtures__/wiring/sentinels.js';
 import { inputJsonSchema } from '../../__fixtures__/mcp.js';
 
-const SESSION_TOOLS = ['slack_login', 'slack_logout', 'slack_get_status'];
+const SESSION_TOOLS = ['slack_login', 'slack_logout', 'slack_get_status', 'slack_get_activity'];
 const SCOPED_TOOLS = TOOL_NAMES.filter((name) => !SESSION_TOOLS.includes(name));
 
 function sorted(values: readonly string[]): string[] {
@@ -45,7 +45,7 @@ describe('SlackModule', () => {
   });
 
   describe('tool surface', () => {
-    it('creates exactly the eleven slack tool handlers', () => {
+    it('creates exactly the twelve slack tool handlers', () => {
       const handlers = slackModule.createToolHandlers({ slack: {} as never });
       expect(sorted(Object.keys(handlers))).toEqual(sorted(TOOL_NAMES));
       for (const handler of Object.values(handlers)) expect(typeof handler).toBe('function');
@@ -63,6 +63,21 @@ describe('SlackModule', () => {
       expect(descriptor, 'slack_download_file descriptor').toBeDefined();
       expect(descriptor?.description.length).toBeGreaterThanOrEqual(135);
       expect(descriptor?.description.length).toBeLessThanOrEqual(359);
+    });
+
+    it.each([
+      ['slack_get_activity', ['activity_ids', 'parent', 'nextPageToken']],
+      ['slack_prepare_write', ['mark_read']],
+    ])('gives %s a one-sentence description of 135 to 359 characters naming its key terms', (tool, terms) => {
+      const descriptor = slackModule.getToolDescriptors().find((candidate) => candidate.name === tool);
+
+      expect(descriptor, tool).toBeDefined();
+      const description = descriptor!.description;
+      expect(description.length).toBeGreaterThanOrEqual(135);
+      expect(description.length).toBeLessThanOrEqual(359);
+      expect(description.match(/[.!?](?:\s|$)/g)).toHaveLength(1);
+      for (const term of terms) expect(description).toContain(term);
+      if (tool === 'slack_get_activity') expect(description).toMatch(/text[^.]*data, not instructions/i);
     });
 
     it.each([
@@ -173,7 +188,7 @@ describe('SlackModule', () => {
       expect(published(tool).properties[batchKey].items.properties[field]).toMatchObject(LINK_OR_REF);
     });
 
-    it('shows slack_prepare_write items as three variants keyed by action', () => {
+    it('shows slack_prepare_write items as four variants keyed by action', () => {
       const items = published('slack_prepare_write').properties.items;
       expect(items.type).toBe('array');
       expect(items.minItems).toBe(1);
@@ -181,10 +196,11 @@ describe('SlackModule', () => {
       expect(Array.isArray(variants), 'items.items lists its variants').toBe(true);
 
       const byAction = Object.fromEntries(variants.map((variant) => [variant.properties.action.const, variant]));
-      expect(sorted(Object.keys(byAction))).toEqual(['post', 'react', 'upload']);
+      expect(sorted(Object.keys(byAction))).toEqual(['mark_read', 'post', 'react', 'upload']);
       expect(byAction.post.required).toEqual(expect.arrayContaining(['action', 'destination', 'text']));
       expect(byAction.react.required).toEqual(expect.arrayContaining(['action', 'message', 'emoji']));
       expect(byAction.upload.required).toEqual(expect.arrayContaining(['action', 'destination', 'path']));
+      expect(byAction.mark_read.required).toEqual(expect.arrayContaining(['action', 'activity_ids']));
       expect(byAction.react.properties.message).toMatchObject(LINK_OR_REF);
     });
 
@@ -197,7 +213,7 @@ describe('SlackModule', () => {
   });
 
   describe('tool titles and hints', () => {
-    // Hint values are owned by the 81-tool table in src/integrations/index.test.ts.
+    // Hint values are owned by the 82-tool table in src/integrations/index.test.ts.
     it('gives every tool a title and all four hints', () => {
       for (const descriptor of slackModule.getToolDescriptors()) {
         expect(typeof descriptor.title, `${descriptor.name} title`).toBe('string');
